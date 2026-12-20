@@ -337,7 +337,7 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 2. Rasterize or decode source to RGB at that size.
 3. Convert to grayscale.
 4. If `mono1`: threshold to 1-bit, encode BMP, done.
-5. If `gray4`: dither toward `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`, using ordered dither (UI/text) or Floyd–Steinberg (art/photos).
+5. If `gray4`: map text, rules, and fills straight to the four native levels with no dithering. Dither image regions toward `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`, with ordered dither or Floyd–Steinberg.
 6. Encode a 2-bit BMP with native levels `0/85/170/255`. If the logical orientation size differs from `sleep_screen_size`, rotate 90° in the direction given by `landscape-cw` or `landscape-ccw`. Confirm the 1 MB cap.
 7. Atomically replace the frame store file (write temp, rename).
 

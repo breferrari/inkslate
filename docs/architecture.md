@@ -246,7 +246,7 @@ flowchart TD
   Gray["Convert to grayscale"]
   Mode{"Output mode"}
   Pal["Dither with perceptual gray_levels, encode native 0/85/170/255"]
-  Dither["Ordered or Floyd-Steinberg"]
+  Dither["Flat levels for text and fills, dither for images"]
   OneBit["1-bit threshold"]
   BMP["Uncompressed BMP at most 1 MB"]
   Serve["Frame store and Funnel"]
@@ -261,7 +261,7 @@ flowchart TD
 **Pipeline rules:**
 
 - Compose at the registered device’s orientation and the profile’s pixel size.
-- Default mode is calibrated grayscale with dithering. Use `Device.gray_levels` when set; otherwise use the perceptual table keyed by `profile_id` and `panel_variant`. Encode the result as a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size.
+- Default mode is calibrated grayscale. Text, rules, and fills map straight to the four native levels; only images are dithered. Use `Device.gray_levels` when set; otherwise use the perceptual table keyed by `profile_id` and `panel_variant`. Encode the result as a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size.
 - Compose at the logical orientation size. Rotate 90° into `sleep_screen_size` only when the chosen orientation differs from that size, using `landscape-cw` or `landscape-ccw`.
 - 1-bit fast mode is optional, intended for high-contrast text (`Command`, `Focus`).
 - Encode an uncompressed 2-bit BMP. Keep the file under the 1 MB plugin download cap. A 480×800 2-bit BMP is about 96 KB plus headers. Larger panels such as EEGO A4 still need a size check against the 1 MB cap.

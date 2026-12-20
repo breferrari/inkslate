@@ -61,7 +61,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
 - [ ] T013 Implement raster/decode to the active profile width and height
 - [ ] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
-- [ ] T015 Implement ordered dither and Floyd–Steinberg for `gray4`
+- [ ] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
 - [ ] T016 Implement optional `mono1` fast mode
 - [ ] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
 - [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp)
@@ -123,7 +123,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T042 Render all five layouts for the reference profile and a second profile with different dimensions
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
 - [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability
-- [ ] T045 Apply Floyd–Steinberg to `AI Art` and ordered dither to text-heavy layouts
+- [ ] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`
 - [ ] T046 Sleep-test each layout on the reference device at least once in the dock orientation from M0
 - [ ] T047 On UC8279-class panels, check ghosting after successive sleep frames and note refresh guidance
 - [ ] T048 Update README setup steps with the verified plugin install and Tailscale commands

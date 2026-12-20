@@ -6,7 +6,7 @@ Agent-readable design specification for inkslate dock frames. GitHub shows these
 
 Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md).
 
-Layouts are composed on the host at the registered device’s profile size, then dithered with that unit’s perceptual gray levels. The served BMP uses the native palette. The device displays a finished BMP. Frames stay still.
+Layouts are composed on the host at the registered device’s profile size. Interface elements are drawn in the four native gray levels. Images are dithered with that unit’s perceptual gray levels. The served BMP uses the native palette. The device displays a finished BMP. Frames stay still.
 
 Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame on the same sleep that fetched it. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`, from payload age `data_updated_at`. Snapshot `Command` shows that stamp once, not a live clock and not a second last-rendered time. Snapshot `Focus` shows the focus target and session summary plus that stamp, not a live Pomodoro countdown. Snapshot `Now Playing` is a `LAST PLAYED` card with the track plus that stamp. The reader pulls only on `sleep.enter`, so the panel shows the track from its last sleep. Gallery image frames omit the stamp. Those snapshots do not present an interactive button hint bar. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. Live clocks and countdowns wait on the Phase 2 timer-wake, stay-awake, and grayscale checks.
 
@@ -50,7 +50,7 @@ Captured at 480×800 with the SSD1677 palette and warm matte paper tint. These a
 
 Every mode renders in portrait and landscape for the active profile. Shared chrome:
 
-1. Status bar: mode or product title, Tailnet/connection indicator, optional frontlight glyph, battery glyph.
+1. Status bar: the screen title and the battery. Connection state, frontlight state, and other diagnostics stay off the frame.
 2. 3 px status-bar underline.
 3. Mode body.
 4. Bottom hint bar, driven by `inputs`, on Phase 2 live-dock frames. Phase 0–1 sleep snapshots omit interactive hints. Widget and status frames show `MMM DD · HH:MM`.
@@ -59,14 +59,14 @@ Every mode renders in portrait and landscape for the active profile. Shared chro
 
 Operator glance screen.
 
-Phase 0–1 snapshot stack: status bar → `UP NEXT` highlighted card → `STATUS & FEEDS` three-row list → one stamp `MMM DD · HH:MM`. The large live clock and bottom hint bar belong to a later live-dock presentation, not to the sleep snapshot. The stamp is the only time on the snapshot.
+Phase 0–1 snapshot stack: status bar → `UP NEXT` headline with its time → three status rows, each with a name, one detail line, and an inverted badge → one stamp `MMM DD · HH:MM`. The headline is the one thing to read from across the desk. The large live clock and bottom hint bar belong to a later live-dock presentation, not to the sleep snapshot. The stamp is the only time on the snapshot.
 
-Landscape snapshot: `UP NEXT` and the three feed rows occupy the frame. The status bar stays full width. The snapshot ends with one `MMM DD · HH:MM` stamp.
+Landscape snapshot: the `UP NEXT` headline and the stamp fill the left column, and the three status rows fill the right. The status bar stays full width.
 
 <details>
 <summary>Command typography and structure</summary>
 
-Typography scale on 480×800 portrait: status 16–18 px, card title 14 px uppercase, card body 20–22 px, feed rows 18 px, badges 12–13 px. Scale by `min(width, height) / 480`. The 72–88 px clock and 18–20 px date are Phase 2 live overlays, not Phase 1 snapshot type.
+On 480×800 portrait: headline up to 54 px, its time 30 px, row names 26 px, row details 20 px, badges 18 px, labels 16 px uppercase. The 124 px clock and 22 px date are Phase 2 live overlays, not Phase 1 snapshot type. The full scale is in [Visual language](#visual-language).
 
 </details>
 
@@ -85,14 +85,14 @@ Landscape uses the same full-bleed crop, recentered for the wider frame.
 
 Distraction-free deep-work / Pomodoro screen.
 
-Phase 0–1 snapshot stack: status bar → session summary `FOCUS SESSION 2 / 4` → focus target / current task title → progress summary → `MMM DD · HH:MM`. The oversized live countdown and pause / done hints belong to a later live-dock presentation.
+Phase 0–1 snapshot stack: status bar → label `FOCUS SESSION` → focus target as the headline → four session squares with `2 of 4` → next task → `MMM DD · HH:MM`. The block is centred vertically. The oversized live countdown and pause / done hints belong to a later live-dock presentation.
 
-Landscape snapshot: session summary and focus target on the left, task title and progress summary on the right, with `MMM DD · HH:MM`.
+Landscape snapshot: the same block at the wider size, with the headline on one line.
 
 <details>
 <summary>Focus typography</summary>
 
-On 480×800 portrait: session label 16 px uppercase, task 24–28 px, hints 16 px. The 96–120 px timer is a Phase 2 live overlay, not Phase 1 snapshot type.
+On 480×800 portrait: label 16 px uppercase, focus target 56 px, session count 28 px, next task 22 px. The 156 px timer is a Phase 2 live overlay, not Phase 1 snapshot type.
 
 </details>
 
@@ -108,47 +108,76 @@ Phase 2 interactive preview keeps the progress bar and `PLAYING` state, and adds
 
 Phase 2 flagship macropad page. The host renders the pending decision. The reader only shows it and posts a signed action.
 
-Portrait stack: status bar → eyebrow `AGENT APPROVAL · XCREW` → title → check and diff metadata → three tactile actions. `[1] Approve` is a solid ink primary. `[2] Diff` and `[3] Reject` are outlined. A quiet footer notes that the press is signed. Pressing a tile inverts it immediately. Approve settles on `Approved · Merged`. Reject settles on `Rejected`. Reset returns to the pending card.
+Portrait stack: status bar → label naming the agent that asks → the question as the headline → check and diff rows → three actions. `Approve` is a solid ink primary. `Diff` and `Reject` are outlined. Landscape puts the question and rows on the left and the three actions on the right. Pressing a button inverts it immediately. Approve settles on `Approved · Merged`. Reject settles on `Rejected`. Reset returns to the pending card. The frame carries no text about signing; that is the action channel’s job, not the owner’s.
 
-Button-only readers show the same three actions as soft-key labels `1 Approve`, `2 Diff`, `3 Reject`.
+Button-only readers show the key number `1`, `2`, or `3` at the left of each action.
 
 ### Macropad
 
-Phase 2 declarative key grid. Header: `MACROPAD · DESK DECK`, page `1 / 3`, and a small context pill. Six tiles in a 2×3 grid on 480×800. Each tile has a keycap badge, a short label, and a state pill. `ON` is an inverted ink pill. `OFF`, `READY`, and `PASS` are outlined.
+Phase 2 declarative key grid. The status bar names the page. Six tiles in a 2×3 grid on 480×800, or 3×2 in landscape. Each tile has a key number, a state pill, a line icon, and a 24 px label. A tile that is on takes the light gray fill and an inverted `ON` pill. `OFF`, `READY`, and `PASS` are outlined. The footer shows the page name, page dots, and `1 / 3`.
 
-Example desk page: `Focus 25m`, `Deploy Staging`, `CI Status`, `Desk Lamp`, `In Call · DND`, `Next Track`. A press inverts the tile, then the state updates. Button-only readers keep the grid and add a soft-key hint so the physical keys stay first-class. Page keys move between macropad pages.
+Example desk page: `Focus 25m` (timer), `Deploy Staging` (upload), `CI Status` (check), `Desk Lamp` (bulb), `In Call · DND` (barred circle), `Next Track` (skip). A press inverts the tile, then the state updates. Button-only readers keep the grid, and the footer shows page-key hints. Page keys move between macropad pages.
 
 ### Frame Deck
 
-Phase 2A read-only deck. A top tab strip names the local frames: `Today`, `Agenda`, `Feed`, `Reading`, `Art`. The body is one host-rendered card, such as a daily brief or an agent and build feed. The footer is `◀ Prev`, `Select`, `Next ▶`. Prev and Next flip the local cards. No action is posted.
+Phase 2A read-only deck. A top tab strip names the local frames: `Today`, `Agenda`, `Feed`, `Reading`, `Art`. The body is one host-rendered card: a label, a headline, and up to three 30 px lines separated by light rules. The footer is `◀ Prev`, `Select`, `Next ▶`. Prev and Next flip the local cards. No action is posted.
 
 ### Agent Feed
 
-Latest MCP `dock_set_layout` cards for `agent_feed`. Each card shows a sender label, timestamp, and two-line summary.
+Latest MCP `dock_set_layout` cards for `agent_feed`. Each card shows a sender, a time, and a summary wrapped at 26 px.
 
-Newest card is highlighted with a light gray fill and a 2.5 px border. Older cards use paper fill and a 1.5 px border. Portrait stacks three cards. Landscape uses a two-column card grid when width allows, otherwise the same stack with shorter cards.
+The newest card takes the light gray fill. Older cards sit on paper, separated by a light rule. Portrait stacks three cards. Landscape gives the newest card the left half and stacks the two older cards on the right.
 
 ## Visual language
 
-CrossPoint Lyra-inspired, high-contrast e-ink:
+CrossPoint Lyra-inspired, high-contrast e-ink. Every interface element uses one of the four native gray levels, so flat areas stay flat on the panel.
 
-| Token | Value | Role |
+| Token | Native level | Role |
 | --- | --- | --- |
-| Paper | `#e8e6de` | Matte page base |
-| Ink | `#1a1c1a` | Charcoal text, rules, and card borders |
-| Mid fill | `#c8c6be` | Highlighted card fill after dither |
-| Border | 1.5–3 px | Crisp rectangular rules |
-| Status underline | 3 px | Full-width rule under the status bar |
-| Corner radius | 6 px | Lyra card corners; keep the stroke hard |
-| Header band | ~84 px on 480×800 | Scale with panel height |
+| Paper | 3 (`255`) | Page base. Never dithered |
+| Ink | 0 (`0`) | Headlines, body text, strong rules, primary buttons, badges |
+| Dark gray | 1 (`85`) | Secondary text: labels, detail lines, the stamp |
+| Light gray | 2 (`170`) | Dividers, and at most one highlight fill per screen |
+| Strong rule | 3 px ink | Status underline, footer rule, button outlines |
+| Divider | 2 px light gray | Between rows |
+| Status band | 48 px on 480×800 | Scale with the short side |
+
+Type scale on a 480 px short side. Scale by `min(width, height) / 480`.
+
+| Step | Size | Use |
+| --- | --- | --- |
+| Display | 108–156 px bold | Phase 2 live clock and timer |
+| Headline | 48–56 px bold | The one thing each screen says |
+| Title | 24–40 px bold | Row names, track title, tile labels |
+| Body | 20–30 px | Details, summaries, deck lines |
+| Label | 16–20 px bold uppercase | Section labels, status bar, hints |
+| Floor | 15 px | State pills only |
+
+<details>
+<summary>Why these sizes</summary>
+
+A dock is read from across a desk, not held like a book. Reading stays fluent while the x-height subtends about 0.2° or more ([Legge and Bigelow, 2011](https://legge.dl8.umn.edu/sites/legge.psych.umn.edu/files/2020-08/Legge%20Bigelow%202011%20Does%20size%20matter%20for%20reading%3F%20A%20review%20of%20findings%20from%20vision%20science%20and%20typography.pdf)). Angle in degrees is about 57.3 × size ÷ distance. On the 219 PPI reference panel with Noto Sans:
+
+| Distance | Smallest fluent size |
+| --- | --- |
+| 40 cm, leaning in | about 22 px |
+| 60 cm, arm’s length | about 34 px |
+| 80 cm, across the desk | about 45 px |
+
+So the headline reads from anywhere at the desk, titles read at arm’s length, and body text is for a closer look. Labels are orientation aids and never carry the message. These figures are derived, not measured on a panel; Step 0 should confirm them.
+
+</details>
 
 <details>
 <summary>Composition rules</summary>
 
-- Prefer bold rectangular cards and solid fills.
-- Keep type large enough to survive a full refresh.
-- Scale Lyra metrics (header band, 3 px underline, row heights, 6 px radius) to the active profile. Do not treat 480×800 as universal.
-- Soft drop-shadows, hairline gray-on-gray, and subtle gradients muddy 2-bit panels. Use ink, paper, and one mid fill.
+- One headline per screen. Everything else supports it.
+- Flat levels only. Dither images, never text, fills, or the page. Dithered flats lose contrast and add texture that ghosts ([Microchip ePaper guidance](https://developerhelp.microchip.com/xwiki/bin/view/software-tools/mgs/dev-kits/epd-ug/fundamentals/)).
+- Text on a light gray fill is always ink. Native level 2 is much darker on some panels, for example 125 on UC8279.
+- In 1-bit mode, dark gray becomes ink, light gray dividers become ink, and the highlight fill becomes an outline.
+- Fill the frame. Centre a short block vertically or let rows share the height. Do not pack content at the top.
+- Nothing on the frame is written for a developer. Transport, signing, and host names stay in the docs.
+- Fixed positions for repeated elements, so any ghosting stays local.
 - Default type stack for host composition: Noto Sans and Ubuntu. The simulator falls back to system sans-serif so it can open offline.
 
 </details>
@@ -157,7 +186,7 @@ CrossPoint Lyra-inspired, high-contrast e-ink:
 
 ## Dithering & Panels
 
-UI and text frames use `BAYER_4X4` ordered dithering, quantized to `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. The served BMP still uses native levels `0/85/170/255`. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
+Images use `BAYER_4X4` ordered dithering in the simulator, quantized to `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Text, rules, and fills skip dithering and map straight to the native level. The served BMP uses native levels `0/85/170/255` either way.
 
 ```text
 BAYER_4X4 = [
@@ -180,7 +209,7 @@ Frontlight preview (`paperTint`) is a host-side viewing aid only:
 | `warm` | Warmer paper, slightly amber |
 | `cool` | Cooler paper, slightly blue-gray |
 
-Omit frontlight indicators on profiles with `has_frontlight: false`.
+Frames carry no frontlight indicator.
 
 <a id="multi-device-rules"></a>
 
@@ -198,10 +227,10 @@ The simulator switches between the standard 480×800 family and EEGO A4. The ren
 
 Hardware-adaptive chrome:
 
-| Profile | Hint bar | Frontlight |
-| --- | --- | --- |
-| Touch (`inputs` includes touch) | Optional tap targets; buttons remain sufficient | Show warm/cool/off only if `has_frontlight` |
-| Buttons-only | `◀ PREV`, `MODE`, `NEXT ▶` | Omit frontlight indicators |
+| Profile | Hint bar |
+| --- | --- |
+| Touch (`inputs` includes touch) | Optional tap targets; buttons remain sufficient |
+| Buttons-only | `◀ PREV`, `MODE`, `NEXT ▶` |
 
 Missing RTC omits the large clock source label and falls back to host time. Missing battery/`power_detect` omits the battery glyph.
 
@@ -235,7 +264,7 @@ Every tool takes an optional `device_id` and defaults to the primary registered 
 - Phase 1 snapshot toggle: stamp `MMM DD · HH:MM`, no live seconds or countdown
 - Art scene: Alps, Bauhaus, Topo
 - Panel: SSD1677, UC8279, UC8179, 1-Bit Fast
-- Real Canvas 2D `BAYER_4X4` ordered dithering
+- Flat native levels for interface elements, and Canvas 2D `BAYER_4X4` ordered dithering for images
 - `paperTint`: warm / cool / off
 - Input mode: Touch vs Buttons-only
 - Simulated e-ink full-refresh flash
