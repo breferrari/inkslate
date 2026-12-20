@@ -77,7 +77,7 @@ Host dithering uses `Device.gray_levels` when that override is set. Otherwise it
 | UC8179 | 0 / 60 / 179 / 255 | Reference entry; confirm on the unit in Step 0 |
 | Default / uncalibrated | 0 / 85 / 170 / 255 | Use until Step 0 records levels for that unit |
 
-SSD1683 (Paper Mono), SSD2677 (Picco), UC8279C (EEGO A4), and unmeasured SSD1677 boards MUST be marked uncalibrated until a gray chart is photographed on that panel.
+SSD1683 (Paper Mono), SSD2677 (Picco), UC8279C (EEGO A4), and unmeasured SSD1677 boards MUST be marked uncalibrated until a gray chart is photographed on that panel. Step 0 records the driver’s exact four levels. The host emits those levels.
 
 ## Xteink X4 Pro — reference profile
 
@@ -110,7 +110,7 @@ CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. L
 
 `Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
 
-Step 0 tests a gray-ramp BMP with levels `0, 85, 170, 255` and with the palette-table levels, then photographs the panel. That confirms whether CrossPoint maps standard BMP gray values or passes raw levels before the quantizer table is locked. A unit that differs from the table stores the result on `Device.gray_levels`.
+Upstream `SleepActivity.cpp` notes that sleep images dither to the panel driver’s own four gray levels unless a cover filter is set. Step 0 photographs those driver levels. The host emits the same levels so firmware re-dithering is a no-op, rather than remapping `0/85/170/255` into noise. A unit that differs from the table stores the result on `Device.gray_levels`. Device setup sets **Sleep Screen Cover Filter** to **None**.
 
 ### Controls and I/O
 
@@ -156,7 +156,7 @@ Sleep-plugin fetches require battery ≥ 20% on current CrossPoint firmware.
 | Firmware baseline | Latest stable CrossPoint release, and later stable releases |
 | Build environments | Per-board (`default` for X3/X4, `x4pro`, `x4c`, `sticky`, `papermono`, `metalio_eink4`, `eego_a4`, `picco`, `ws397`, `onepage`) |
 | Nightly / newer builds | Used only when a specific upcoming feature requires them (`dessen` runtime in PR #4559, or a device target not yet in stable) |
-| Simulators | [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) (X4 Pro, X3, X4, BOOX Picco). Simulator success does not mark a profile `hardware-verified` |
+| Simulators | [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verify C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. Simulator success does not mark a profile `hardware-verified` |
 
 C3 firmware notes ~380 KB usable RAM. That is why inkslate keeps rendering on the host.
 
@@ -190,7 +190,9 @@ Phase 0 uses an events-only `device.json`:
 - Battery must be at least 20%.
 - Wi-Fi join deadline: 10 seconds.
 - Sleep drain budget: 15 seconds cooperative window, four HTTP operations shared across plugins.
-- CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()` before HTTPS requests. Step 0 records whether the sleep-screen plugin download uses that unverified path or a path that checks the certificate. If the sleep pull is unverified, an on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
+- Plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
+- Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
+- Sleep images dither to the panel driver’s four gray levels unless **Sleep Screen Cover Filter** is set. Setup uses **None**.
 
 The same plugin contract applies to every CrossPoint board that ships the SD plugin surfaces in the latest stable release. Confirm plugin availability on each new profile during verification. A board that appears only in a newer CrossPoint build gets a profile after that target is usable.
 
@@ -217,6 +219,6 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
 2. Drive raster size from `DeviceProfile` and dither palette from `Device.gray_levels` or the table keyed by `panel_variant`.
 3. Calibrate gray levels per unit; do not reuse one X4 Pro unit’s Step 0 result on another controller.
-4. Record the sleep-pull certificate result in Step 0. If the pull is unverified, keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame.
-5. Keep the Phase 2 live dock as a `dessen` `/plugins/` app. Confirm timer-wake and 4-level grayscale drawing before depending on them.
+4. Treat the Phase 1 plugin pull as unverified HTTPS plus a high-entropy path token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame.
+5. Prefer a `dessen` `/plugins/` app for the Phase 2 live dock. Confirm timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing before depending on them.
 6. Do not maintain a CrossPoint firmware fork for the dock.

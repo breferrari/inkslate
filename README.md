@@ -28,7 +28,7 @@ sequenceDiagram
 - The host owns layouts, dithering, playlists, and control.
 - The reader stays a thin display. On current CrossPoint stable it shows the latest frame as a sleep-screen snapshot.
 - CLI and MCP stay on the private tailnet. The device pulls a token-gated frame from Tailscale Funnel.
-- Phase 2 upgrades that sleep snapshot to a live dock with a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) app. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
+- Phase 2 upgrades that sleep snapshot to a live dock, preferably with a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) app. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Supported devices
 

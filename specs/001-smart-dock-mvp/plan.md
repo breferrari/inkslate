@@ -20,7 +20,7 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 
 ### Host server stack options
 
-Pick one stack at M1 kickoff and record the choice in this plan. All three can satisfy the contracts.
+Pick one stack before M1 kickoff and record the choice in this plan. All three can satisfy the contracts.
 
 | Option | Fit | Trade-off |
 | --- | --- | --- |
@@ -28,19 +28,19 @@ Pick one stack at M1 kickoff and record the choice in this plan. All three can s
 | Node.js (Fastify) + Playwright + sharp | Strong HTML/CSS layout fidelity | Node toolchain on the host |
 | Go (`net/http`) + headless Chrome + image libs | Single binary, easy Tailscale sidecar | Heavier layout work unless HTML is pre-rasterized |
 
-**Decision rule:** prefer the stack that can (1) rasterize HTML/SVG to the active profile’s pixel size, (2) apply palette dither, (3) serve two HTTP listeners on two local ports (private MCP, public frame GET), and (4) ship a CLI. Record the selected option here before M1 tasks close.
+**Decision rule:** prefer the stack that can (1) rasterize HTML/SVG to the active profile’s pixel size, (2) apply palette dither, (3) serve two HTTP listeners on two local ports (private MCP, public frame GET), and (4) ship a CLI. Record the selected option here before M1 kickoff.
 
-**Selected stack:** _pending Decision Gate, before Phase 0 renderer work (`T010`), ahead of M1_
+**Selected stack:** _pending Decision Gate, before Phase 0 renderer work (`T010`), and before M1 kickoff_
 
 ## Constitution check
 
 | Principle | MVP compliance |
 | --- | --- |
-| I. E-ink physics | Still snapshot frames with `Updated HH:MM`; dither from `Device.gray_levels` or the `panel_variant` palette; 1-bit optional; sleep-cadence updates; profile dimensions |
-| II. Thin device, smart host | All render/MCP/CLI on host; device downloads BMP; C3 boards included |
-| III. Remote-first | Funnel path-token GET on HTTPS 443; tailnet MCP/CLI on serve port 8443; separate local listeners; any Wi-Fi that allows outbound 443 |
-| IV. Upstream hygiene | SD plugin on CrossPoint stable; no inkslate firmware fork in MVP. Phase 2 is a `dessen` `/plugins/` app |
-| V. Spec-driven | This directory contains spec, plan, tasks. Stack Decision Gate is locked before `T010` |
+| I. E-ink physics | Still snapshot frames with one `MMM DD · HH:MM` stamp on widget and status layouts; artwork may omit the stamp; dither from `Device.gray_levels` or the `panel_variant` palette, emitting driver levels; 1-bit optional; sleep-cadence updates; profile dimensions |
+| II. Thin device, smart host | Full layout composition stays on the host; device downloads BMP; C3 boards included |
+| III. Remote-first | Funnel path-token GET on HTTPS 443; tailnet MCP/CLI on serve port 8443; separate local listeners; device and token management are CLI-only; Phase 1 uses unverified HTTPS plus a high-entropy token |
+| IV. Upstream hygiene | SD plugin on CrossPoint stable; no inkslate firmware fork in MVP. Phase 2 prefers a `dessen` `/plugins/` app |
+| V. Spec-driven | This directory contains spec, plan, tasks. Stack Decision Gate is locked before `T010` and before M1 kickoff |
 | VI. Device profiles and devices | Renderer, layouts, CLI, and MCP resolve optional `device_id` to a registered `Device` and its `DeviceProfile`, defaulting to the single `is_primary` device |
 
 **Gate:** Pass. No constitution violations. Re-check after stack selection if a dependency would push rendering onto the device or hardcode one panel size.
@@ -119,13 +119,15 @@ Optional `gray_levels` on `Device` overrides the palette table for that unit. Om
 
 `width` and `height` are the default orientation. Render calls may override orientation; the engine then uses `orientations`. Unknown `device_id` values fail closed. A missing `device_id` uses the primary registered device.
 
-Seed all 11 starter profiles from `docs/hardware-and-firmware.md`, each marked `upstream-documented`. X4 Pro supports `ssd1677`, `uc8179`, and `uc8279`; the default reference preset is `ssd1677`. Store the probed controller on `Device.panel_variant`. Palette-table values stay unconfirmed until Step 0. Step 0 compares a gray-ramp BMP (`0, 85, 170, 255` versus the palette-table levels) before the quantizer table is locked.
+Seed all 11 starter profiles from `docs/hardware-and-firmware.md`, each marked `upstream-documented`. X4 Pro supports `ssd1677`, `uc8179`, and `uc8279`; the default reference preset is `ssd1677`. Store the probed controller on `Device.panel_variant`. Palette-table values stay unconfirmed until Step 0 records the panel driver’s exact four gray levels. The host emits those driver levels so firmware re-dithering is a no-op.
 
-### Step 0 branches
+### Step 0 checks
 
-- Same-cycle display: acceptance is “this sleep shows the frame fetched on this sleep.”
-- Next-cycle display: the fetch sleep stores `/sleep.bmp`; the following sleep shows it. Phase 1 status and acceptance say the new frame is queued for the next sleep.
-- Record whether the sleep-screen download verifies the HTTPS certificate. CrossPoint 2.1.0 and current `develop` `HttpDownloader.cpp` call `setInsecure()`. Document the verified or unverified outcome.
+Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
+
+- Confirm the same-sleep display on a unit.
+- Confirm the driver’s four gray levels and set **Sleep Screen Cover Filter** to **None**.
+- Confirm the plugin pull over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
 
 ## HTTP / BMP contract
 
@@ -247,136 +249,68 @@ Events-only manifest (no `browse.url`):
 3. Copy `plugins/inkslate/` to `/plugins/inkslate/`.
 4. Write `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token.
 5. Set sleep screen mode to CUSTOM so `/sleep.bmp` is shown.
-6. Sleep once on the target Wi-Fi and confirm the frame.
+6. Set **Sleep Screen Cover Filter** to **None** so sleep images dither to the panel driver’s four gray levels.
+7. Sleep once on the target Wi-Fi and confirm the frame appears on that same sleep.
 
 Plugin folder name `inkslate` is within the 23-byte event subscription limit.
 
 ## MCP tool schemas
 
-Transport: streamable HTTP on the tailnet, published with `tailscale serve` on HTTPS 8443. CLI subcommands mirror these names. Every tool accepts optional `device_id` and defaults to the primary registered device.
+Transport: streamable HTTP on the tailnet, published with `tailscale serve` on HTTPS 8443. Every tool accepts optional `device_id` and defaults to the primary registered device. Full schemas and per-layout payloads are in [`spec.md`](./spec.md#mcp-tool-schemas).
 
-Layout content is a caller-supplied structured payload (`dock_set_layout`, `dock_update_widget`, or `params` on `dock_render`) persisted in the local state store. Agents and scripts push external sources through MCP/CLI. The daemon does not scrape them.
+MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`. `dock_set_layout` is the only structured layout write. `dock_set_image` takes a host path the caller already prepared. The daemon does not fetch URLs or generate images.
 
-Device management tools and CLI commands: `dock_device_register`, `dock_device_update`, `dock_device_remove`, `dock_device_set_primary`, `dock_token_rotate`, `dock_token_revoke`. Exactly one device has `is_primary: true`.
+Device and token management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, `inkslate device rotate-token`. Exactly one device has `is_primary: true`. `dock_list_devices` is read-only and returns no pull tokens.
 
-### `dock_render`
+### Shared render result
 
 ```json
 {
-  "name": "dock_render",
-  "description": "Render a dock layout to the current frame for a registered device",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "device_id": { "type": "string", "description": "Defaults to the primary registered device" },
-      "layout": {
-        "type": "string",
-        "enum": ["command", "ai_art", "focus", "agent_feed"]
-      },
-      "orientation": {
-        "type": "string",
-        "description": "Must be one of the profile orientations"
-      },
-      "mode": {
-        "type": "string",
-        "enum": ["gray4", "mono1"],
-        "default": "gray4"
-      },
-      "params": {
-        "type": "object",
-        "description": "Layout-specific fields (title, metric, prompt, feed items)"
-      }
-    },
-    "required": ["layout"]
-  }
+  "ok": true,
+  "device_id": "desk-x4-pro",
+  "profile_id": "xteink-x4-pro",
+  "layout": "command",
+  "orientation": "portrait",
+  "mode": "gray4",
+  "panel_variant": "ssd1677",
+  "hash": "…",
+  "width": 480,
+  "height": 800,
+  "rendered_at": "2026-12-20T14:32:00Z",
+  "show_stamp": true
 }
 ```
 
-Returns: `{ "ok": true, "device_id": "…", "profile_id": "…", "hash": "…", "width": 0, "height": 0, "rendered_at": "…" }`  
-`width` and `height` are filled from the device’s profile.
+### Layout payloads
+
+- `command`: `{ "up_next": { "title", "detail" }, "feeds": [{ "name", "detail", "badge" }] }` with at most three feeds. The renderer draws the stamp once.
+- `focus`: `{ "session", "target", "progress" }`.
+- `agent_feed`: `{ "items": [{ "sender", "timestamp", "summary" }] }`.
+- `ai_art`: `{ "presentation": "gallery" | "caption", "caption": string | null }`. The image is pushed separately with `dock_set_image`.
+
+### `dock_set_layout`
+
+Input: `{ "device_id"?, "layout", "orientation"?, "mode"?, "payload" }`. `payload` matches the layout schema. Output: the shared render result.
 
 ### `dock_set_image`
 
-```json
-{
-  "name": "dock_set_image",
-  "description": "Dither a source image and set it as the current frame",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "device_id": { "type": "string", "description": "Defaults to the primary registered device" },
-      "path": { "type": "string", "description": "Host filesystem path or file URL" },
-      "orientation": { "type": "string" },
-      "mode": { "type": "string", "enum": ["gray4", "mono1"], "default": "gray4" },
-      "fit": { "type": "string", "enum": ["contain", "cover"], "default": "cover" }
-    },
-    "required": ["path"]
-  }
-}
-```
+Input: `{ "device_id"?, "path", "orientation"?, "mode"?, "fit"?, "show_stamp"? }`. `show_stamp` defaults to false. Output: the shared render result with `layout` `image`.
 
 ### `dock_playlist`
 
-```json
-{
-  "name": "dock_playlist",
-  "description": "Get or replace the dock playlist for a registered device",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "device_id": { "type": "string", "description": "Defaults to the primary registered device" },
-      "action": { "type": "string", "enum": ["get", "set", "advance"] },
-      "entries": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "layout": { "type": "string" },
-            "image": { "type": "string" },
-            "params": { "type": "object" }
-          }
-        }
-      }
-    },
-    "required": ["action"]
-  }
-}
-```
+Input: `{ "device_id"?, "action": "get" | "set" | "advance", "interval_seconds"?, "entries"? }`. A host-side scheduler tick on the daemon renders the next entry into the device frame slot when the interval elapses. `advance` does that immediately. The reader `GET /d/{device_id}/{token}/frame.bmp` stays read-only and idempotent.
+
+Output: `{ "device_id", "index", "interval_seconds", "entries", "frame" }`.
 
 ### `dock_status`
 
-```json
-{
-  "name": "dock_status",
-  "description": "Return frame, playlist, device, profile, and pull metadata",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "device_id": { "type": "string", "description": "Defaults to the primary registered device" }
-    }
-  }
-}
-```
+Input: `{ "device_id"? }`. Output: device id, profile id, layout, orientation, mode, panel variant, hash, `rendered_at`, `show_stamp`, playlist index, and last Funnel GET time and outcome. No pull token.
 
-Returns device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, playlist index, last Funnel GET time and outcome if the origin server records pulls.
+### `dock_list_devices`
 
-### `dock_refresh`
+Input: `{}`. Output: an array of `{ "device_id", "profile_id", "panel_variant", "orientation", "is_primary" }`. Read-only. No pull tokens.
 
-```json
-{
-  "name": "dock_refresh",
-  "description": "Re-render the current layout or advance the playlist and publish a new frame",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "device_id": { "type": "string", "description": "Defaults to the primary registered device" },
-      "advance": { "type": "boolean", "default": false }
-    }
-  }
-}
-```
-
-The device still picks up the new frame on the next `sleep.enter`. `dock_refresh` updates the host store; it does not push to the reader.
+The device picks up a new frame on the next `sleep.enter`. Host writes update the frame store; they do not push to the reader.
 
 ## Security model
 
@@ -385,7 +319,7 @@ The device still picks up the new frame on the next `sleep.enter`. `dock_refresh
 - Redact tokens in access logs (`/d/<device_id>/<redacted>/frame.bmp`).
 - Funnel listener serves only frame GET/HEAD and optional status GET.
 - MCP bind address is localhost; `tailscale serve --https=8443` publishes it to the tailnet. Publish the BMP listener with `tailscale funnel --https=443`. Do not funnel the MCP port.
-- CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()`. Step 0 records whether the sleep-screen download verifies the certificate. If the pull is unverified, keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Frames stay free of secrets.
+- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Frames stay free of secrets. Phase 2 may add HMAC-SHA256 verification of the frame payload with a shared secret. Verified TLS is not assumed.
 - Reject BMP responses that exceed 1 MB at publish time.
 - Example configs and docs use placeholders only.
 
@@ -401,16 +335,16 @@ The device still picks up the new frame on the next `sleep.enter`. `dock_refresh
 
 Palette table keyed by controller name. These values are reference entries pending Step 0 on an inkslate unit. Other controllers stay on the default spacing until a unit is checked:
 
-| Profile key | Levels |
+| Controller / Panel variant | Levels |
 | --- | --- |
 | `ssd1677` | 0, 89, 204, 255 |
 | `uc8279` | 0, 43, 125, 255 |
 | `uc8179` | 0, 60, 179, 255 |
 | `default` | 0, 85, 170, 255 |
 
-Step 0 records which palette the reference unit needs, and whether firmware maps standard BMP gray values or passes raw levels. The default X4 Pro reference preset is `ssd1677`. A unit whose panel differs from the table stores the override on `Device.gray_levels`.
+Step 0 records the reference unit’s driver levels. The host emits those exact levels. The default X4 Pro reference preset is `ssd1677`. A unit whose panel differs from the table stores the override on `Device.gray_levels`.
 
-C3 pull checks use [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) or [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu), or a physical C3 unit. Simulator success does not mark a profile `hardware-verified`.
+[`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verify C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. Simulator success does not mark a profile `hardware-verified`.
 
 ## Complexity tracking
 

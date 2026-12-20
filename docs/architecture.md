@@ -6,12 +6,11 @@ See also: [constitution](../.specify/memory/constitution.md), [decisions](decisi
 
 Phase 0 and Phase 1 run on CrossPoint Reader (latest stable release forward). SD-card plugins, CUSTOM sleep, the on-device HTTP server, and grayscale BMP display are stable features. Phase 2 needs a CrossPoint build that includes [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen). Until [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) lands in a stable release, that build may be newer than the Phase 0–1 baseline.
 
-## Step 0 branches
+## Step 0 checks
 
-Step 0 records sleep-cycle timing, gray-ramp mapping, and sleep-pull certificate checks before renderer lock-in.
+Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware, records the panel driver’s four gray levels, and confirms the plugin pull over Tailscale Funnel HTTPS 443.
 
-- If the new `/sleep.bmp` appears only on the next sleep cycle, Phase 1 UX and acceptance criteria say the newly rendered frame is queued and becomes visible after the following sleep. `dock_status` reports that queued state.
-- If the new image appears on the same sleep cycle, acceptance stays “this sleep shows the frame fetched on this sleep.”
+Sleep images dither to those driver levels unless **Sleep Screen Cover Filter** is set. The host emits the driver levels so firmware re-dithering is a no-op. Setup sets the cover filter to **None**.
 
 ## DeviceProfile and Device
 
@@ -64,11 +63,11 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 
 Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame. Exactly one registered device has `is_primary: true`.
 
-Device management, on the CLI and as MCP tools, covers register, update, and remove; set the primary device; and rotate or revoke that device’s pull token. Removing the primary device requires naming a new primary.
+Device management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token`. Removing the primary device requires naming a new primary. MCP may list devices read-only through `dock_list_devices` and does not return pull tokens.
 
 Layouts reflow to the profile size, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices omit touch targets. Missing frontlight or RTC omits those controls.
 
-Phase 0–1 frames are sleep-screen snapshots. They show `Updated HH:MM`. Snapshot `Command` shows last-rendered time plus that stamp. Snapshot `Focus` shows the focus target and session summary plus that stamp. They do not tick a clock, run a live countdown, or present an interactive hint bar. Phase 2 is a live dock implemented as a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. `dessen` is the Free-Ink sandboxed RISC-V app runtime for CrossPoint Reader; the name is the project name. The app is built with `dsn` and XPUI, C, or Rust. Live clocks and Pomodoro countdowns depend on whether `dessen` exposes a periodic timer-wake or timed-event syscall. If it does not, Phase 2 proposes that call through `abi/freeink.api` upstream.
+Phase 0–1 frames are sleep-screen snapshots. Widget and status frames show one stamp, `MMM DD · HH:MM`. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. `AI Art` gallery frames and default raw-image frames omit the stamp. They do not tick a clock, run a live countdown, or present an interactive hint bar. Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
 
 ## Components
 
@@ -98,12 +97,12 @@ flowchart TB
 | --- | --- |
 | DeviceProfile registry | Model geometry, supported controllers, inputs, and capability flags |
 | Device registry | Registered units, `panel_variant`, optional `gray_levels`, orientation, `is_primary`, pull token, and frame slot |
-| Layout state | Caller-supplied structured payloads from MCP/CLI, persisted locally; the daemon does not scrape external sources |
-| Layout engine | Compose snapshot `Command`, `AI Art`, `Focus`, `Agent Feed` at the profile size, with `Updated HH:MM` |
+| Layout state | Caller-supplied structured payloads from `dock_set_layout` or the CLI, persisted locally; the daemon does not fetch or generate external sources |
+| Layout engine | Compose snapshot `Command`, `AI Art`, `Focus`, `Agent Feed` at the profile size. Widget and status frames stamp `MMM DD · HH:MM` once |
 | Dither pipeline | Resize, grayscale, `Device.gray_levels` or `panel_variant` palette, ordered or Floyd–Steinberg, BMP encode |
 | Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
-| CLI | Local and tailnet operator commands mirroring MCP tools |
-| MCP server | Streamable HTTP on the tailnet for agent control |
+| CLI | Local and tailnet operator commands, including CLI-only device and token management |
+| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices` |
 | Funnel endpoint | Token-gated read-only GET of one device’s latest frame |
 | SD plugin | Phase 0–1 device-side fetch at `sleep.enter` |
 | `dessen` dock app | Phase 2 `/plugins/` `.bin`: Wi-Fi, HTTPS frame download, draw, input, return to reader |
@@ -168,7 +167,7 @@ flowchart LR
 - Zero firmware changes on CrossPoint stable.
 - MCP and CLI never leave the tailnet.
 - One public read-only URL per deployment, gated by a per-device bearer token.
-- CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()` before HTTPS requests. Step 0 records whether the sleep-screen plugin download uses that path or a path that checks the certificate. If the sleep pull is unverified, an on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. Frames stay free of secrets.
+- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. A frame GET does not advance a playlist. Frames stay free of secrets.
 - Available on every CrossPoint device, including ESP32-C3 readers without PSRAM.
 
 **Host commands (illustrative):**
@@ -207,6 +206,9 @@ Open items:
 
 1. Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall. Current `abi/freeink.api` has `wait_event`, `time`, and `clock`. If a periodic wake is missing, propose it upstream in `abi/freeink.api`.
 2. Confirm whether `dessen` and XPUI can draw 4-level grayscale frames, or whether the Phase 2 app must stay on the reader’s current draw path and bitmap formats.
+3. Confirm whether the dock can stay awake, or prevent auto-sleep, while the reader is docked, or whether it must use a periodic timer wake.
+
+Phase 2 cannot close without a working live dock. An upstream proposal is a milestone, not a substitute. If `dessen` stalls or PR #4559 remains unmerged, a recorded fallback runtime may be chosen. Phase 2 may add HMAC-SHA256 verification of the frame payload with a shared secret. Verified TLS is not assumed.
 
 ### Path comparison
 
@@ -227,7 +229,7 @@ Path A ships first. Phase 2 reuses that pull path from inside the `dessen` app.
 
 ```mermaid
 flowchart TD
-  Src["HTML, SVG, image, or generative art"]
+  Src["HTML, SVG, or caller-supplied image"]
   Profile["Registered Device and profile"]
   Raster["Rasterize to profile width x height"]
   Gray["Convert to grayscale"]
@@ -261,10 +263,10 @@ TRMNL BYOS is a useful contract analogy: the device wakes, requests a display im
 
 | Layout | Purpose | Typical cadence |
 | --- | --- | --- |
-| `Command` | Snapshot: last-rendered time, host health, playlist position, short notices, `Updated HH:MM`. Not a live clock | On change, or every sleep |
-| `AI Art` | Full-bleed generative or curated e-ink artwork, stamped `Updated HH:MM` in Phases 0–1 | Hours, or on request |
-| `Focus` | Snapshot: focus target and session summary, `Updated HH:MM`. Not a live countdown | Tens of minutes |
-| `Agent Feed` | Short list of recent agent or job events, large type | On new events, bounded rate |
+| `Command` | Snapshot: host health, playlist position, short notices, and one `MMM DD · HH:MM` stamp. Not a live clock | On change, or every sleep |
+| `AI Art` | Full-bleed caller-supplied artwork. Gallery presentation omits the stamp | Hours, or on request |
+| `Focus` | Snapshot: focus target and session summary, `MMM DD · HH:MM`. Not a live countdown | Tens of minutes |
+| `Agent Feed` | Short list of recent agent or job events, large type, `MMM DD · HH:MM` | On new events, bounded rate |
 
 All four layouts render for every supported orientation of the active profile. Lyra metrics (header band, 3 px underline, row heights, 6 px radius, Noto Sans / Ubuntu) scale to the panel.
 
@@ -301,7 +303,7 @@ X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns t
 | Frame GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
 | Plugin config | SD card `config.json` | Holds Funnel base URL and that device’s pull token |
 
-Step 0 records whether the sleep-screen download verifies certificates. Until that result is in, and whenever the recorded path is unverified, treat the token and the returned BMP as interceptable on untrusted Wi-Fi. Keep frames free of secrets. Revoke or rotate a leaked token for that device only.
+Phase 1 relies on unverified HTTPS plus a high-entropy path token. Treat the token and the returned BMP as interceptable on untrusted Wi-Fi. Keep frames free of secrets. Revoke or rotate a leaked token for that device only, from the operator CLI.
 
 Funnel responses for a bad or missing token return 401 with an empty body. The plugin keeps the previous `/sleep.bmp` when the download fails.
 
@@ -309,6 +311,6 @@ Funnel responses for a bad or missing token return 401 with an empty body. The p
 
 | Phase | Architecture slice |
 | --- | --- |
-| 0 | Host stack Decision Gate, Step 0 hardware spike and branches, all 11 starter profiles, Device registry, host renderer, per-device frame store, Funnel GET on 443, SD plugin `sleep.enter` on CrossPoint stable |
-| 1 | Tailnet MCP + CLI on 8443 keyed by `device_id`, device management, caller-supplied layout payloads, four sleep-snapshot layouts with `Updated HH:MM`, calibrated dither, status |
-| 2 | Live dock as a `dessen` `/plugins/` app built with `dsn`; Funnel HTTPS pull; timer-wake and 4-level grayscale drawing confirmed or proposed upstream |
+| 0 | Host stack Decision Gate, three Step 0 hardware checks, all 11 starter profiles, Device registry, host renderer, per-device frame store, Funnel GET on 443, SD plugin `sleep.enter` on CrossPoint stable |
+| 1 | Tailnet MCP + CLI on 8443 keyed by `device_id`, CLI-only device management, caller-supplied layout payloads, four sleep-snapshot layouts with `MMM DD · HH:MM` where the stamp applies, calibrated dither, status |
+| 2 | Live dock, preferably a `dessen` `/plugins/` app; Funnel HTTPS pull; timer-wake, stay-awake, and 4-level grayscale drawing confirmed; phase closes only with a working live dock |

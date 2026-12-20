@@ -128,7 +128,7 @@
   <div class="app">
     <aside class="controls">
       <h1>inkslate</h1>
-      <p class="lede">Interactive e-ink simulator. Frames are drawn at panel resolution, then ordered-dithered to the selected palette. This page previews layout language. Phase 0–1 device frames are sleep snapshots stamped Updated HH:MM: Command shows last-rendered time, and Focus shows the focus target and session summary, not a live clock or countdown.</p>
+      <p class="lede">Interactive e-ink simulator. Frames are drawn at panel resolution, then ordered-dithered to the selected palette. This page can preview live layout language, including a clock and a countdown. Phase 0–1 device frames are sleep snapshots stamped MMM DD · HH:MM, with no live seconds and no live countdown. Turn on Phase 1 snapshot to preview that delivery.</p>
 
       <fieldset>
         <legend>Device</legend>
@@ -163,6 +163,13 @@
         </div>
         <label class="check" style="margin-top:8px">
           <input type="checkbox" id="gallery"> Gallery mode (no caption)
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Delivery</legend>
+        <label class="check">
+          <input type="checkbox" id="snapshot"> Phase 1 snapshot (MMM DD · HH:MM)
         </label>
       </fieldset>
 
@@ -253,6 +260,7 @@
       mode: "command",
       art: "alps",
       gallery: false,
+      snapshot: false,
       panel: "SSD1677",
       tint: "off",
       input: "touch",
@@ -274,6 +282,7 @@
         if (value && allowed[key].includes(value)) state[key] = value;
       });
       if (params.get("gallery") === "1") state.gallery = true;
+      if (params.get("snapshot") === "1") state.snapshot = true;
       if (params.get("frontlight") === "0") state.frontlight = false;
       if (params.get("capture") === "1") document.body.classList.add("capture");
     }
@@ -303,6 +312,7 @@
       document.getElementById("profile").value = state.profile;
       document.getElementById("panel").value = state.panel;
       document.getElementById("gallery").checked = state.gallery;
+      document.getElementById("snapshot").checked = state.snapshot;
       document.getElementById("frontlight").checked = state.frontlight;
       setPressed("[data-orient]", "data-orient", state.orientation);
       setPressed("[data-mode]", "data-mode", state.mode);
@@ -363,6 +373,7 @@
     }
 
     function hintBar(c, w, h, s) {
+      if (state.snapshot) return h;
       const barH = Math.round(46 * s);
       const y = h - barH;
       c.fillStyle = paper();
@@ -400,11 +411,45 @@
       return band + 3;
     }
 
+    function stamp(c, w, h, s) {
+      text(c, "Dec 20 · 14:32", Math.round(16 * s), h - Math.round(18 * s), "600 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+    }
+
     function drawCommand(c, w, h, s) {
       const top = statusBar(c, w, s, "COMMAND");
       const bottom = hintBar(c, w, h, s);
       const pad = Math.round(16 * s);
       const landscape = w > h;
+
+      if (state.snapshot) {
+        const cardY = top + Math.round(24 * s);
+        const cardH = Math.round(118 * s);
+        strokeCard(c, pad, cardY, w - pad * 2, cardH, mid(), 2.5);
+        text(c, "UP NEXT", pad + Math.round(14 * s), cardY + Math.round(28 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "Release review", pad + Math.round(14 * s), cardY + Math.round(62 * s), "700 " + Math.round(26 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "22:00  ·  25 min  ·  inkslate-host", pad + Math.round(14 * s), cardY + Math.round(92 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "STATUS & FEEDS", pad, cardY + cardH + Math.round(36 * s), "700 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        let rowY = cardY + cardH + Math.round(50 * s);
+        const rowH = Math.round(72 * s);
+        FEEDS.forEach((feed) => {
+          strokeCard(c, pad, rowY, w - pad * 2, rowH - Math.round(10 * s), paper(), 1.5);
+          text(c, feed.name, pad + Math.round(12 * s), rowY + Math.round(28 * s), "700 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, feed.detail, pad + Math.round(12 * s), rowY + Math.round(52 * s), "500 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          const badgeW = Math.round(52 * s);
+          const badgeH = Math.round(22 * s);
+          const bx = w - pad - badgeW - Math.round(10 * s);
+          const by = rowY + Math.round(12 * s);
+          c.fillStyle = ink();
+          c.fillRect(bx, by, badgeW, badgeH);
+          c.fillStyle = paper();
+          c.font = "700 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+          c.textAlign = "center";
+          c.fillText(feed.badge, bx + badgeW / 2, by + Math.round(16 * s));
+          rowY += rowH;
+        });
+        stamp(c, w, h, s);
+        return;
+      }
 
       if (!landscape) {
         text(c, "21:42", pad, top + Math.round(92 * s), "700 " + Math.round(84 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
@@ -552,7 +597,7 @@
         c.fillRect(0, h - capH, w, 3);
         const names = { alps: "ALPINE RIDGE", bauhaus: "BAUHAUS STUDY", topo: "TOPOGRAPHIC CONTOURS" };
         text(c, names[state.art], Math.round(16 * s), h - Math.round(30 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-        text(c, "GENERATED SCENE", w - Math.round(16 * s), h - Math.round(30 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+        text(c, state.snapshot ? "Dec 20 · 14:32" : "GENERATED SCENE", w - Math.round(16 * s), h - Math.round(30 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
       }
     }
 
@@ -563,6 +608,14 @@
       const landscape = w > h;
       const timer = "18:24";
       const task = "Draft dither notes";
+
+      if (state.snapshot) {
+        text(c, "FOCUS SESSION 2 / 4", pad, top + Math.round(48 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, task, pad, top + Math.round(110 * s), "700 " + Math.round(26 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "2 of 4 sessions", pad, top + Math.round(156 * s), "500 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        stamp(c, w, h, s);
+        return;
+      }
 
       if (!landscape) {
         text(c, "FOCUS SESSION 2 / 4", w / 2, top + Math.round(48 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
@@ -635,6 +688,7 @@
           wrap(c, lines[1], x + Math.round(10 * s), cy + Math.round(78 * s), cardW - Math.round(20 * s), Math.round(20 * s), "500 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
         });
       }
+      if (state.snapshot) stamp(c, w, h, s);
     }
 
     function drawScene() {
@@ -758,6 +812,10 @@
     });
     document.getElementById("gallery").addEventListener("change", (e) => {
       state.gallery = e.target.checked;
+      render();
+    });
+    document.getElementById("snapshot").addEventListener("change", (e) => {
+      state.snapshot = e.target.checked;
       render();
     });
     document.getElementById("frontlight").addEventListener("change", (e) => {
