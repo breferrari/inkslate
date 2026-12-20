@@ -8,17 +8,27 @@
 
 These frames are 1:1 captures from the e-ink simulator. Open the [layout notes](docs/ui-ux-mockup.md) or the [interactive simulator](docs/mockup/index.html).
 
-| [Command](docs/ui-ux-mockup.md#modes) | [AI Art](docs/ui-ux-mockup.md#modes) | [Focus](docs/ui-ux-mockup.md#modes) | [Agent Feed](docs/ui-ux-mockup.md#modes) | [Now Playing](docs/ui-ux-mockup.md#modes) |
-| --- | --- | --- | --- | --- |
-| <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/command-portrait.png" width="150" alt="Command snapshot on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/art-alps.png" width="150" alt="AI Art alpine ridge on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/focus-portrait.png" width="150" alt="Focus snapshot on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/agent-feed-portrait.png" width="150" alt="Agent Feed snapshot on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/media-snapshot.png" width="150" alt="Now Playing snapshot on a 480×800 e-ink panel"></a> |
+<p>
+<img src="docs/mockup/previews/command-portrait.png" width="19%" alt="Command snapshot on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/art-alps.png" width="19%" alt="AI Art alpine ridge on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/focus-portrait.png" width="19%" alt="Focus snapshot on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/agent-feed-portrait.png" width="19%" alt="Agent Feed snapshot on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/media-snapshot.png" width="19%" alt="Now Playing snapshot on a 480×800 e-ink panel">
+</p>
+
+Left to right: [Command](docs/ui-ux-mockup.md#command), [AI Art](docs/ui-ux-mockup.md#ai-art), [Focus](docs/ui-ux-mockup.md#focus), [Agent Feed](docs/ui-ux-mockup.md#agent-feed), and [Now Playing](docs/ui-ux-mockup.md#now-playing).
 
 These previews are Phase 1 sleep snapshots, stamped `MMM DD · HH:MM`.
 
 Phase 2 keeps the host renderer and adds a local frame deck plus a signed macropad. Agent Approvals is the first interactive page.
 
-| [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals) | [Macropad](docs/ui-ux-mockup.md#macropad) | [Frame Deck](docs/ui-ux-mockup.md#frame-deck) |
-| --- | --- | --- |
-| <a href="docs/ui-ux-mockup.md#agent-approvals"><img src="docs/mockup/previews/agent-approval.png" width="150" alt="Agent approval card on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md#macropad"><img src="docs/mockup/previews/macropad.png" width="150" alt="Macropad key grid on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md#frame-deck"><img src="docs/mockup/previews/frame-deck.png" width="150" alt="Local frame deck on a 480×800 e-ink panel"></a> |
+<p>
+<img src="docs/mockup/previews/agent-approval.png" width="24%" alt="Agent approval page on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/macropad.png" width="24%" alt="Macropad key grid on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/frame-deck.png" width="24%" alt="Local frame deck on a 480×800 e-ink panel">
+</p>
+
+Left to right: [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck).
 
 ## How it works
 

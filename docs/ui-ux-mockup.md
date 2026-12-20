@@ -18,10 +18,21 @@ The simulator can preview the live layout language, including a clock and a coun
 
 Captured from the simulator in Phase 1 snapshot mode at panel resolution with the SSD1677 palette and warm matte paper tint.
 
-| Command | AI Art | Focus | Agent Feed | Now Playing |
-| --- | --- | --- | --- | --- |
-| <img src="mockup/previews/command-portrait.png" width="140" alt="Command snapshot, 480×800 portrait"> | <img src="mockup/previews/art-alps.png" width="140" alt="AI Art alpine ridge, 480×800 portrait"> | <img src="mockup/previews/focus-portrait.png" width="140" alt="Focus snapshot, 480×800 portrait"> | <img src="mockup/previews/agent-feed-portrait.png" width="140" alt="Agent Feed snapshot, 480×800 portrait"> | <img src="mockup/previews/media-snapshot.png" width="140" alt="Now Playing snapshot, 480×800 portrait"> |
-| Phase 1 snapshot: `UP NEXT`, status feeds, and one `MMM DD · HH:MM` stamp. No live seconds | Full-bleed alpine ridge with caption | Phase 1 snapshot: focus target, session summary, and `MMM DD · HH:MM`. No live countdown | Newest push card highlighted, with the payload-age stamp | Phase 1 snapshot: `LAST PLAYED`, album art, title, artist, album, source badge, and `MMM DD · HH:MM`. No progress bar |
+<p>
+<img src="mockup/previews/command-portrait.png" width="19%" alt="Command snapshot on a 480×800 e-ink panel">
+<img src="mockup/previews/art-alps.png" width="19%" alt="AI Art alpine ridge on a 480×800 e-ink panel">
+<img src="mockup/previews/focus-portrait.png" width="19%" alt="Focus snapshot on a 480×800 e-ink panel">
+<img src="mockup/previews/agent-feed-portrait.png" width="19%" alt="Agent Feed snapshot on a 480×800 e-ink panel">
+<img src="mockup/previews/media-snapshot.png" width="19%" alt="Now Playing snapshot on a 480×800 e-ink panel">
+</p>
+
+Left to right:
+
+1. **Command.** The `UP NEXT` headline, three status rows, and one `MMM DD · HH:MM` stamp. No live seconds.
+2. **AI Art.** Full-bleed alpine ridge with a caption.
+3. **Focus.** Focus target, session count, next task, and the stamp. No live countdown.
+4. **Agent Feed.** The newest card highlighted, with the payload-age stamp.
+5. **Now Playing.** A `LAST PLAYED` card: album art, source, title, artist, album, and the stamp. No progress bar.
 
 **Command, landscape snapshot**
 
@@ -39,10 +50,17 @@ Phase 2 preview: the same track frame plus a transport strip. The sleep snapshot
 
 Captured at 480×800 with the SSD1677 palette and warm matte paper tint. These are live-dock screens, not sleep snapshots.
 
-| Agent Approvals | Macropad | Frame Deck |
-| --- | --- | --- |
-| <img src="mockup/previews/agent-approval.png" width="160" alt="Agent approval card, 480×800 portrait"> | <img src="mockup/previews/macropad.png" width="160" alt="Macropad key grid, 480×800 portrait"> | <img src="mockup/previews/frame-deck.png" width="160" alt="Local frame deck, 480×800 portrait"> |
-| Pending merge decision with Approve, Diff, and Reject | 2×3 stateful keys, page `1 / 3` | Local deck card with tab strip and page-key footer |
+<p>
+<img src="mockup/previews/agent-approval.png" width="24%" alt="Agent approval page on a 480×800 e-ink panel">
+<img src="mockup/previews/macropad.png" width="24%" alt="Macropad key grid on a 480×800 e-ink panel">
+<img src="mockup/previews/frame-deck.png" width="24%" alt="Local frame deck on a 480×800 e-ink panel">
+</p>
+
+Left to right:
+
+1. **Agent Approvals.** A pending merge decision with Approve, Diff, and Reject.
+2. **Macropad.** Six stateful keys in a 2×3 grid, page `1 / 3`.
+3. **Frame Deck.** A local deck card with a tab strip and a page-key footer.
 
 <a id="modes"></a>
 
