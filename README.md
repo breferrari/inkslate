@@ -6,11 +6,11 @@ The reader stays a thin display client. Rendering, dithering, playlists, and con
 
 The Xteink X4 Pro is one reference device profile. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader: its `device_id`, profile, `panel_variant`, orientation, pull token, and frame slot. Layouts, the renderer, and the HTTP/MCP APIs resolve the target device and do not hardcode a single board or a single pixel size. X4 Pro units may probe `SSD1677`, `UC8179`, or `UC8279`; the default reference preset is `SSD1677`.
 
-Phases 0–1 render sleep-screen snapshots. The reader shows the latest frame when it enters sleep on stock CrossPoint stable, stamped like `Updated 14:32`. Phase 2 adds timer wake or `DockActivity` for live ticking clocks, Pomodoro countdowns, and interactive hint bars.
+Phases 0–1 render sleep-screen snapshots. The reader shows the latest frame when it enters sleep on stock CrossPoint stable, stamped like `Updated 14:32`. Phase 2 is a live dock implemented as a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) app in `/plugins/`, built with `dsn` and XPUI, C, or Rust. `dessen` is the Free-Ink sandboxed RISC-V app runtime for CrossPoint Reader; the name is the project name. That app path upgrades delivery from sleep snapshots to a live dock and does not require an inkslate firmware fork.
 
 ## Why this phasing?
 
-Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live timer-waking dock.
+Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock: a `dessen` `/plugins/` app on a CrossPoint build that includes the [Free-Ink/dessen](https://github.com/Free-Ink/dessen) runtime.
 
 ## Current status
 
@@ -69,7 +69,7 @@ sequenceDiagram
   Funnel-->>Device: "BMP written to /sleep.bmp"
 ```
 
-Default remote path: MCP and CLI stay private on the tailnet with `tailscale serve --bg --https=443 http://127.0.0.1:8787`. The device pulls its latest frame from a separate public listener, `tailscale funnel --bg --https=8443 http://127.0.0.1:8788`. Serve and Funnel use different HTTPS ports and different local processes so Funnel cannot route to MCP endpoints. An optional Phase 2 firmware path can join the tailnet natively on PSRAM boards and drop the public endpoint.
+Default remote path: MCP and CLI stay private on the tailnet with `tailscale serve --bg --https=443 http://127.0.0.1:8787`. The device pulls its latest frame from a separate public listener, `tailscale funnel --bg --https=8443 http://127.0.0.1:8788`. Serve and Funnel use different HTTPS ports and different local processes so Funnel cannot route to MCP endpoints. Phase 2 keeps that Funnel pull: the `dessen` dock app joins Wi-Fi and downloads the frame over HTTPS. The current `dessen` ABI has no Tailnet client, so Phase 2 does not fork CrossPoint to put the reader on the tailnet.
 
 ## Status
 
@@ -88,9 +88,10 @@ Open a spec under `specs/NNN-<slug>/` before implementing a new capability. See 
 ## Target firmware and host
 
 - Firmware: [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) (latest stable release forward) on [Free-Ink SDK](https://github.com/Free-Ink/freeink-sdk)
+- Phase 2 device runtime: [Free-Ink/dessen](https://github.com/Free-Ink/dessen), a sandboxed RISC-V app runtime. Apps are `.bin` files in `/plugins/`, built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is pre-release v0.2.0. Reference apps live in [Free-Ink/dessen-apps](https://github.com/Free-Ink/dessen-apps).
 - Host networking: Tailscale `serve` on HTTPS 443 for private MCP/CLI, and `funnel` on HTTPS 8443 for the public BMP pull
 - Reference profile for early bring-up: Xteink X4 Pro, default panel preset SSD1677 (details in the hardware doc)
-- Newer or nightly CrossPoint builds are mentioned only when a specific upcoming feature requires them, such as the plugin runtime in [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)
+- Phases 0–1 stay on CrossPoint stable. Phase 2 needs a CrossPoint build that includes `dessen`. Until PR #4559 lands in a stable release, that build may be newer than the Phase 0–1 baseline. inkslate does not maintain a firmware fork for the live dock.
 
 ## License
 

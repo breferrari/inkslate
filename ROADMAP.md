@@ -6,7 +6,7 @@ Related documents: [constitution](.specify/memory/constitution.md), [architectur
 
 ## Why this phasing?
 
-Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live timer-waking dock.
+Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock. That live dock is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. `dessen` is the Free-Ink sandboxed RISC-V runtime for CrossPoint Reader; the name is the project name.
 
 ## Current status
 
@@ -19,9 +19,10 @@ All 11 upstream-documented CrossPoint targets are defined as profiles from day o
 | Tier | Who | What ships |
 | --- | --- | --- |
 | Phase 0–1 | Every CrossPoint device, including ESP32-C3 X3/X4 without PSRAM | Host renderer, SD plugin sleep pull, Tailnet MCP/CLI, Funnel GET |
-| Phase 2 always-on | Boards that can host a dock activity or plugin launcher | Timer poll, refresh policy, return to reader |
-| Phase 2 overlays | Profiles with `has_rtc`, `has_frontlight`, or a known `power_detect` | Clock/battery overlay, frontlight toggle, dock/charge wake |
-| Phase 2 native Tailnet | PSRAM boards (S3 8 MB class; C61 2 MB needs measurement) | Optional on-device Tailnet; C3 stays on Funnel pull |
+| Phase 2 live dock | Boards whose CrossPoint build includes the `dessen` runtime | `/plugins/` dock app, Funnel frame pull, input map, return to reader |
+| Phase 2 overlays | Profiles with `has_rtc`, `has_frontlight`, or a known `power_detect` | Clock/battery overlay and frontlight toggle inside the `dessen` app, when the runtime exposes them |
+| Phase 2 C3 budget | ESP32-C3 X3/X4 | Dock app stays within the 64 KB `dessen` app limit; `dsn report` records the fit |
+| Phase 2 PSRAM | ESP32-S3 + PSRAM boards | Larger `dessen` apps allowed; delivery stays Funnel HTTPS pull |
 
 Button-only devices use physical-key maps. Touch devices may add tap targets. Missing frontlight, RTC, or charge-detect simply omits those controls.
 
@@ -48,7 +49,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 - Download cap 1 MB, streamed to SD.
 - Sleep drain requires battery ≥ 20%, a saved network in range, 10 s Wi-Fi join, 15 s cooperative budget.
-- Stock CrossPoint’s outbound HTTPS plugin does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint is strictly read-only, scoped to a single device’s latest frame, and revocable per device. Avoid displaying sensitive secrets on untrusted networks until verified TLS or native Tailnet lands in Phase 2.
+- Stock CrossPoint’s outbound HTTPS plugin does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint is strictly read-only, scoped to a single device’s latest frame, and revocable per device. Avoid displaying sensitive secrets on untrusted networks. Phase 2 `dessen` HTTPS certificate checks are confirmed during Phase 2 bring-up.
 
 **Exit criteria:**
 
@@ -79,42 +80,44 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 - `dock_status` reports last render time, layout, device id, profile id, orientation, panel variant, and last successful device pull if known.
 - MCP and CLI are unreachable from the public Funnel hostname.
 
-## Phase 2 — Always-On Dock Mode & Optional Native Tailnet
+## Phase 2 — Live dock as a `dessen` app
 
-**Goal:** A reader can sit as a live glanceable display, with a documented path back to reading. Evaluate whether stock or upcoming plugin surfaces are enough before forking firmware. Enable extras only when the active profile has the hardware.
+**What `dessen` is:** [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader and the FreeInk SDK. The name is the Free-Ink project name. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is currently pre-release v0.2.0. A `dessen` app compiles to a `.bin` in `/plugins/` and runs inside the reader firmware. inkslate does not fork CrossPoint to ship the live dock.
 
-**Track A — Plugin evaluation (preferred):**
+**Goal:** A reader can sit as a live glanceable display, with a documented path back to reading. The device runtime is a `dessen` app built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. The host still renders the frame. Phases 0–1 stay sleep-screen snapshots on stock CrossPoint stable. Phase 2 needs a CrossPoint build that includes `dessen`. Until PR #4559 lands in a stable release, that build may be newer than the Phase 0–1 baseline.
 
-- Re-evaluate CrossPoint SD plugins and the upcoming runtime in [crosspoint-reader/crosspoint-reader#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) (its home-launcher / plugin surface with network access).
-- Determine whether a home launcher or plugin can poll a frame on a timer, honor e-ink refresh rules, and exit cleanly to the reader.
-- Stay on stock CrossPoint stable if that evaluation meets always-on dock requirements. If the #4559 runtime is still unreleased, that evaluation MAY use a newer or nightly build that contains it.
-- Confirm the plugin path on both a PSRAM S3 board and a C3 board.
+**App shape:**
 
-**Track B — GPL-3.0 `DockActivity` fork (only if Track A fails):**
+- Ship the dock as a `.bin` under `/plugins/`. ESP32-C3 boards run apps up to 64 KB. ESP32-S3 boards with PSRAM can run larger apps. Keep the C3 build inside that budget and record it with `dsn report`.
+- Draw with reader fonts, shapes, and bitmaps. JPEG and PNG conversion uses the reader’s cover converter. The host-rendered BMP remains the frame contract; the app downloads and draws it.
+- Use unified input events: taps, long presses, swipes, and physical keys, on touch and button-only boards.
+- Join Wi-Fi, make HTTP/HTTPS requests with custom headers, and download the current frame to the SD card.
+- Use SD storage and cache for the app’s own settings. The app may replace the home launcher and may hook firmware events, including sleep, book opened or finished, and reading stats.
+- Crypto in the runtime (hashes, RSA, secure random, key store) is available. The dock uses it only if a later design stores an on-device secret.
+- Input map from the profile: page keys or swipes for previous/next frame; a documented escape key, Back, or long-press returns to the reader; frontlight only when the profile has it and the runtime exposes the control.
+- Periodic full refresh stays part of the dock policy, with extra care on UC8279-class panels.
 
-Isolated firmware fork, gated by profile capabilities:
+**Tooling:**
 
-- `preventAutoSleep()` while docked.
-- Timer polling of the current frame.
-- Charge/dock wake using the profile’s `power_detect` method (`vbus`, `stat`, or `pmic`). X4 Pro uses GPIO21 STAT; see [#4454](https://github.com/crosspoint-reader/crosspoint-reader/pull/4454). Boards without a usable detect line skip wake-on-charge.
-- Timer wake from deep sleep, building on [#3820](https://github.com/crosspoint-reader/crosspoint-reader/pull/3820).
-- RTC clock and battery overlay when `has_rtc` is true.
-- Frontlight toggle when `has_frontlight` is true.
-- Periodic full refresh, with extra care on UC8279-class panels.
-- Input map from the profile: page keys for previous/next frame; a documented reader-escape key or long-press; frontlight only when present.
+- `dsn new`, `dsn check`, `dsn test` (golden screen tests at `480×800`, `800×480`, and `1448×1072`), `dsn report` (memory and board budget), `dsn run --board x4pro` (in the `eink-qemu` emulator), and `dsn install`.
+- [`Free-Ink/dessen-apps`](https://github.com/Free-Ink/dessen-apps) is the XPUI reference-app set.
 
-**Track C — Optional native Tailnet transport:**
+**Open Phase 2 item:**
 
-- Evaluate TailTiny or MicroLink on PSRAM boards, building on [junr03/crosspoint-reader#4725](https://github.com/crosspoint-reader/crosspoint-reader/pull/4725) (closed upstream; TailTiny transport for private sync/OPDS). Known candidates include X4 Pro, X4C, Sticky, Paper Mono, Metalio E-Ink 4, EEGO A4, Picco, and Waveshare 3.97. OnePage (2 MB PSRAM) needs a measurement before it is included.
-- ESP32-C3 X3/X4 have no PSRAM and stay on Funnel pull.
-- Target: zero public endpoints. Device joins the tailnet and pulls from the private host.
-- Cost to accept only with eyes open: firmware fork, roughly 500 KB flash, roughly 4.5 KB static RAM, Tailscale auth-key management on device.
+- Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall for live dock refreshes. The current [`abi/freeink.api`](https://github.com/Free-Ink/dessen/blob/master/abi/freeink.api) includes `wait_event`, `time`, and `clock`. Firmware events include `sleep.enter`. If a periodic wake is missing, propose adding one through `abi/freeink.api` upstream. Live ticking clocks and Pomodoro countdowns depend on that answer.
+
+**Delivery:**
+
+- The dock app pulls the registered device’s frame over the Phase 0–1 Funnel HTTPS path. The current `dessen` network surface is Wi-Fi plus HTTP/HTTPS.
+- The current `dessen` ABI has no Tailnet client. Phase 2 does not fork CrossPoint to add native Tailnet. Default deployments keep Funnel pull on every board, including ESP32-C3.
 
 **Exit criteria:**
 
-- Written decision record: plugin path vs `DockActivity` fork, with measurements on more than one MCU tier.
-- If a fork ships: GPL-3.0 tree, reader escape hatch, refresh policy, and per-profile capability flags documented.
-- Native Tailnet remains optional and PSRAM-tier. Default deployments still work with Funnel pull on every board.
+- The dock app installs as a `/plugins/` `.bin` and runs on a CrossPoint build with `dessen`, on at least one C3 board and one S3 board with PSRAM.
+- `dsn test` goldens cover the dock screens at the CLI’s board sizes, and `dsn report` shows the C3 build within 64 KB.
+- A documented escape returns from the dock to the reader.
+- Timer-wake status is recorded: an existing syscall, or an upstream `abi/freeink.api` proposal.
+- No inkslate firmware fork.
 
 ## Sequencing
 
@@ -122,7 +125,7 @@ Isolated firmware fork, gated by profile capabilities:
 flowchart TD
   P0["Phase 0: profile verify, host BMP, SD plugin, Funnel pull"]
   P1["Phase 1: Tailnet CLI and MCP, responsive layouts, calibrated dither, status"]
-  P2["Phase 2: evaluate PR 4559, optional DockActivity, optional native Tailnet on PSRAM"]
+  P2["Phase 2: dessen /plugins/ dock app, dsn tooling, Funnel pull, timer-wake check"]
   P0 --> P1 --> P2
 ```
 

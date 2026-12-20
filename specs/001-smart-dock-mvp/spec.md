@@ -7,7 +7,7 @@
 
 ## Why this phasing?
 
-Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live timer-waking dock.
+Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock. That Phase 2 runtime is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app, built with `dsn` and XPUI, C, or Rust. `dessen` is the Free-Ink sandboxed RISC-V app runtime for CrossPoint Reader; the name is the project name. This MVP stays on the Phase 0–1 sleep-snapshot path.
 
 ## Current status
 
@@ -104,7 +104,7 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 - Plugins setting disabled: `sleep.enter` never runs; setup docs MUST call this out.
 - CUSTOM sleep mode not selected: `/sleep.bmp` may be ignored; setup docs MUST require CUSTOM sleep.
 - Token leaked via URL query string in logs: host logs MUST redact the token.
-- Unverified TLS: stock CrossPoint’s outbound HTTPS plugin does not verify certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets until verified TLS or native Tailnet lands in Phase 2.
+- Unverified TLS: stock CrossPoint’s outbound HTTPS plugin does not verify certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets. Phase 2 `dessen` HTTPS certificate checks are confirmed during Phase 2 bring-up.
 - UC8279-class ghosting: frames MUST remain readable after a full refresh.
 - Sleep-image rotation differs from host raster orientation: record the actual panel result per profile and adjust the pipeline.
 - Unknown `device_id`: CLI and MCP MUST reject the request rather than falling back to a hardcoded X4 Pro size.
@@ -167,8 +167,8 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 
 ## Out of scope
 
-- Always-on dock activity, `preventAutoSleep()`, timer wake, charge wake.
-- Native Tailnet client on device.
+- Phase 2 live dock. That later phase is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app on a CrossPoint build that includes the `dessen` runtime, not a firmware fork. Timer-wake support is an open Phase 2 check against `dessen` `abi/freeink.api`.
+- Native Tailnet client on device. The current `dessen` ABI has no Tailnet client; Phase 2 keeps Funnel HTTPS pull.
 - Firmware fork of any kind.
 - On-device HTML/SVG rendering.
 - Multi-device fleets and per-device playlists (profiles themselves are in scope).
