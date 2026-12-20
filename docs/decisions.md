@@ -27,7 +27,7 @@ tailscale funnel --bg --https=443 http://127.0.0.1:8788
 tailscale serve --bg --https=8443 http://127.0.0.1:8787
 ```
 
-MCP and the admin API stay private on the tailnet with `tailscale serve` on HTTPS 8443. Serve and Funnel use different HTTPS ports and different local listeners, so Funnel cannot route to MCP endpoints. The pull URL is `/d/{device_id}/{token}/frame.bmp`.
+MCP and the admin API stay private on the tailnet with `tailscale serve` on HTTPS 8443. Serve and Funnel use different HTTPS ports and different local listeners, so Funnel cannot route to MCP endpoints. The pull URL is `/d/{device_id}/frame.bmp`. The pull token travels in an `Authorization: Bearer` header, not in the path, so it stays out of access logs, proxy logs, and anything else that records request URLs. The stock plugin `download` handler supports headers.
 
 Phase 2 keeps that Funnel pull. The current `dessen` ABI has no Tailnet client, so Phase 2 does not fork CrossPoint to put the reader on the tailnet.
 
@@ -57,7 +57,7 @@ Three Phase 2 questions stay open:
 
 ## TLS trade-off
 
-Plugin downloads go through `src/util/PluginHttp.cpp`. That client calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull stays read-only, scoped to one device, and revocable. Frames stay free of secrets.
+Plugin downloads go through `src/util/PluginHttp.cpp`. That client calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull stays read-only, scoped to one device, and revocable. Frames stay free of secrets.
 
 Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integrity verification, for example HMAC-SHA256 of the frame payload with a shared secret, using `dessen` crypto APIs. That check is required on any page that offers actions, as described under the action channel below.
 
@@ -65,7 +65,7 @@ Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integ
 
 MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Device and token management stays on the operator CLI: `inkslate device add|list|set-primary|remove|rotate-token`. An MCP agent on the tailnet cannot rotate a pull token, delete a device, or read pull secrets into agent context.
 
-A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader `GET /d/{device_id}/{token}/frame.bmp` stays read-only and idempotent.
+A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader `GET /d/{device_id}/frame.bmp` stays read-only and idempotent.
 
 ## Gray levels and cover filter
 
@@ -100,7 +100,7 @@ Phase 1 stays a set of host-rendered snapshots. The layouts already specified co
 
 **Declarative Macropad (Phase 2B).** The host renders one grid of labeled, stateful keys. That grid is the interactive surface for Agent Approvals, media control, task triage, home or lab toggles, meeting replies, and habit check-ins. Agent Approvals is the first page to ship: a pending decision with Approve, Show Diff, and Reject.
 
-**Hardened action channel.** The frame GET stays read-only and keeps the pull token. Presses use a separate `action_token` on `POST /d/{device_id}/{action_token}/action`. The host honors only action ids declared on the active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature and a monotonic counter so a captured POST cannot be replayed. The signing key is a per-device `action_secret`. It is provisioned on the SD card, is distinct from both tokens, and is never sent over the network. The `action_token` in the path only routes and rate-limits; it is not the signing key.
+**Hardened action channel.** The frame GET stays read-only and keeps the pull token. Presses use a separate `action_token`, also sent as a bearer header, on `POST /d/{device_id}/action`. The host honors only action ids declared on the active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature and a monotonic counter so a captured POST cannot be replayed. The signing key is a per-device `action_secret`. It is provisioned on the SD card, is distinct from both tokens, and is never sent over the network. The `action_token` only gates and rate-limits the route; it is not the signing key.
 
 A signed press is only as trustworthy as the prompt the reader showed. Frames arrive over unverified HTTPS, so an on-path attacker could swap the picture and leave the action ids intact. Every interactive frame and its action map therefore carry an HMAC-SHA256 tag under the same `action_secret`. The app verifies that tag before it draws the page or enables a key. A frame that fails the check is not shown as interactive. The reader inverts the pressed tile immediately, then draws the host’s updated frame.
 

@@ -56,7 +56,7 @@ The dock MUST work on any Wi-Fi network. Placement of the device and the home se
 - The public pull surface MUST NOT expose MCP, CLI, or general write APIs. Phase 1 frame GET stays read-only. Phase 2 MAY add one token-gated action route for reader button presses.
 - Pull credentials MUST be treated as bearer secrets, rotated per device, and kept out of logs, agent context, and public READMEs.
 - Device registration, primary-device selection, removal, and token rotation MUST stay on the operator CLI. They MUST NOT be MCP tools.
-- Phase 1 relies on unverified HTTPS plus a high-entropy path token. Frames MUST NOT carry sensitive secrets. Phase 2 MAY add frame-integrity verification with a shared secret. Verified TLS is not assumed to appear automatically.
+- Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. Frames MUST NOT carry sensitive secrets. Phase 2 MAY add frame-integrity verification with a shared secret. Verified TLS is not assumed to appear automatically.
 - Any page that offers actions MUST verify the integrity of its frame and action map with a per-device secret before it is shown as interactive. Action presses MUST be signed with a per-device secret that is never placed in a URL or sent over the network, and MUST carry a replay counter.
 - Phase 2 keeps the public pull path. inkslate MUST NOT fork CrossPoint to add a Tailnet client on the reader.
 

@@ -54,7 +54,7 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 - Download cap 1 MB, streamed to SD.
 - Sleep drain requires battery ≥ 20%, a saved network in range, 10 s Wi-Fi join, 15 s cooperative budget.
-- Plugin downloads use `src/util/PluginHttp.cpp` and `setInsecure()`. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. Frames stay free of secrets.
+- Plugin downloads use `src/util/PluginHttp.cpp` and `setInsecure()`. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. Frames stay free of secrets.
 
 **Exit criteria:**
 
@@ -103,8 +103,8 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 **Hardened action channel:**
 
-- `GET /d/{device_id}/{pull_token}/frame.bmp` stays strictly read-only.
-- A separate per-device `action_token` gates `POST /d/{device_id}/{action_token}/action`.
+- `GET /d/{device_id}/frame.bmp` stays strictly read-only. The pull token is an `Authorization: Bearer` header.
+- A separate per-device `action_token`, also a bearer header, gates `POST /d/{device_id}/action`.
 - The host accepts only an `action_id` declared on that device’s active page. Any other id is rejected with `403`.
 - Each press is signed with HMAC-SHA256 and a strictly increasing counter, so a captured request cannot be replayed. The key is a per-device `action_secret` that is distinct from both tokens and never sent over the network.
 - Every interactive frame and its action map carry an HMAC-SHA256 tag under that secret. The app verifies it before drawing the page or enabling a key, so a swapped frame cannot collect a real press.
@@ -118,7 +118,7 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 - Use unified input events: taps, long presses, swipes, and physical keys, on touch and button-only boards.
 - Join Wi-Fi, make HTTP/HTTPS requests with custom headers, and download the current frame to the SD card.
 - Use SD storage and cache for the app’s own settings. The app may replace the home launcher and may hook firmware events, including sleep, book opened or finished, and reading stats.
-- Crypto in the runtime (hashes, RSA, secure random, key store) is available. Phase 1 relies on unverified HTTPS plus a high-entropy path token. A Phase 2 `dessen` app can add frame integrity verification, for example HMAC-SHA256 of the frame payload with a shared secret, using those crypto APIs. Verified TLS is not assumed to appear automatically.
+- Crypto in the runtime (hashes, RSA, secure random, key store) is available. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. A Phase 2 `dessen` app can add frame integrity verification, for example HMAC-SHA256 of the frame payload with a shared secret, using those crypto APIs. Verified TLS is not assumed to appear automatically.
 - Input map from the profile: page keys or swipes for previous/next frame; a documented escape key, Back, or long-press returns to the reader; frontlight only when the profile has it and the runtime exposes the control.
 - Periodic full refresh stays part of the dock policy, with extra care on UC8279-class panels.
 

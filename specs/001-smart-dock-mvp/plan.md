@@ -37,7 +37,7 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 | --- | --- |
 | I. E-ink physics | Still snapshot frames with one payload-age stamp on widget and status layouts; artwork may omit the stamp; dither with perceptual `gray_levels`; serve a 2-bit native-palette BMP at `sleep_screen_size`; rotate only when orientation differs from that size; 1-bit optional |
 | II. Thin device, smart host | Full layout composition stays on the host; device downloads BMP; C3 boards included |
-| III. Remote-first | Funnel path-token GET on HTTPS 443; tailnet MCP/CLI on serve port 8443; separate local listeners; device and token management are CLI-only; Phase 1 uses unverified HTTPS plus a high-entropy token |
+| III. Remote-first | Funnel bearer-token GET on HTTPS 443; tailnet MCP/CLI on serve port 8443; separate local listeners; device and token management are CLI-only; Phase 1 uses unverified HTTPS plus a high-entropy token |
 | IV. Upstream hygiene | SD plugin on CrossPoint stable; no firmware fork in the MVP. Phase 2 prefers a `dessen` `/plugins/` app, with a documented fork fallback only through an ADR |
 | V. Spec-driven | This directory contains spec, plan, tasks. The host stack is locked to Rust before `T010` and before M1 kickoff |
 | VI. Device profiles and devices | Renderer, layouts, CLI, and MCP resolve optional `device_id` to a registered `Device` and its `DeviceProfile`, defaulting to the single `is_primary` device |
@@ -141,11 +141,12 @@ Inspired by TRMNL BYOS (device wakes, requests a display image, draws a BMP), ad
 ### Public Funnel (device pull)
 
 ```http
-GET /d/{device_id}/{token}/frame.bmp HTTP/1.1
+GET /d/{device_id}/frame.bmp HTTP/1.1
+Authorization: Bearer {pull_token}
 Host: <funnel-host>
 ```
 
-The path token is the device pull credential. Do not put the token in a query string.
+The bearer token in the `Authorization` header is the device pull credential. Do not put the token in the path or in a query string, so it never appears in URL-shaped logs. CrossPoint 2.1.0 `download` handlers accept `headers` and substitute `{cfg.KEY}` in them (`src/util/PluginEvents.cpp`).
 
 The pull token maps to one registered `Device`. The host serves that device’s frame slot. Two readers of the same model use different tokens and different frames.
 
@@ -168,7 +169,8 @@ The pull token maps to one registered `Device`. The host serves that device’s 
 Optional status document (still token-gated, still read-only):
 
 ```http
-GET /d/{device_id}/{token}/status.json
+GET /d/{device_id}/status.json
+Authorization: Bearer {pull_token}
 ```
 
 ```json
@@ -227,7 +229,8 @@ Events-only manifest (no `browse.url`):
   "events": {
     "sleep.enter": {
       "download": {
-        "url": "{cfg.server}/d/{cfg.device_id}/{cfg.token}/frame.bmp",
+        "url": "{cfg.server}/d/{cfg.device_id}/frame.bmp",
+        "headers": { "Authorization": "Bearer {cfg.token}" },
         "dest": "/sleep.bmp"
       }
     }
@@ -307,7 +310,7 @@ Input: exactly one of `file_path` or `image_base64`. Inline bytes require `media
 
 ### `dock_playlist`
 
-Input: `{ "device_id"?, "action": "get" | "set" | "advance", "interval_seconds"?, "entries"? }`. A host-side scheduler tick on the daemon renders the next entry into the device frame slot when the interval elapses. `advance` does that immediately. The reader `GET /d/{device_id}/{token}/frame.bmp` stays read-only and idempotent.
+Input: `{ "device_id"?, "action": "get" | "set" | "advance", "interval_seconds"?, "entries"? }`. A host-side scheduler tick on the daemon renders the next entry into the device frame slot when the interval elapses. `advance` does that immediately. The reader `GET /d/{device_id}/frame.bmp` stays read-only and idempotent.
 
 Output: `{ "device_id", "index", "interval_seconds", "entries", "frame" }`.
 
@@ -325,10 +328,10 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 
 - Generate a high-entropy Funnel token per registered device. Store it in host config and that device’s `config.json`.
 - Compare tokens in constant time.
-- Redact tokens in access logs (`/d/<device_id>/<redacted>/frame.bmp`).
+- Never log the `Authorization` header. Request paths carry no secret.
 - Funnel listener serves only frame GET/HEAD and optional status GET.
 - MCP bind address is localhost; `tailscale serve --https=8443` publishes it to the tailnet. Publish the BMP listener with `tailscale funnel --https=443`. Do not funnel the MCP port.
-- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Frames stay free of secrets. Phase 2 may add HMAC-SHA256 verification of the frame payload with a shared secret. Verified TLS is not assumed.
+- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Frames stay free of secrets. Phase 2 may add HMAC-SHA256 verification of the frame payload with a shared secret. Verified TLS is not assumed.
 - Reject BMP responses that exceed 1 MB at publish time.
 - Example configs and docs use placeholders only.
 

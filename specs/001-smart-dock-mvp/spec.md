@@ -120,14 +120,14 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - Failed pull (bad token, host down, non-2xx answer): firmware keeps `sleep.enter` in the plugin outbox and replays it on later sleeps and Wi-Fi connects. A backlog can spend the four-operation drain budget shared with other plugins, and downloads the same frame up to four times once the host is back. The host MUST answer `200` with a placeholder frame when no frame exists yet, and setup docs MUST describe the replay.
 - Plugin copied without a restart: the subscription table is rebuilt only at boot, so `sleep.enter` does not fire. Setup docs MUST require a restart after install.
 - **Quick Resume on Auto-Sleep** enabled: an inactivity sleep keeps the last screen and skips `/sleep.bmp`. Setup docs MUST require it off.
-- Token in the path URL appears in logs: host logs MUST redact the token.
-- Sleep-pull TLS: plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on that unverified HTTPS plus a high-entropy path token. The endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.
+- Token leaking through logs: the pull token travels in the `Authorization` header, never in the path or query string. Host logs MUST NOT record that header.
+- Sleep-pull TLS: plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on that unverified HTTPS plus a high-entropy bearer token. The endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.
 - UC8279-class ghosting: frames MUST remain readable after a full refresh.
 - Sleep-image rotation differs from host raster orientation: record the actual panel result per profile and adjust the pipeline.
 - Unknown `device_id`: CLI and MCP MUST reject the request rather than falling back to a hardcoded X4 Pro size.
 - Missing `device_id`: CLI and MCP MUST use the primary registered device.
 - Charge-detect behavior at 100% (for example X4 Pro GPIO21): Phase 0–1 do not depend on `power_detect`; record the measurement for Phase 2.
-- Reader `GET /d/{device_id}/{token}/frame.bmp`: the request MUST be read-only and idempotent. It MUST NOT advance a playlist or otherwise change host state beyond recording pull metadata for status.
+- Reader `GET /d/{device_id}/frame.bmp`: the request MUST be read-only and idempotent. It MUST NOT advance a playlist or otherwise change host state beyond recording pull metadata for status.
 
 ## Requirements
 
@@ -138,7 +138,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - **FR-003**: Host MUST offer optional 1-bit fast mode.
 - **FR-004**: Host MUST store each device’s current frame and metadata (device id, profile id, layout, orientation, panel variant, hash, timestamps).
 - **FR-005**: Host MUST serve each device’s current frame over HTTP GET on the Funnel listener, published with `tailscale funnel` on HTTPS 443, separate from the MCP `serve` listener on HTTPS 8443.
-- **FR-006**: Funnel frame GET MUST use `/d/{device_id}/{token}/frame.bmp`, map that path token to one registered `Device`, and reject unauthenticated requests with 401.
+- **FR-006**: Funnel frame GET MUST use `/d/{device_id}/frame.bmp` with the pull token in an `Authorization: Bearer` header. The host MUST check that token against the registered `Device` named in the path and reject a missing or wrong token with 401.
 - **FR-007**: Funnel MUST expose a read-only surface. Write methods MUST be rejected. `GET` and `HEAD` of the frame MUST NOT advance playlists or mutate layout state.
 - **FR-008**: MCP and CLI MUST be reachable on the tailnet and MUST NOT be published on Funnel.
 - **FR-009**: Repository MUST include an SD plugin with `device.json` `sleep.enter` download to `/sleep.bmp`.
@@ -166,7 +166,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - **NFR-003**: Device remains a CrossPoint reader. MVP requires no firmware flash beyond a current stable CrossPoint install.
 - **NFR-004**: Device pull works on any Wi-Fi that can reach the Funnel hostname.
 - **NFR-005**: Secrets stay out of git. Example configs use placeholders.
-- **NFR-006**: Host logs include request outcome and frame hash, with tokens redacted.
+- **NFR-006**: Host logs include request outcome and frame hash. They never include the `Authorization` header.
 - **NFR-007**: Full-refresh guidance is documented for operators, with extra caution for UC8279-class panels.
 - **NFR-008**: Adding a CrossPoint board is a new profile record plus verification notes, not a renderer fork.
 
@@ -391,7 +391,7 @@ Output: an array of `{ "device_id", "profile_id", "panel_variant", "orientation"
 ## Success criteria
 
 - **SC-001**: On a reference CrossPoint stable reader, a sleep on a non-LAN Wi-Fi network fetches the host frame over Funnel HTTPS 443. The sleep screen shows that frame on the same sleep.
-- **SC-002**: Unauthenticated Funnel GET returns 401; a GET of `/d/{device_id}/{token}/frame.bmp` with the matching token returns the current BMP and does not change playlist state.
+- **SC-002**: Unauthenticated Funnel GET returns 401; a GET of `/d/{device_id}/frame.bmp` with the matching bearer token returns the current BMP and does not change playlist state.
 - **SC-003**: MCP tool list exposes `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. CLI help exposes those operations plus `inkslate device add|list|set-primary|remove|rotate-token`. MCP does not expose device or token mutation.
 - **SC-004**: Five layouts, including `Now Playing`, produce correctly sized native-palette BMPs for at least two profiles with different resolutions, dithered with each device’s `gray_levels` override or the perceptual table keyed by `profile_id` and `panel_variant`.
 - **SC-005**: Hardware verification checklist in this spec is filled in for the reference unit and stored with the milestone notes.

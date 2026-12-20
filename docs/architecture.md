@@ -63,7 +63,7 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 | `orientation` | `portrait`, `landscape-cw`, or `landscape-ccw` |
 | `is_primary` | True for exactly one registered device; the default tool target |
 | `pull_token` | Per-device Funnel secret; maps the read-only frame pull to this `Device` |
-| `action_token` | Phase 2 path token that routes the action POST; separate from `pull_token` |
+| `action_token` | Phase 2 bearer token that gates the action POST; separate from `pull_token` |
 | `action_secret` | Phase 2 HMAC key for presses and interactive frames; stored on the SD card and never sent over the network |
 | frame slot | This unit’s latest BMP and metadata |
 
@@ -173,7 +173,7 @@ flowchart LR
 - Zero firmware changes on CrossPoint stable.
 - MCP and CLI never leave the tailnet.
 - One public read-only URL per deployment, gated by a per-device bearer token.
-- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. A frame GET does not advance a playlist. Frames stay free of secrets.
+- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. A frame GET does not advance a playlist. Frames stay free of secrets.
 - Available on every CrossPoint device, including ESP32-C3 readers without PSRAM.
 
 **Host commands (illustrative):**
@@ -185,7 +185,7 @@ tailscale serve --bg --https=8443 http://127.0.0.1:8787   # MCP/CLI, tailnet onl
 
 Private MCP/CLI and the public BMP pull use two distinct HTTPS ports and two distinct local listeners. `funnel` stays on `443` and points only at the BMP-only listener on `127.0.0.1:8788`, so guest and corporate Wi-Fi networks that allow only outbound 443 can still reach the reader pull. `serve` uses `8443` and points only at the MCP/CLI process on `127.0.0.1:8787`. Sharing one HTTPS port, or pointing Funnel at the MCP listener, would let a public request reach control endpoints if a path mount were wrong. Separate ports and separate processes keep Funnel from routing to MCP even by misconfiguration.
 
-The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. The frame URL is `/d/{device_id}/{token}/frame.bmp`.
+The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. The frame URL is `/d/{device_id}/frame.bmp`, and the pull token travels in an `Authorization: Bearer` header.
 
 ### Phase 2 device runtime — `dessen` app
 
@@ -214,7 +214,7 @@ Phase 2 keeps full layout rendering on the host and adds two device primitives.
 
 **Phase 2B, Declarative Macropad.** The host renders a grid of labeled, stateful keys and returns the action map for the active page. Touch readers use 2×3 or 3×4 targets. Button-only readers use a soft-key label row, and page keys change macropad pages. Agent Approvals is the flagship page. The same grid covers media transport, task triage, home or lab toggles, meeting quick replies, and habit check-ins.
 
-**Action channel.** `GET /d/{device_id}/{pull_token}/frame.bmp` stays read-only. Actions use `POST /d/{device_id}/{action_token}/action` with a distinct per-device `action_token`. The body carries `action_id`, a strictly increasing counter, and device context. The device signs the request with HMAC-SHA256 using the per-device `action_secret`, which is distinct from both tokens and never transmitted. The host rejects a reused counter, a bad signature, or an `action_id` that is not on the device’s active page. An undeclared id returns `403`. The app inverts the pressed tile at once, then replaces it with the host’s next state frame.
+**Action channel.** `GET /d/{device_id}/frame.bmp` stays read-only. Actions use `POST /d/{device_id}/action` with a distinct per-device `action_token` in the `Authorization` header. The body carries `action_id`, a strictly increasing counter, and device context. The device signs the request with HMAC-SHA256 using the per-device `action_secret`, which is distinct from both tokens and never transmitted. The host rejects a reused counter, a bad signature, or an `action_id` that is not on the device’s active page. An undeclared id returns `403`. The app inverts the pressed tile at once, then replaces it with the host’s next state frame.
 
 Every interactive frame and its action map carry an HMAC-SHA256 tag under the same `action_secret`. The app verifies the tag before it draws the page or enables a key, so an on-path attacker cannot show one prompt while the host is asking about another. A frame that fails the check is not shown as interactive.
 
@@ -320,11 +320,11 @@ X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns t
 | --- | --- | --- |
 | MCP streamable HTTP | Tailnet only (`tailscale serve`) | Tailnet identity; optional local token |
 | CLI | Localhost or tailnet | Same as MCP |
-| Frame GET | Public Funnel HTTPS on port 443 | Path token in `/d/{device_id}/{token}/frame.bmp`, constant-time compare |
+| Frame GET | Public Funnel HTTPS on port 443 | Bearer token in the `Authorization` header on `/d/{device_id}/frame.bmp`, constant-time compare |
 | Frame GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
 | Plugin config | SD card `config.json` | Holds Funnel base URL and that device’s pull token |
 
-Phase 1 relies on unverified HTTPS plus a high-entropy path token. Treat the token and the returned BMP as interceptable on untrusted Wi-Fi. Keep frames free of secrets. Revoke or rotate a leaked token for that device only, from the operator CLI.
+Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. Treat the token and the returned BMP as interceptable on untrusted Wi-Fi. Keep frames free of secrets. Revoke or rotate a leaked token for that device only, from the operator CLI.
 
 Funnel responses for a bad or missing token return 401 with an empty body. The plugin keeps the previous `/sleep.bmp` when the download fails.
 

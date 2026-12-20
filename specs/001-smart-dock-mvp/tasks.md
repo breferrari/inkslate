@@ -13,7 +13,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 - [ ] T000a Serve a static BMP on the local network and confirm on hardware that `sleep.enter` shows the newly downloaded `/sleep.bmp` on that same sleep. Upstream `docs/plugin-events.md` and `src/main.cpp` already document that the sleep-entry drain runs before the sleep screen renders
 - [ ] T000b Use the SDK palette table for the probed controller as the default dithering model. When a unit needs its own levels, show the four-band gray chart, photograph it, and run `tools/gray-levels/gray_levels.py` from the `Free-Ink/freeink-sdk` repository, then store the result as `Device.gray_levels`. Sleep with a 2-bit BMP whose palette is `0/85/170/255` at `sleep_screen_size`. Confirm the fast path draws it without a `/.crosspoint/` sleep cache. Set **Sleep Screen Cover Filter** to **None**. When a Sticky, Picco, or Waveshare unit is available, confirm rotation is applied only when orientation differs from `sleep_screen_size`
-- [ ] T000c Confirm the plugin download uses Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships
+- [ ] T000c Confirm the plugin download uses Tailscale Funnel HTTPS 443. Confirm the `Authorization: Bearer` header from `device.json` reaches the origin through Funnel. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships
 
 **Checkpoint:** Same-sleep display, perceptual gray levels, fast-path BMP behavior, and the Funnel 443 pull are written down. Quantizer tables stay unlocked until T000b is done.
 
@@ -76,8 +76,8 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Unmodified CrossPoint stable downloads the host frame at sleep from any Wi-Fi.
 
-- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/{token}/frame.bmp`, token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist
-- [ ] T022 Redact tokens in access logs
+- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist
+- [ ] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
 - [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443
 - [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
 - [ ] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Restart the reader afterwards so the plugin’s `sleep.enter` subscription is registered
