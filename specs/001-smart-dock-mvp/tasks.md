@@ -144,4 +144,4 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 ## Out of this task list
 
-Phase 2 work stays on `ROADMAP.md` until a new spec directory is opened. That phase prefers a `Free-Ink/dessen` `/plugins/` app and still has to ship a working live dock. Open checks include timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing. PR #4559 may require a newer CrossPoint build that includes `dessen`; that does not change the MVP stable baseline.
+Phase 2 is specified in [`specs/002-live-dock/spec.md`](../002-live-dock/spec.md). Its plan and tasks wait on that spec’s open questions. That phase prefers a `Free-Ink/dessen` `/plugins/` app and still has to ship a working live dock. Open checks include timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing. PR #4559 may require a newer CrossPoint build that includes `dessen`; that does not change the MVP stable baseline.
