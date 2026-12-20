@@ -2,11 +2,11 @@
 
 Phased delivery for an open-source smart dock on every CrossPoint Reader device. Phase 0 and Phase 1 target CrossPoint Reader (latest stable release forward). Each phase has a shippable outcome. Later phases depend on earlier contracts (DeviceProfile, Device, BMP frame, token, plugin config) remaining stable.
 
-Related documents: [constitution](.specify/memory/constitution.md), [architecture](docs/architecture.md), [hardware and firmware](docs/hardware-and-firmware.md), [MVP spec](specs/001-smart-dock-mvp/spec.md).
+Related documents: [constitution](.specify/memory/constitution.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [hardware and firmware](docs/hardware-and-firmware.md), [MVP spec](specs/001-smart-dock-mvp/spec.md).
 
 ## Why this phasing?
 
-Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate. Shipping them first against stock CrossPoint stable lets contributors build and use the AI-to-e-ink workflow on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock. That live dock is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. `dessen` is the Free-Ink sandboxed RISC-V runtime for CrossPoint Reader; the name is the project name.
+The full rationale is in [`docs/decisions.md`](docs/decisions.md). Phases 0–1 ship the host renderer, dithering, device registry, and Tailnet MCP/CLI on stock CrossPoint stable, without waiting on a firmware fork or PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 upgrades sleep-screen snapshots to a live dock: a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. `dessen` is the Free-Ink sandboxed RISC-V runtime for CrossPoint Reader.
 
 ## Current status
 

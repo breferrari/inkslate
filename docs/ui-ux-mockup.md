@@ -4,7 +4,7 @@ Agent-readable design specification for inkslate dock frames. GitHub shows these
 
 **Quick nav:** [Modes](#modes) · [Visual Previews](#visual-previews) · [Dithering & Panels](#dithering-panels) · [Multi-Device Rules](#multi-device-rules) · [MCP Mapping](#mcp-mapping) · [Interactive Simulator](#interactive-simulator)
 
-Related documents: [architecture](architecture.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md).
+Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md).
 
 Layouts are composed on the host at the registered device’s profile size, then dithered to that unit’s `panel_variant` palette. The device displays a finished BMP. Frames stay still.
 

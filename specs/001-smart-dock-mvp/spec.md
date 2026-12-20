@@ -7,7 +7,7 @@
 
 ## Why this phasing?
 
-See [`ROADMAP.md`](../../ROADMAP.md#why-this-phasing). This MVP is the Phase 0–1 sleep-snapshot path on stock CrossPoint stable. Phase 2 is a later [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app.
+See [`docs/decisions.md`](../../docs/decisions.md) and [`ROADMAP.md`](../../ROADMAP.md#why-this-phasing). This MVP is the Phase 0–1 sleep-snapshot path on stock CrossPoint stable. Phase 2 is a later [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app.
 
 ## Current status
 

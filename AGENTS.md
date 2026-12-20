@@ -4,21 +4,23 @@
 
 The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
 
-This file is the agent entry point for coding agents that read `AGENTS.md`.
+This file is the entry point for contributors. [`README.md`](README.md) is the short project overview. Decisions, architecture, hardware, layouts, the roadmap, and the MVP specs live in the documents below.
 
 ## Required reading
 
 Read these before specifying, planning, or implementing:
 
+- [`README.md`](README.md) — project overview, preview, and documentation index
 - [`.specify/memory/constitution.md`](.specify/memory/constitution.md) — binding principles
-- [`ROADMAP.md`](ROADMAP.md) — phased delivery
-- [`docs/architecture.md`](docs/architecture.md) — DeviceProfile, remote paths, rendering
-- [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) — device matrix and firmware surfaces
-- [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — dock visual language, four modes, dither palettes
+- [`docs/decisions.md`](docs/decisions.md) — why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators
+- [`ROADMAP.md`](ROADMAP.md) — phased delivery and milestones
+- [`docs/architecture.md`](docs/architecture.md) — system design, Tailscale Funnel and serve ports, rendering, and the device model
+- [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) — 11-device CrossPoint matrix, panel notes, and simulators
+- [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — layouts, 1-bit and 4-level gray rules, and the interactive simulator
 - [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator
-- [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md)
-- [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md)
-- [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md)
+- [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) — MVP specification
+- [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) — MVP implementation plan
+- [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — MVP task list
 
 ## Spec Kit workflow
 

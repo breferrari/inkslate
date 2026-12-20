@@ -1,6 +1,6 @@
 # Hardware and firmware
 
-inkslate runs on every device supported by CrossPoint Reader. This document records the device matrix, the `DeviceProfile` fields each hardware model needs, the `Device` fields each registered reader needs, and a detailed Xteink X4 Pro reference profile.
+inkslate runs on every device supported by CrossPoint Reader. This document records the device matrix, the `DeviceProfile` fields each hardware model needs, the `Device` fields each registered reader needs, and a detailed Xteink X4 Pro reference profile. Why the device model and verification labels are shaped this way is in [`decisions.md`](decisions.md).
 
 Verification labels:
 

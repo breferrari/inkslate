@@ -2,7 +2,7 @@
 
 inkslate splits into a smart host and a thin CrossPoint reader. The host renders frames for a registered `Device`, using that unit’s `DeviceProfile` and `panel_variant`, and exposes control. The reader fetches a BMP and shows it.
 
-See also: [constitution](../.specify/memory/constitution.md), [hardware and firmware](hardware-and-firmware.md), [roadmap](../ROADMAP.md).
+See also: [constitution](../.specify/memory/constitution.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [roadmap](../ROADMAP.md).
 
 Phase 0 and Phase 1 run on CrossPoint Reader (latest stable release forward). SD-card plugins, CUSTOM sleep, the on-device HTTP server, and grayscale BMP display are stable features. Phase 2 needs a CrossPoint build that includes [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen). Until [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) lands in a stable release, that build may be newer than the Phase 0–1 baseline.
 
