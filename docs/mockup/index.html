@@ -152,6 +152,9 @@
           <button type="button" data-mode="focus">Focus</button>
           <button type="button" data-mode="feed">Agent Feed</button>
           <button type="button" data-mode="media">Now Playing</button>
+          <button type="button" data-mode="approval">Approvals</button>
+          <button type="button" data-mode="macropad">Macropad</button>
+          <button type="button" data-mode="deck">Frame Deck</button>
         </div>
       </fieldset>
 
@@ -265,6 +268,17 @@
       mediaIndex: 0,
       mediaPlaying: true,
       mediaLiked: false,
+      approval: "pending",
+      pressed: "",
+      deckIndex: 0,
+      pad: [
+        { id: "focus", key: "1", label: "Focus 25m", state: "READY", on: false },
+        { id: "deploy", key: "2", label: "Deploy Staging", state: "READY", on: false },
+        { id: "ci", key: "3", label: "CI Status", state: "PASS", on: false },
+        { id: "lamp", key: "4", label: "Desk Lamp", state: "ON", on: true },
+        { id: "dnd", key: "5", label: "In Call · DND", state: "OFF", on: false },
+        { id: "track", key: "6", label: "Next Track", state: "READY", on: false }
+      ],
       panel: "SSD1677",
       tint: "off",
       input: "touch",
@@ -275,7 +289,7 @@
       const allowed = {
         profile: ["standard", "eego"],
         orientation: ["portrait", "landscape"],
-        mode: ["command", "art", "focus", "feed", "media"],
+        mode: ["command", "art", "focus", "feed", "media", "approval", "macropad", "deck"],
         art: ["alps", "bauhaus", "topo"],
         panel: ["SSD1677", "UC8279", "UC8179", "FAST"],
         tint: ["off", "warm", "cool"],
@@ -815,6 +829,289 @@
       }
     }
 
+    const hits = [];
+
+    function hit(id, x, y, w, h) {
+      hits.push({ id, x, y, w, h });
+    }
+
+    function inkText(c, str, x, y, font, align, color) {
+      c.fillStyle = color || ink();
+      c.font = font;
+      c.textAlign = align || "left";
+      c.textBaseline = "alphabetic";
+      c.fillText(str, x, y);
+    }
+
+    function pill(c, label, x, y, filled, s) {
+      const font = "700 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+      c.font = font;
+      const w = Math.ceil(c.measureText(label).width) + Math.round(16 * s);
+      const h = Math.round(22 * s);
+      if (filled) {
+        c.fillStyle = ink();
+        c.fillRect(x, y, w, h);
+        inkText(c, label, x + w / 2, y + Math.round(16 * s), font, "center", paper());
+      } else {
+        c.strokeStyle = ink();
+        c.lineWidth = 1.5;
+        c.strokeRect(x, y, w, h);
+        inkText(c, label, x + w / 2, y + Math.round(16 * s), font, "center");
+      }
+      return w;
+    }
+
+    function drawApproval(c, w, h, s) {
+      const top = statusBar(c, w, s, "APPROVAL");
+      const bottom = h - Math.round(18 * s);
+      const pad = Math.round(22 * s);
+      const inverted = state.pressed === "approve" || state.pressed === "reject" || state.pressed === "diff" || state.pressed === "reset";
+
+      if (state.approval === "approved" || state.approval === "rejected") {
+        const done = state.approval === "approved";
+        text(c, done ? "APPROVED" : "REJECTED", w / 2, top + Math.round(180 * s), "700 " + Math.round(42 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        text(c, done ? "Merged" : "Left open", w / 2, top + Math.round(224 * s), "600 " + Math.round(22 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        text(c, "Merge PR #142", w / 2, top + Math.round(268 * s), "500 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        const bx = pad;
+        const by = bottom - Math.round(92 * s);
+        const bw = w - pad * 2;
+        const bh = Math.round(64 * s);
+        c.fillStyle = state.pressed === "reset" ? ink() : paper();
+        c.fillRect(bx, by, bw, bh);
+        c.strokeStyle = ink();
+        c.lineWidth = 2;
+        c.strokeRect(bx, by, bw, bh);
+        inkText(c, "RESET", w / 2, by + Math.round(40 * s), "700 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center", state.pressed === "reset" ? paper() : ink());
+        hit("reset", bx, by, bw, bh);
+        text(c, "SIGNED ACTION  ·  COUNTER 18", w / 2, bottom - Math.round(16 * s), "600 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        return;
+      }
+
+      text(c, "AGENT APPROVAL  ·  XCREW", pad, top + Math.round(36 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      wrap(c, "Merge PR #142", pad, top + Math.round(78 * s), w - pad * 2, Math.round(34 * s), "700 " + Math.round(30 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      text(c, "2-bit BMP fast path", pad, top + Math.round(112 * s), "500 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+      const rows = [
+        ["CI", "18/18 passed"],
+        ["DIFF", "+142  −38  ·  4 files"],
+        ["WAIT", "2 min"]
+      ];
+      let rowY = top + Math.round(148 * s);
+      rows.forEach((row) => {
+        c.fillStyle = ink();
+        c.fillRect(pad, rowY, w - pad * 2, 1.5);
+        text(c, row[0], pad, rowY + Math.round(28 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, row[1], w - pad, rowY + Math.round(28 * s), "600 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+        rowY += Math.round(40 * s);
+      });
+      c.fillStyle = ink();
+      c.fillRect(pad, rowY, w - pad * 2, 1.5);
+
+      if (state.approval === "diff") {
+        text(c, "lib/render/bmp.c", pad, rowY + Math.round(36 * s), "700 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "−  emit driver palette", pad, rowY + Math.round(62 * s), "500 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "+  write 2-bit native BMP", pad, rowY + Math.round(86 * s), "500 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      }
+
+      const actions = [
+        { id: "approve", label: "[1]  Approve", primary: true },
+        { id: "diff", label: "[2]  Diff", primary: false },
+        { id: "reject", label: "[3]  Reject", primary: false }
+      ];
+      const btnH = Math.round(58 * s);
+      const gap = Math.round(10 * s);
+      let btnY = bottom - Math.round(28 * s) - actions.length * btnH - (actions.length - 1) * gap;
+      actions.forEach((action) => {
+        const pressed = state.pressed === action.id;
+        const fill = action.primary !== pressed;
+        c.fillStyle = fill ? ink() : paper();
+        c.fillRect(pad, btnY, w - pad * 2, btnH);
+        c.strokeStyle = ink();
+        c.lineWidth = 2;
+        c.strokeRect(pad, btnY, w - pad * 2, btnH);
+        inkText(c, action.label, w / 2, btnY + Math.round(37 * s), "700 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center", fill ? paper() : ink());
+        hit(action.id, pad, btnY, w - pad * 2, btnH);
+        btnY += btnH + gap;
+      });
+      text(c, state.input === "buttons" ? "KEYS  1 APPROVE   2 DIFF   3 REJECT" : "SIGNED ACTION  ·  ACTIVE PAGE ONLY", w / 2, bottom - Math.round(12 * s), "600 " + Math.round(11 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+    }
+
+    function drawPadIcon(c, id, cx, cy, r, color) {
+      c.strokeStyle = color;
+      c.fillStyle = color;
+      c.lineWidth = 2;
+      if (id === "focus") {
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(cx, cy);
+        c.lineTo(cx, cy - r * 0.55);
+        c.stroke();
+      } else if (id === "deploy") {
+        c.beginPath();
+        c.moveTo(cx, cy - r);
+        c.lineTo(cx + r, cy + r * 0.6);
+        c.lineTo(cx - r, cy + r * 0.6);
+        c.closePath();
+        c.stroke();
+      } else if (id === "ci") {
+        c.beginPath();
+        c.moveTo(cx - r, cy);
+        c.lineTo(cx - r * 0.2, cy + r * 0.7);
+        c.lineTo(cx + r, cy - r * 0.6);
+        c.stroke();
+      } else if (id === "lamp") {
+        c.strokeRect(cx - r * 0.55, cy - r * 0.2, r * 1.1, r * 0.9);
+        c.beginPath();
+        c.moveTo(cx - r * 0.35, cy - r * 0.2);
+        c.lineTo(cx, cy - r);
+        c.lineTo(cx + r * 0.35, cy - r * 0.2);
+        c.stroke();
+      } else if (id === "dnd") {
+        c.beginPath();
+        c.arc(cx, cy, r, 0.2, Math.PI - 0.2);
+        c.stroke();
+        c.fillRect(cx - r, cy + r * 0.15, r * 2, 2);
+      } else {
+        c.beginPath();
+        c.moveTo(cx - r * 0.5, cy - r);
+        c.lineTo(cx + r * 0.8, cy);
+        c.lineTo(cx - r * 0.5, cy + r);
+        c.closePath();
+        c.stroke();
+      }
+    }
+
+    function drawMacropad(c, w, h, s) {
+      const top = statusBar(c, w, s, "MACROPAD");
+      const barH = Math.round(46 * s);
+      const bottom = h - barH;
+      c.fillStyle = paper();
+      c.fillRect(0, bottom, w, barH);
+      c.fillStyle = ink();
+      c.fillRect(0, bottom, w, 3);
+      text(c, state.input === "buttons" ? "KEYS 1–6   ·   PAGE FLIPS" : "TAP A TILE   ·   PAGE FLIPS", w / 2, bottom + Math.round(30 * s), "700 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+      const pad = Math.round(16 * s);
+      text(c, "MACROPAD · DESK DECK", pad, top + Math.round(32 * s), "700 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      text(c, "1 / 3", w - pad, top + Math.round(32 * s), "700 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+      pill(c, "DESK", pad, top + Math.round(44 * s), false, s);
+
+      const gridTop = top + Math.round(80 * s);
+      const gap = Math.round(12 * s);
+      const cols = w > h ? 3 : 2;
+      const rows = w > h ? 2 : 3;
+      const tileW = (w - pad * 2 - gap * (cols - 1)) / cols;
+      const tileH = (bottom - gridTop - Math.round(8 * s) - gap * (rows - 1)) / rows;
+
+      state.pad.forEach((tile, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const x = pad + col * (tileW + gap);
+        const y = gridTop + row * (tileH + gap);
+        const pressed = state.pressed === tile.id;
+        c.fillStyle = pressed ? ink() : paper();
+        c.fillRect(x, y, tileW, tileH);
+        c.strokeStyle = ink();
+        c.lineWidth = 2;
+        c.strokeRect(x, y, tileW, tileH);
+        const fg = pressed ? paper() : ink();
+        inkText(c, tile.key, x + Math.round(12 * s), y + Math.round(26 * s), "700 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "left", fg);
+        drawPadIcon(c, tile.id, x + tileW / 2, y + tileH * 0.42, Math.round(18 * s), fg);
+        inkText(c, tile.label, x + Math.round(12 * s), y + tileH - Math.round(42 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "left", fg);
+        const pillLabel = tile.state;
+        c.font = "700 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+        const pw = Math.ceil(c.measureText(pillLabel).width) + Math.round(16 * s);
+        const px = x + Math.round(12 * s);
+        const py = y + tileH - Math.round(32 * s);
+        if (tile.on && !pressed) {
+          c.fillStyle = ink();
+          c.fillRect(px, py, pw, Math.round(22 * s));
+          inkText(c, pillLabel, px + pw / 2, py + Math.round(16 * s), "700 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center", paper());
+        } else {
+          c.strokeStyle = fg;
+          c.lineWidth = 1.5;
+          c.strokeRect(px, py, pw, Math.round(22 * s));
+          inkText(c, pillLabel, px + pw / 2, py + Math.round(16 * s), "700 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center", fg);
+        }
+        hit(tile.id, x, y, tileW, tileH);
+      });
+    }
+
+    const DECK = [
+      { tab: "Today", kicker: "DAILY BRIEF", title: "Sunday desk", lines: ["Release review at 22:00", "CI 18/18 on main", "One approval waiting"] },
+      { tab: "Agenda", kicker: "AGENDA", title: "Release review", lines: ["22:00  ·  25 min", "inkslate-host", "Notes stay on the host"] },
+      { tab: "Feed", kicker: "AGENT & BUILD", title: "Build 1842 passed", lines: ["ci-runner  ·  21:58", "Artifacts uploaded", "Stable tag is published"] },
+      { tab: "Reading", kicker: "READING QUEUE", title: "Dither notes", lines: ["Panel calibration", "Fast-path BMP contract", "Three pages left"] },
+      { tab: "Art", kicker: "AMBIENT ART", title: "Alpine ridge", lines: ["Gallery frame", "No action posted", "Local deck only"] }
+    ];
+
+    function drawDeck(c, w, h, s) {
+      const top = statusBar(c, w, s, "FRAME DECK");
+      const barH = Math.round(52 * s);
+      const footerY = h - barH;
+      c.fillStyle = paper();
+      c.fillRect(0, footerY, w, barH);
+      c.fillStyle = ink();
+      c.fillRect(0, footerY, w, 3);
+
+      const tabs = DECK.map((card) => card.tab);
+      const tabY = top + Math.round(8 * s);
+      const tabH = Math.round(32 * s);
+      let tabX = Math.round(12 * s);
+      tabs.forEach((tab, i) => {
+        c.font = "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+        const tw = Math.ceil(c.measureText(tab).width) + Math.round(16 * s);
+        const active = i === state.deckIndex;
+        if (active) {
+          c.fillStyle = ink();
+          c.fillRect(tabX, tabY, tw, tabH);
+          inkText(c, tab, tabX + tw / 2, tabY + Math.round(22 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center", paper());
+        } else {
+          inkText(c, tab, tabX + tw / 2, tabY + Math.round(22 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        }
+        hit("tab-" + i, tabX, tabY, tw, tabH);
+        tabX += tw + Math.round(4 * s);
+      });
+
+      const card = DECK[state.deckIndex];
+      const pad = Math.round(22 * s);
+      const cardY = tabY + tabH + Math.round(28 * s);
+      const cardH = footerY - cardY - Math.round(48 * s);
+      strokeCard(c, pad, cardY, w - pad * 2, cardH, paper(), 2);
+      text(c, card.kicker, pad + Math.round(18 * s), cardY + Math.round(36 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      text(c, card.title, pad + Math.round(18 * s), cardY + Math.round(84 * s), "700 " + Math.round(30 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      c.fillStyle = ink();
+      c.fillRect(pad + Math.round(18 * s), cardY + Math.round(104 * s), w - pad * 2 - Math.round(36 * s), 2);
+      card.lines.forEach((line, i) => {
+        const ly = cardY + Math.round(150 * s) + i * Math.round(52 * s);
+        text(c, line, pad + Math.round(18 * s), ly, "500 " + Math.round(20 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        if (i < card.lines.length - 1) {
+          c.fillStyle = ink();
+          c.fillRect(pad + Math.round(18 * s), ly + Math.round(16 * s), w - pad * 2 - Math.round(36 * s), 1);
+        }
+      });
+      text(c, "LOCAL DECK  ·  NO ACTION POSTED", pad + Math.round(18 * s), cardY + cardH - Math.round(22 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      text(c, (state.deckIndex + 1) + "  /  " + DECK.length, pad, footerY - Math.round(18 * s), "600 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+      const labels = [
+        { id: "prev", label: "◀  PREV", x: Math.round(18 * s), align: "left" },
+        { id: "select", label: "SELECT", x: w / 2, align: "center" },
+        { id: "next", label: "NEXT  ▶", x: w - Math.round(18 * s), align: "right" }
+      ];
+      labels.forEach((item) => {
+        const pressed = state.pressed === item.id;
+        if (pressed) {
+          c.fillStyle = ink();
+          c.fillRect(item.id === "prev" ? 0 : item.id === "next" ? w * 0.66 : w * 0.33, footerY, w * 0.34, barH);
+        }
+        inkText(c, item.label, item.x, footerY + Math.round(34 * s), "700 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif", item.align, pressed ? paper() : ink());
+      });
+      hit("prev", 0, footerY, w / 3, barH);
+      hit("select", w / 3, footerY, w / 3, barH);
+      hit("next", (w / 3) * 2, footerY, w / 3, barH);
+    }
+
     function drawScene() {
       const [w, h] = size();
       work.width = w;
@@ -824,10 +1121,14 @@
       const s = scaleFor(w, h);
       ctx.fillStyle = paper();
       ctx.fillRect(0, 0, w, h);
+      hits.length = 0;
       if (state.mode === "art") drawArt(ctx, w, h, s);
       else if (state.mode === "focus") drawFocus(ctx, w, h, s);
       else if (state.mode === "feed") drawFeed(ctx, w, h, s);
       else if (state.mode === "media") drawMedia(ctx, w, h, s);
+      else if (state.mode === "approval") drawApproval(ctx, w, h, s);
+      else if (state.mode === "macropad") drawMacropad(ctx, w, h, s);
+      else if (state.mode === "deck") drawDeck(ctx, w, h, s);
       else drawCommand(ctx, w, h, s);
     }
 
@@ -897,7 +1198,7 @@
 
     function updateMeta() {
       const [w, h] = size();
-      const modeName = { command: "Command", art: "AI Art", focus: "Focus", feed: "Agent Feed", media: "Now Playing" }[state.mode];
+      const modeName = { command: "Command", art: "AI Art", focus: "Focus", feed: "Agent Feed", media: "Now Playing", approval: "Agent Approvals", macropad: "Macropad", deck: "Frame Deck" }[state.mode];
       document.getElementById("meta").textContent =
         modeName + " · " + w + "×" + h + " · " + (state.panel === "FAST" ? "1-Bit Fast" : state.panel);
     }
@@ -964,15 +1265,59 @@
     document.querySelectorAll("[data-input]").forEach((el) => {
       el.addEventListener("click", () => { state.input = el.getAttribute("data-input"); render(); });
     });
-    canvas.addEventListener("click", (event) => {
-      if (state.mode !== "media" || state.snapshot) return;
+    function canvasPoint(event) {
       const rect = canvas.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * (canvas.width / rect.width);
-      const y = (event.clientY - rect.top) * (canvas.height / rect.height);
+      return {
+        x: (event.clientX - rect.left) * (canvas.width / rect.width),
+        y: (event.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function flashPress(id, done) {
+      state.pressed = id;
+      render();
+      setTimeout(() => {
+        state.pressed = "";
+        done();
+        render();
+      }, 160);
+    }
+
+    canvas.addEventListener("click", (event) => {
+      const point = canvasPoint(event);
+      if (state.mode === "approval" || state.mode === "macropad" || state.mode === "deck") {
+        const target = hits.find((item) => point.x >= item.x && point.x <= item.x + item.w && point.y >= item.y && point.y <= item.y + item.h);
+        if (!target) return;
+        flashPress(target.id, () => {
+          if (state.mode === "approval") {
+            if (target.id === "approve") state.approval = "approved";
+            else if (target.id === "reject") state.approval = "rejected";
+            else if (target.id === "diff") state.approval = state.approval === "diff" ? "pending" : "diff";
+            else if (target.id === "reset") state.approval = "pending";
+          } else if (state.mode === "macropad") {
+            const tile = state.pad.find((item) => item.id === target.id);
+            if (!tile) return;
+            if (tile.id === "lamp" || tile.id === "dnd" || tile.id === "focus") {
+              tile.on = !tile.on;
+              tile.state = tile.on ? "ON" : "OFF";
+            } else if (tile.id === "deploy") {
+              tile.state = tile.state === "READY" ? "QUEUED" : "READY";
+            } else if (tile.id === "track") {
+              tile.state = "SENT";
+            }
+          } else if (state.mode === "deck") {
+            if (target.id === "prev") state.deckIndex = (state.deckIndex + DECK.length - 1) % DECK.length;
+            if (target.id === "next" || target.id === "select") state.deckIndex = (state.deckIndex + 1) % DECK.length;
+            if (target.id.indexOf("tab-") === 0) state.deckIndex = Number(target.id.slice(4));
+          }
+        });
+        return;
+      }
+      if (state.mode !== "media" || state.snapshot) return;
       const s = scaleFor(canvas.width, canvas.height);
       const stripTop = canvas.height - Math.round(46 * s) - Math.round(78 * s);
-      if (y < stripTop) return;
-      const slot = Math.min(3, Math.floor(x / (canvas.width / 4)));
+      if (point.y < stripTop) return;
+      const slot = Math.min(3, Math.floor(point.x / (canvas.width / 4)));
       if (slot === 0) state.mediaIndex = (state.mediaIndex + TRACKS.length - 1) % TRACKS.length;
       if (slot === 1) state.mediaPlaying = !state.mediaPlaying;
       if (slot === 2) state.mediaIndex = (state.mediaIndex + 1) % TRACKS.length;

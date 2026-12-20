@@ -92,9 +92,17 @@ Step 0 reads the panel driver’s four gray levels from `display.imageGrayLevels
 - Host networking: Tailscale Funnel on HTTPS 443 for the public BMP pull, and `serve` on HTTPS 8443 for private MCP/CLI.
 - Reference profile for early bring-up: Xteink X4 Pro, default panel preset SSD1677. Details are in [`hardware-and-firmware.md`](hardware-and-firmware.md).
 
-## Interactive actions
+## Interactive dock primitives
 
-Phase 2 keeps full layout rendering on the host. The host also returns a small action map from physical keys or touch regions to action ids such as `prev`, `play_pause`, `next`, `like`, `vol_down`, and `vol_up`. The `dessen` app sends `POST /d/{device_id}/{token}/action` with that `action_id`. The host routes the action to an adapter. Apple Music and Spotify media control are the flagship example. The same model covers Focus timer start, pause, and reset, smart-home scenes, and custom CLI or MCP webhooks.
+Phase 1 stays a set of host-rendered snapshots. The layouts already specified cover a daily brief, a desk sign, agent status, and reference cards when the caller supplies those payloads. Phase 2 does not add a pile of one-off device apps. It adds two primitives.
+
+**Local Frame Deck (Phase 2A).** The host pre-renders a short read-only deck. The reader flips those frames locally. There is no write channel on this path. Agenda drill-down, feed expand, reading queue, ambient art, and a focus countdown overlay are deck frames, not new network protocols.
+
+**Declarative Macropad (Phase 2B).** The host renders one grid of labeled, stateful keys. That grid is the interactive surface for Agent Approvals, media control, task triage, home or lab toggles, meeting replies, and habit check-ins. Agent Approvals is the first page to ship: a pending decision with Approve, Show Diff, and Reject.
+
+**Hardened action channel.** The frame GET stays read-only and keeps the pull token. Presses use a separate `action_token` on `POST /d/{device_id}/{action_token}/action`. The host honors only action ids declared on the active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature and a monotonic counter so a captured POST cannot be replayed. The reader inverts the pressed tile immediately, then draws the host’s updated frame.
+
+The honest limits stay in the design. A press takes about 0.5–3 seconds to settle on e-ink over Wi-Fi. That fits approvals and toggles. It does not fit push-to-talk. `dessen` is not a USB or Bluetooth keyboard, so workstation keystrokes need a small optional tailnet helper. Signed frames stop tampering. They do not stop an observer on untrusted Wi-Fi from reading the image, so private previews belong on trusted networks.
 
 ## Adding a profile or layout
 

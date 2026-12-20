@@ -12,6 +12,12 @@ These frames are 1:1 captures from the e-ink simulator. Open the [layout notes](
 
 These previews are Phase 1 sleep snapshots, stamped `MMM DD · HH:MM`.
 
+Phase 2 keeps the host renderer and adds a local frame deck plus a signed macropad. Agent Approvals is the first interactive page.
+
+| [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals) | [Macropad](docs/ui-ux-mockup.md#macropad) | [Frame Deck](docs/ui-ux-mockup.md#frame-deck) |
+| --- | --- | --- |
+| <a href="docs/ui-ux-mockup.md#agent-approvals"><img src="docs/mockup/previews/agent-approval.png" width="140" alt="Agent approval card on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md#macropad"><img src="docs/mockup/previews/macropad.png" width="140" alt="Macropad key grid on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md#frame-deck"><img src="docs/mockup/previews/frame-deck.png" width="140" alt="Local frame deck on a 480×800 e-ink panel"></a> |
+
 ## How it works
 
 ```mermaid
@@ -30,7 +36,7 @@ sequenceDiagram
 - The host owns layouts, dithering, playlists, and control.
 - The reader stays a thin display. On current CrossPoint stable it shows the latest frame as a sleep-screen snapshot.
 - CLI and MCP stay on the private tailnet. The device pulls a token-gated frame from Tailscale Funnel.
-- Phase 2 upgrades that sleep snapshot to a live dock, preferably with a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) app. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
+- Phase 2 upgrades that sleep snapshot to a live dock, preferably with a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) app. The reader can flip a local frame deck with no network round-trip, and a separate signed action token carries macropad presses. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Supported devices
 

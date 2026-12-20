@@ -97,11 +97,20 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 **Goal:** A reader can sit as a live glanceable display, with a documented path back to reading. The preferred device runtime is a `dessen` app built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. If `dessen` stalls, PR #4559 remains unmerged, or the runtime cannot expose the required syscalls, a documented firmware-fork fallback may be chosen through an ADR. Full layout composition stays on the host. The Phase 2 app may draw only lightweight live tick overlays (clock digits or an active countdown) on top of the host-rendered frame. Phases 0–1 stay sleep-screen snapshots on stock CrossPoint stable. Phase 2 needs a CrossPoint build that includes the chosen runtime. Until PR #4559 lands in a stable release, that build may be newer than the Phase 0–1 baseline.
 
-**Interactive Action Card:**
+**Three primitives.** The interactive dock stays small. Phase 1 remains host-rendered sleep snapshots. Phase 2 adds two device behaviors on top of that same host renderer.
 
-- The host still renders the full e-ink layout and returns a small declarative action map from physical keys or touch regions to action ids such as `prev`, `play_pause`, `next`, `like`, `vol_down`, and `vol_up`.
-- When a control is pressed, the `dessen` `/plugins/` app sends `POST /d/{device_id}/{token}/action` with `action_id` and device context.
-- The host routes the action to a pluggable adapter. Apple Music and Spotify media control are the flagship example. The same model covers Focus timer start, pause, and reset, smart-home scenes, and custom CLI or MCP webhooks.
+1. **Phase 1 snapshots.** Layouts `command`, `focus`, `agent_feed`, `media`, and `image` already cover a daily brief, a do-not-disturb desk sign, agent status, and glanceable reference cards. Those uses are caller-supplied payloads. They do not add daemon features.
+2. **Phase 2A — Local Frame Deck.** The host pre-renders a small read-only deck, for example Today, Agenda with drill-down detail cards, Agent and CI feed with expand, Reading Queue, Ambient Art, and Focus with a light device-side countdown overlay. Page keys or taps flip between those frames on the reader with no network round-trip. The deck has no write channel.
+3. **Phase 2B — Declarative Macropad.** One host-rendered grid of labeled, stateful keys covers the interactive cases. Touch readers use 2×3 or 3×4 targets on 480×800. Button-only readers show a soft-key label row above the physical buttons, and page keys flip macropad pages. The same grid serves Agent Approvals, a media controller, task triage, home or lab toggles, meeting quick replies, and a habit check-in. Agent Approvals is the flagship first page, for example Approve, Show Diff, or Reject on “Merge PR #142?”.
+
+**Hardened action channel:**
+
+- `GET /d/{device_id}/{pull_token}/frame.bmp` stays strictly read-only.
+- A separate per-device `action_token` gates `POST /d/{device_id}/{action_token}/action`.
+- The host accepts only an `action_id` declared on that device’s active page. Any other id is rejected with `403`.
+- Each press is signed with HMAC-SHA256 and a strictly increasing counter, so a captured request cannot be replayed.
+- The device app inverts the pressed tile immediately, then draws the host’s re-rendered state frame when it arrives.
+- Wi-Fi plus e-ink latency is about 0.5–3 seconds. That is right for approvals, deploys, toggles, and media, and wrong for push-to-talk or rhythmic input. `dessen` has no USB or Bluetooth HID keyboard mode; workstation keystrokes go through a tiny optional tailnet helper. Frame integrity stops tampering, not reading, so personal calendar or message previews belong on trusted networks.
 
 **App shape:**
 

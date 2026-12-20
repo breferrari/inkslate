@@ -60,7 +60,8 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 | `gray_levels` | Optional host-side perceptual levels used while dithering; otherwise the table keyed by `panel_variant`. Not written into the BMP palette |
 | `orientation` | Dock orientation used when rendering this unit’s frame |
 | `is_primary` | True for exactly one registered device; the default tool target |
-| `pull_token` | Per-device Funnel secret; maps the pull to this `Device` |
+| `pull_token` | Per-device Funnel secret; maps the read-only frame pull to this `Device` |
+| `action_token` | Phase 2 secret for the signed action POST; separate from `pull_token` |
 | frame slot | This unit’s latest BMP and metadata |
 
 Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame. Exactly one registered device has `is_primary: true`.
@@ -204,7 +205,15 @@ sequenceDiagram
 
 The app uses `dessen` drawing, unified input, Wi-Fi, HTTP/HTTPS with headers, and SD downloads. `dsn test` checks screens at `480×800`, `800×480`, and `1448×1072`. `dsn report` checks the memory and board budget. `dsn run --board x4pro` runs the app in `eink-qemu`. `dsn install` copies the `.bin` to the card.
 
-Phase 2 interactive actions stay host-rendered. The host returns a declarative action map from keys or touch regions to ids such as `prev`, `play_pause`, `next`, `like`, `vol_down`, and `vol_up`. The reader app posts `POST /d/{device_id}/{token}/action` with `action_id` and device context. The host routes that action to an adapter. Apple Music and Spotify are the flagship media example. The same card model covers Focus timer controls, smart-home scenes, and custom webhooks.
+Phase 2 keeps full layout rendering on the host and adds two device primitives.
+
+**Phase 2A, Local Frame Deck.** The host pre-renders a small deck of read-only frames and the `dessen` app stores them locally. Page keys or taps flip Today, Agenda detail, Agent and CI feed, Reading Queue, Ambient Art, and Focus without a network round-trip. Focus may draw a light countdown overlay on the host frame. The deck never posts an action.
+
+**Phase 2B, Declarative Macropad.** The host renders a grid of labeled, stateful keys and returns the action map for the active page. Touch readers use 2×3 or 3×4 targets. Button-only readers use a soft-key label row, and page keys change macropad pages. Agent Approvals is the flagship page. The same grid covers media transport, task triage, home or lab toggles, meeting quick replies, and habit check-ins.
+
+**Action channel.** `GET /d/{device_id}/{pull_token}/frame.bmp` stays read-only. Actions use `POST /d/{device_id}/{action_token}/action` with a distinct per-device `action_token`. The body carries `action_id`, a strictly increasing counter, and device context. The device signs the request with HMAC-SHA256 using a per-device secret. The host rejects a reused counter, a bad signature, or an `action_id` that is not on the device’s active page. An undeclared id returns `403`. The app inverts the pressed tile at once, then replaces it with the host’s next state frame.
+
+Latency on Wi-Fi and e-ink is about 0.5–3 seconds: suitable for approvals, deploys, toggles, and media, and unsuitable for push-to-talk or rhythmic input. `dessen` does not expose USB or Bluetooth HID keyboard mode. Workstation keystrokes go through a tiny optional tailnet helper. Frame integrity prevents substitution. It does not prevent reading, so personal calendar and message previews are best kept on trusted networks.
 
 Open items:
 
@@ -220,9 +229,9 @@ Phase 2 cannot close without a working live dock. An upstream proposal is a mile
 | --- | --- | --- |
 | Firmware | Stock CrossPoint Reader (latest stable forward) | CrossPoint build that includes `dessen`; no inkslate fork |
 | Device runtime | SD plugin `sleep.enter` | `/plugins/` `.bin` |
-| Public endpoint | One token-gated HTTPS GET | Same Funnel GET |
+| Public endpoint | One token-gated HTTPS GET | Same Funnel GET, plus a separate signed action POST |
 | Works on any Wi-Fi | Yes | Yes |
-| Device identity | Funnel token in plugin config | Same per-device pull token |
+| Device identity | Funnel pull token in plugin config | Pull token for frames; distinct `action_token` for presses |
 | Hardware tier | Every CrossPoint device | C3 within 64 KB; S3 + PSRAM may run larger apps |
 | Host complexity | `serve` + `funnel` | `serve` + `funnel` |
 | Phase | 0–1 default | 2 live dock |
@@ -286,10 +295,11 @@ Until the Phase 2 `dessen` dock app exists, Phase 0–1 frames appear as the sle
 
 | Profile inputs | Action |
 | --- | --- |
-| Page or side keys | Previous / next frame |
+| Page or side keys | Previous / next frame on the local deck; previous / next macropad page |
 | Documented escape key or long-press | Return to reader |
 | Frontlight control, if `has_frontlight` | Toggle frontlight |
-| Touch, if present | Optional tap targets; buttons remain sufficient |
+| Touch, if present | Tap targets on the active macropad or approval page; buttons remain sufficient |
+| Physical keys on a macropad page | Soft-key labels map the visible keys to the declared `action_id` values |
 
 X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns to the reader; double-click Power toggles the frontlight; short Home tap is ignored. Button-only boards such as X4, X4C, and Waveshare 3.97 use their physical keys and omit touch and frontlight actions they do not have.
 

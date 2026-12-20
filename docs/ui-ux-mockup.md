@@ -35,6 +35,15 @@ Phase 1 landscape snapshot. The host composes this layout at the landscape size,
 
 Phase 2 preview: the same track frame plus a transport strip. The sleep snapshot omits those controls.
 
+**Phase 2 interactive previews**
+
+Captured at 480×800 with the SSD1677 palette and warm matte paper tint. These are live-dock screens, not sleep snapshots.
+
+| Agent Approvals | Macropad | Frame Deck |
+| --- | --- | --- |
+| <img src="mockup/previews/agent-approval.png" width="160" alt="Agent approval card, 480×800 portrait"> | <img src="mockup/previews/macropad.png" width="160" alt="Macropad key grid, 480×800 portrait"> | <img src="mockup/previews/frame-deck.png" width="160" alt="Local frame deck, 480×800 portrait"> |
+| Pending merge decision with Approve, Diff, and Reject | 2×3 stateful keys, page `1 / 3` | Local deck card with tab strip and page-key footer |
+
 <a id="modes"></a>
 
 ## Modes
@@ -94,6 +103,24 @@ Phase 1 sleep snapshot for the current track. A host script or agent pushes the 
 Phase 0–1 snapshot stack: status bar → dithered album art → title → artist → album → source badge (`Apple Music` or `Spotify`) → progress bar → `MMM DD · HH:MM`.
 
 Phase 2 interactive preview adds a transport strip (`⏮`, play/pause, `⏭`, like) with physical-key or touch hints. Those controls are not part of the sleep snapshot.
+
+### Agent Approvals
+
+Phase 2 flagship macropad page. The host renders the pending decision. The reader only shows it and posts a signed action.
+
+Portrait stack: status bar → eyebrow `AGENT APPROVAL · XCREW` → title → check and diff metadata → three tactile actions. `[1] Approve` is a solid ink primary. `[2] Diff` and `[3] Reject` are outlined. A quiet footer notes that the press is signed. Pressing a tile inverts it immediately. Approve settles on `Approved · Merged`. Reject settles on `Rejected`. Reset returns to the pending card.
+
+Button-only readers show the same three actions as soft-key labels `1 Approve`, `2 Diff`, `3 Reject`.
+
+### Macropad
+
+Phase 2 declarative key grid. Header: `MACROPAD · DESK DECK`, page `1 / 3`, and a small context pill. Six tiles in a 2×3 grid on 480×800. Each tile has a keycap badge, a short label, and a state pill. `ON` is an inverted ink pill. `OFF`, `READY`, and `PASS` are outlined.
+
+Example desk page: `Focus 25m`, `Deploy Staging`, `CI Status`, `Desk Lamp`, `In Call · DND`, `Next Track`. A press inverts the tile, then the state updates. Button-only readers keep the grid and add a soft-key hint so the physical keys stay first-class. Page keys move between macropad pages.
+
+### Frame Deck
+
+Phase 2A read-only deck. A top tab strip names the local frames: `Today`, `Agenda`, `Feed`, `Reading`, `Art`. The body is one host-rendered card, such as a daily brief or an agent and build feed. The footer is `◀ Prev`, `Select`, `Next ▶`. Prev and Next flip the local cards. No action is posted.
 
 ### Agent Feed
 
@@ -208,7 +235,8 @@ Every tool takes an optional `device_id` and defaults to the primary registered 
 
 - Device profile and resolution: 480×800 standard CrossPoint, 552×768 EEGO A4
 - Orientation: Portrait / Landscape
-- Mode tabs: Command, AI Art, Focus, Agent Feed, Now Playing
+- Mode tabs: Command, AI Art, Focus, Agent Feed, Now Playing, Agent Approvals, Macropad, Frame Deck
+- Approval, macropad, and frame-deck screens invert the pressed tile, then update state. Frame-deck Prev and Next flip local cards
 - Phase 1 snapshot toggle: stamp `MMM DD · HH:MM`, no live seconds or countdown
 - Art scene: Alps, Bauhaus, Topo
 - Panel: SSD1677, UC8279, UC8179, 1-Bit Fast
