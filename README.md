@@ -1,8 +1,10 @@
 # inkslate
 
-**inkslate** turns an XTEINK X4 Pro running Crosspoint Nightly into a smart desk dock display. The panel shows glanceable widgets, generative e-ink art, and ambient status. A host CLI and MCP server control the dock over Tailscale, so the device can pull fresh frames from any Wi-Fi network.
+**inkslate** is an open-source smart dock display platform for any device running [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) (latest stable release forward). A supported reader becomes a glanceable desk display: widgets, generative e-ink art, and ambient status. A host CLI and MCP server control the dock over Tailscale, so the device can pull fresh frames from any Wi-Fi network.
 
-The X4 Pro stays a thin display client. Rendering, dithering, playlists, and control logic live on the host. Phase 0 needs no firmware changes: a Crosspoint SD plugin downloads a 480×800 BMP at sleep, and a token-gated Tailscale Funnel endpoint serves that frame from anywhere.
+The reader stays a thin display client. Rendering, dithering, playlists, and control logic live on the host. Phase 0 and Phase 1 need no firmware changes on current stable CrossPoint: SD-card plugins, the CUSTOM sleep screen, the on-device HTTP server, and grayscale BMP display are already in stable releases. A CrossPoint SD plugin downloads a panel-sized BMP at sleep, and a token-gated Tailscale Funnel endpoint serves that frame from anywhere.
+
+The Xteink X4 Pro is one reference device profile. Layouts, the renderer, and the HTTP/MCP APIs take a `DeviceProfile` (resolution, orientation, panel palette, inputs, and power capabilities). They do not hardcode a single board or a single pixel size.
 
 ## Documentation
 
@@ -10,38 +12,60 @@ The X4 Pro stays a thin display client. Rendering, dithering, playlists, and con
 | --- | --- |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding architectural principles and constraints |
 | [`ROADMAP.md`](ROADMAP.md) | Phased delivery from zero-firmware prototype to always-on dock |
-| [`docs/architecture.md`](docs/architecture.md) | Remote-access paths, rendering pipeline, dock UX |
-| [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | X4 Pro hardware facts and Crosspoint Nightly surfaces |
+| [`docs/architecture.md`](docs/architecture.md) | Device profiles, remote-access paths, rendering pipeline, dock UX |
+| [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | CrossPoint device matrix, X4 Pro reference profile, firmware surfaces |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | Phase 0 + Phase 1 MVP specification |
 
 Implementation planning for the MVP lives in [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) and [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md).
 
+## Supported devices
+
+inkslate targets every board that CrossPoint Reader currently ships in the latest stable release, and later stable releases. Phase 0 and Phase 1 (SD plugin, host renderer, Tailnet MCP/CLI, Funnel pull) run on all of them, including ESP32-C3 readers without PSRAM, because the host does the heavy work. A newly added CrossPoint device target may land first in a newer build; add its profile when that target is available to users.
+
+| MCU | Devices |
+| --- | --- |
+| ESP32-C3 (no PSRAM, ~380 KB SRAM, 16 MB flash) | Xteink X4, Xteink X3 |
+| ESP32-S3 (16 MB flash, 8 MB octal PSRAM) | Xteink X4 Pro, Xteink X4 Classic (X4C), Seeed reTerminal Sticky, M5Stack Paper Mono, Metalio E-Ink 4, EEGO Reader A4, Onyx Picco / BOOX Tiles, Waveshare ESP32-S3-ePaper-3.97 |
+| ESP32-C61 (16 MB flash, 2 MB PSRAM) | OnePage Reader |
+
+Resolutions, controllers, inputs, and verification status are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md). CrossPoint’s public device list: [crosspointreader.com/devices](https://crosspointreader.com/devices).
+
 ## System sketch
 
-```
-  CLI / MCP clients                 Home host                         X4 Pro
-  (any tailnet node)                (renderer + MCP)                  (Crosspoint Nightly)
-         |                                |                                  |
-         |  private Tailnet MCP           |                                  |
-         +------------------------------->|  render 480x800 BMP              |
-         |                                |  dither to panel gray levels     |
-         |                                |                                  |
-         |                                |  tailscale funnel (token GET)    |
-         |                                +--------------------------------->|
-         |                                |     sleep.enter downloads        |
-         |                                |     /sleep.bmp                   |
+```mermaid
+sequenceDiagram
+  participant Client as "CLI or MCP client"
+  participant Host as "Home host"
+  participant Funnel as "Tailscale Funnel"
+  participant Device as "CrossPoint reader"
+
+  Client->>Host: "Private Tailnet MCP or CLI"
+  Host->>Host: "Render DeviceProfile BMP and dither"
+  Device->>Funnel: "sleep.enter GET with token"
+  Funnel->>Host: "Read-only frame request"
+  Host-->>Funnel: "Panel-sized BMP"
+  Funnel-->>Device: "BMP written to /sleep.bmp"
 ```
 
-Default remote path: MCP and CLI stay private on the tailnet (`tailscale serve`). The device pulls the latest frame over a single read-only HTTPS Funnel URL. An optional Phase 2 firmware fork can join the tailnet natively and drop the public endpoint.
+Default remote path: MCP and CLI stay private on the tailnet (`tailscale serve`). The device pulls the latest frame over a single read-only HTTPS Funnel URL. An optional Phase 2 firmware path can join the tailnet natively on PSRAM boards and drop the public endpoint.
 
 ## Status
 
-Repository initialization. Specs and roadmap are in place. Hardware verification and the host renderer are the first implementation work; see [`ROADMAP.md`](ROADMAP.md) and [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md).
+Documentation reflects the all-device `DeviceProfile` model. Hardware verification and the host renderer are the first implementation work; see [`ROADMAP.md`](ROADMAP.md) and [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md).
 
-## Target hardware and firmware
+## Contributing device profiles and layouts
 
-- Device: XTEINK X4 Pro (ESP32-S3, 4.3" 480×800 4-level grayscale e-ink)
-- Firmware: [Crosspoint Nightly](https://github.com/crosspoint-reader/crosspoint-reader) on [Free-Ink SDK](https://github.com/Free-Ink/freeink-sdk)
+inkslate grows by adding profiles and layouts, without forking the renderer for each board.
+
+**New device profile.** Add a `DeviceProfile` record with at least: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controller`, `gray_levels`, `inputs`, `has_frontlight`, `has_rtc`, and `power_detect`. Measure gray levels on the unit when the SDK default is uncalibrated. Note which fields are verified on hardware and which still need community confirmation. Update [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) in the same change.
+
+**New widget layout.** Author a layout that reads `width`, `height`, `orientation`, and `inputs` from the active profile. Templates must reflow for portrait and landscape sizes used in the matrix (for example 480×800, 800×480, 528×792, 552×768, 768×552). Button-only devices get a control map that uses physical keys. Touch devices may add tap targets. Layouts must remain readable as still e-ink frames.
+
+Open a spec under `specs/NNN-<slug>/` before implementing a new capability. See the constitution for the spec-driven workflow.
+
+## Target firmware and host
+
+- Firmware: [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) (latest stable release forward) on [Free-Ink SDK](https://github.com/Free-Ink/freeink-sdk)
 - Host networking: Tailscale (private serve + Funnel pull)
-
-Details: [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
+- Reference profile for early bring-up: Xteink X4 Pro (details in the hardware doc)
+- Newer or nightly CrossPoint builds are mentioned only when a specific upcoming feature requires them, such as the plugin runtime in [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)
