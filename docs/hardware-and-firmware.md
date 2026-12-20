@@ -20,7 +20,7 @@ Every registered reader is described with:
 
 `device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, `pull_token`, and its own frame slot.
 
-`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Host dithering uses `Device.gray_levels` when set; otherwise it uses the perceptual table keyed by `profile_id` and `panel_variant`. Those levels are not written into the BMP palette. Exactly one registered device has `is_primary: true`.
+`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Host dithering uses `Device.gray_levels` when set; otherwise it uses the perceptual table keyed by `profile_id` and `panel_variant`. Those levels are not written into the BMP palette.
 
 Logical portrait sizes below follow CrossPoint’s devices page where that page lists a portrait pair. Native scan order on several 3.97" panels is 800×480 landscape. Sleep-image rotation MUST be confirmed per profile.
 

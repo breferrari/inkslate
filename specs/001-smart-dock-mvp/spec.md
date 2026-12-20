@@ -25,7 +25,7 @@ Stock CrossPoint will not grow a dashboard or a new network protocol (`SCOPE.md`
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first, so the fetched image appears on that same sleep. Step 0 confirms that on hardware.
 
-Phases 0–1 deliver sleep-screen snapshots. Widget and status frames stamp `MMM DD · HH:MM` (for example `Dec 20 · 14:32`) from `data_updated_at` in the host timezone. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. Snapshot `Now Playing` is a `LAST PLAYED` card with the track and that stamp. The reader pulls only on `sleep.enter`, so it shows the track from its last sleep. `dock_set_image` with `show_stamp` false (the default) omits the stamp. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
+Phases 0–1 deliver sleep-screen snapshots. Widget and status frames carry one payload-age stamp (FR-014); the per-layout snapshot rules are in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md#modes). The reader pulls only on `sleep.enter`. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
 
 The served frame is a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. `Device.gray_levels` is only the host dithering model.
 

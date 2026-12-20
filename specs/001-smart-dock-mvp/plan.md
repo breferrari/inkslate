@@ -267,7 +267,7 @@ Transport: streamable HTTP on the tailnet, published with `tailscale serve` on H
 
 MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`. `dock_set_layout` sets `command`, `focus`, `agent_feed`, and `media`. `dock_set_image` is one atomic image call: exactly one of `file_path` or `image_base64`, expressed with JSON Schema `oneOf`, plus presentation, caption, title, and `show_stamp`. `file_path` and `artwork_path` must resolve inside one configured host media directory after canonicalization. Paths with `..` or symlinks that escape that root are rejected. Inline images and `artwork_base64` are capped at 10 MB. `dock_playlist` layout entries use the same layout enum. Playlist image entries accept `image_base64`, `presentation`, `caption`, and `title` the same way `dock_set_image` does. The daemon does not fetch URLs or generate images.
 
-Device and token management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, `inkslate device rotate-token`. Exactly one device has `is_primary: true`. `dock_list_devices` is read-only and returns no pull tokens.
+Device and token management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, `inkslate device rotate-token`. `dock_list_devices` is read-only and returns no pull tokens.
 
 ### Shared render result
 

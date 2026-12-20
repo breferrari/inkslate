@@ -1,6 +1,6 @@
 # inkslate Constitution
 
-**Version**: 1.5.0  
+**Version**: 1.5.1  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-21  
 **Status**: Binding
@@ -15,7 +15,8 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.2.0** (2026-12-20): Split shared model specs (`DeviceProfile`) from per-unit records (`Device`). A `Device` carries `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, pull token, and frame slot. APIs accept optional `device_id` and default to the primary registered device. Profile `verification_status` is `upstream-documented` until a physical unit is tested, then `hardware-verified`.
 - **1.3.0** (2026-12-20): Keep durable principles here. Move ports, the frame URL path, Command layout fields, and Phase 2 runtime exclusivity into decisions, architecture, and the plan. Full layout composition stays on the host. Device and token management stay on the operator CLI. Phase 2 prefers `Free-Ink/dessen` and may use a recorded fallback if that runtime stalls.
 - **1.4.0** (2026-12-20): The sleep-frame contract is a native-palette BMP at the sleep screen’s exact size, so CrossPoint can draw it on the fast path. `Device.gray_levels` is a host-side perceptual model used while dithering, not the BMP palette. Phase 2 still prefers `Free-Ink/dessen`, and a documented firmware-fork fallback is allowed through an ADR if that runtime stalls or cannot expose the required syscalls.
-- **1.5.0** (2026-12-21): Interactive pages MUST verify frame and action-map integrity, and action signing keys MUST NOT travel in a URL. The gray-level table is keyed by `profile_id` and `panel_variant`, because upstream drivers report measured levels per board. Adds `sleep_screen_size` to the required `DeviceProfile` fields. Records the host stack lock to Rust under principle V.
+- **1.5.0** (2026-12-21): Interactive pages MUST verify frame and action-map integrity, and action signing keys MUST NOT travel in a URL. The gray-level table is keyed by `profile_id` and `panel_variant`, because upstream drivers report measured levels per board. Adds `sleep_screen_size` to the required `DeviceProfile` fields.
+- **1.5.1** (2026-12-21): Principle V requires the host stack to be recorded in the plan and no longer names the stack itself. The choice lives in `plan.md`.
 
 ## Core Principles
 
@@ -84,7 +85,7 @@ Every feature starts as a numbered spec directory before implementation.
 - `plan.md` records the technical approach, contracts, and constitution check.
 - `tasks.md` is an ordered, checkable implementation list.
 - Implementation MUST NOT start until those three files exist and the constitution check in `plan.md` passes.
-- The host stack is locked to Rust before Phase 0 renderer work (`T010`), and before M1 kickoff.
+- The host stack MUST be recorded in `plan.md` before renderer work starts.
 - Hardware facts that are still unverified on a given profile MUST be listed as open questions and closed during hardware verification for that profile.
 
 **Rationale:** The product spans host software, Tailscale, SD plugins, many boards, and a later device app. Specs keep those surfaces aligned.

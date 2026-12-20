@@ -14,7 +14,7 @@ The reader stays a thin display client. Rendering, dithering, playlists, and con
 
 Stock CrossPoint stable can download `/sleep.bmp` at `sleep.enter` and show it as the CUSTOM sleep screen. That path works on every current CrossPoint target without a new firmware activity.
 
-Those frames are snapshots. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`. The stamp is the payload age, `data_updated_at`, in the host’s configured timezone. A playlist tick that re-renders the same payload keeps that stamp. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. `Now Playing` shows track metadata plus that stamp. `AI Art` gallery presentation and a default `dock_set_image` frame omit the stamp so the artwork stays uncaptioned. They do not tick a clock or run a live countdown. Layout rules are in [`ui-ux-mockup.md`](ui-ux-mockup.md).
+Those frames are snapshots. Widget and status frames carry one stamp, `MMM DD · HH:MM`, and never a ticking clock or a live countdown. The stamp is the payload age, not the render time, so a playlist tick that re-renders old data cannot make it look fresh. Artwork frames omit the stamp so the image stays uncaptioned. The per-layout rules are in [`ui-ux-mockup.md`](ui-ux-mockup.md#modes).
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware.
 
@@ -22,10 +22,7 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 The device pull is published with Tailscale Funnel on HTTPS 443, so guest and corporate Wi-Fi networks that allow only outbound 443 can still reach the reader.
 
-```bash
-tailscale funnel --bg --https=443 http://127.0.0.1:8788
-tailscale serve --bg --https=8443 http://127.0.0.1:8787
-```
+The exact commands are in the [plan](../specs/001-smart-dock-mvp/plan.md#private-host-bind).
 
 MCP and the admin API stay private on the tailnet with `tailscale serve` on HTTPS 8443. Serve and Funnel use different HTTPS ports and different local listeners, so Funnel cannot route to MCP endpoints. The pull URL is `/d/{device_id}/frame.bmp`. The pull token travels in an `Authorization: Bearer` header, not in the path, so it stays out of access logs, proxy logs, and anything else that records request URLs. The stock plugin `download` handler supports headers.
 

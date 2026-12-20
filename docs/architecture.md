@@ -67,13 +67,13 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 | `action_secret` | Phase 2 HMAC key for presses and interactive frames; stored on the SD card and never sent over the network |
 | frame slot | This unit’s latest BMP and metadata |
 
-Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame. Exactly one registered device has `is_primary: true`.
+Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame.
 
 Device management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token`. Removing the primary device requires naming a new primary. MCP may list devices read-only through `dock_list_devices` and does not return pull tokens.
 
 Layouts reflow to the profile size, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices omit touch targets. Missing frontlight or RTC omits those controls.
 
-Phase 0–1 frames are sleep-screen snapshots. Widget and status frames show one stamp, `MMM DD · HH:MM`, from `data_updated_at` in the host timezone. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. Snapshot `Now Playing` is a `LAST PLAYED` card: album art, title, artist, album, source, and that stamp. The reader pulls only on `sleep.enter`, so the snapshot shows the track from the last sleep. Progress and transport controls belong to the Phase 2 interactive view. `AI Art` gallery frames and default raw-image frames omit the stamp. They do not tick a clock, run a live countdown, or present an interactive hint bar. Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
+Phase 0–1 frames are sleep-screen snapshots with one payload-age stamp and no live clock, countdown, or hint bar. The per-layout snapshot rules are in [the layout spec](ui-ux-mockup.md#modes), and the binding requirement is FR-014 in the [spec](../specs/001-smart-dock-mvp/spec.md). Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
 
 ## Components
 
@@ -176,14 +176,7 @@ flowchart LR
 - The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](decisions.md#tls-trade-off). A frame GET does not advance a playlist.
 - Available on every CrossPoint device, including ESP32-C3 readers without PSRAM.
 
-**Host commands (illustrative):**
-
-```bash
-tailscale funnel --bg --https=443 http://127.0.0.1:8788   # BMP pull, public, HTTPS 443
-tailscale serve --bg --https=8443 http://127.0.0.1:8787   # MCP/CLI, tailnet only
-```
-
-Private MCP/CLI and the public BMP pull use two distinct HTTPS ports and two distinct local listeners. `funnel` stays on `443` and points only at the BMP-only listener on `127.0.0.1:8788`, so guest and corporate Wi-Fi networks that allow only outbound 443 can still reach the reader pull. `serve` uses `8443` and points only at the MCP/CLI process on `127.0.0.1:8787`. Sharing one HTTPS port, or pointing Funnel at the MCP listener, would let a public request reach control endpoints if a path mount were wrong. Separate ports and separate processes keep Funnel from routing to MCP even by misconfiguration.
+Private MCP/CLI and the public BMP pull use two distinct HTTPS ports and two distinct local listeners: Funnel on `443` for the BMP-only listener, `serve` on `8443` for MCP/CLI. The commands are in the [plan](../specs/001-smart-dock-mvp/plan.md#private-host-bind), and the reasons are in [decisions](decisions.md#why-funnel-is-on-https-443).
 
 The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. The frame URL is `/d/{device_id}/frame.bmp`, and the pull token travels in an `Authorization: Bearer` header.
 
