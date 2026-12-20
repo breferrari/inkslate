@@ -69,3 +69,7 @@ Open a spec under `specs/NNN-<slug>/` before implementing a new capability. See 
 - Host networking: Tailscale (private serve + Funnel pull)
 - Reference profile for early bring-up: Xteink X4 Pro (details in the hardware doc)
 - Newer or nightly CrossPoint builds are mentioned only when a specific upcoming feature requires them, such as the plugin runtime in [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)
+
+## License
+
+inkslate is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) (`GPL-3.0`, matching CrossPoint Reader).
