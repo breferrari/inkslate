@@ -6,7 +6,9 @@ Agent-readable design specification for inkslate dock frames. GitHub shows these
 
 Related documents: [architecture](architecture.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md).
 
-Layouts are composed on the host at the active `DeviceProfile` size, then dithered to that profile’s `gray_levels`. The device displays a finished BMP. Frames stay still.
+Layouts are composed on the host at the registered device’s profile size, then dithered to that unit’s `panel_variant` palette. The device displays a finished BMP. Frames stay still.
+
+Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame when the reader enters sleep, stamped like `Updated 14:32`. Those snapshots do not tick a clock or present an interactive button hint bar. Phase 2 adds timer wake or `DockActivity` for live ticking clocks, Pomodoro countdowns, and interactive hint bars. The simulator previews the layout language; Phase 0–1 device delivery remains a sleep snapshot.
 
 <a id="visual-previews"></a>
 
@@ -34,7 +36,7 @@ Every mode renders in portrait and landscape for the active profile. Shared chro
 1. Status bar: mode or product title, Tailnet/connection indicator, optional frontlight glyph, battery glyph.
 2. 3 px status-bar underline.
 3. Mode body.
-4. Bottom hint bar, driven by `inputs`.
+4. Bottom hint bar, driven by `inputs`, on Phase 2 live-dock frames. Phase 0–1 sleep snapshots omit interactive hints and show a stamp such as `Updated 14:32`.
 
 ### Command
 
@@ -171,13 +173,13 @@ Missing RTC omits the large clock source label and falls back to host time. Miss
 
 | Tool | Modes | Role |
 | --- | --- | --- |
-| `dock_render` | `Command`, `AI Art`, `Focus`, `Agent Feed` | Compose a layout for a `profile_id` and orientation, dither, store the BMP |
-| `dock_set_image` | `AI Art` | Accept a prepared image, fit it to the profile size, dither, store |
-| `dock_playlist` | All four modes, plus stored images | Ordered rotation; `dock_refresh` or a sleep tick advances the current entry |
-| `dock_status` | All | Report profile id, layout, orientation, palette, hash, last render, last device pull |
-| `dock_refresh` | Current mode | Re-render or re-serve the current frame; device still pulls on its own sleep/refresh path |
+| `dock_render` | `Command`, `AI Art`, `Focus`, `Agent Feed` | Compose a layout for a `device_id` and orientation, dither, store that device’s BMP |
+| `dock_set_image` | `AI Art` | Accept a prepared image, fit it to the device profile size, dither, store |
+| `dock_playlist` | All four modes, plus stored images | Ordered rotation for that device; `dock_refresh` or a sleep tick advances the current entry |
+| `dock_status` | All | Report device id, profile id, layout, orientation, panel variant, hash, last render, last device pull |
+| `dock_refresh` | Current mode | Re-render or re-serve the current frame; device still pulls on its own sleep path |
 
-Every tool takes `profile_id`. Unknown ids are rejected. Tools do not assume X4 Pro geometry.
+Every tool takes an optional `device_id` and defaults to the primary registered device. Unknown ids are rejected. Callers do not need to know `profile_id` or the panel chip. Tools do not assume X4 Pro geometry.
 
 <a id="interactive-simulator"></a>
 

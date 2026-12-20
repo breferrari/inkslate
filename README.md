@@ -4,11 +4,23 @@
 
 The reader stays a thin display client. Rendering, dithering, playlists, and control logic live on the host. Phase 0 and Phase 1 need no firmware changes on current stable CrossPoint: SD-card plugins, the CUSTOM sleep screen, the on-device HTTP server, and grayscale BMP display are already in stable releases. A CrossPoint SD plugin downloads a panel-sized BMP at sleep, and a token-gated Tailscale Funnel endpoint serves that frame from anywhere.
 
-The Xteink X4 Pro is one reference device profile. Layouts, the renderer, and the HTTP/MCP APIs take a `DeviceProfile` (resolution, orientation, panel palette, inputs, and power capabilities). They do not hardcode a single board or a single pixel size.
+The Xteink X4 Pro is one reference device profile. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader: its `device_id`, profile, `panel_variant`, orientation, pull token, and frame slot. Layouts, the renderer, and the HTTP/MCP APIs resolve the target device and do not hardcode a single board or a single pixel size. X4 Pro units may probe `SSD1677`, `UC8179`, or `UC8279`; the default reference preset is `SSD1677`.
+
+Phases 0–1 render sleep-screen snapshots. The reader shows the latest frame when it enters sleep on stock CrossPoint stable, stamped like `Updated 14:32`. Phase 2 adds timer wake or `DockActivity` for live ticking clocks, Pomodoro countdowns, and interactive hint bars.
+
+## Why this phasing?
+
+Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live timer-waking dock.
+
+## Current status
+
+The repository is at the spec-and-architecture baseline. The host runtime and language choice is an explicit Decision Gate to lock before Phase 1 scaffolding begins.
+
+All 11 upstream-documented CrossPoint targets are defined as profiles from day one. Each profile carries `verification_status`: `upstream-documented` or `hardware-verified`. Contributors can verify and tune their own hardware.
 
 ## On the panel
 
-These frames are 1:1 captures from the e-ink simulator: SSD1677 palette, warm matte paper, 480×800 portrait. Open [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) for modes, dithering, and the landscape Command layout.
+These frames are 1:1 captures from the e-ink simulator: SSD1677 palette, warm matte paper, 480×800 portrait. They preview the dock layouts. On stock CrossPoint stable, Phases 0–1 show those layouts as sleep-screen snapshots after each sleep, not as a live ticking display. Open [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) for modes, dithering, and the landscape Command layout.
 
 | [Command](docs/ui-ux-mockup.md#modes) | [AI Art](docs/ui-ux-mockup.md#modes) | [Focus](docs/ui-ux-mockup.md#modes) | [Agent Feed](docs/ui-ux-mockup.md#modes) |
 | --- | --- | --- | --- |
@@ -57,17 +69,17 @@ sequenceDiagram
   Funnel-->>Device: "BMP written to /sleep.bmp"
 ```
 
-Default remote path: MCP and CLI stay private on the tailnet (`tailscale serve`). The device pulls the latest frame over a single read-only HTTPS Funnel URL. An optional Phase 2 firmware path can join the tailnet natively on PSRAM boards and drop the public endpoint.
+Default remote path: MCP and CLI stay private on the tailnet with `tailscale serve --bg --https=443 http://127.0.0.1:8787`. The device pulls its latest frame from a separate public listener, `tailscale funnel --bg --https=8443 http://127.0.0.1:8788`. Serve and Funnel use different HTTPS ports and different local processes so Funnel cannot route to MCP endpoints. An optional Phase 2 firmware path can join the tailnet natively on PSRAM boards and drop the public endpoint.
 
 ## Status
 
-Documentation reflects the all-device `DeviceProfile` model. Hardware verification and the host renderer are the first implementation work; see [`ROADMAP.md`](ROADMAP.md) and [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md).
+Documentation reflects the `DeviceProfile` plus registered `Device` model. Step 0 is a hardware spike: confirm whether the new `/sleep.bmp` appears on the same sleep cycle, and test a 4-level gray-ramp BMP before locking the quantizer. See [`ROADMAP.md`](ROADMAP.md) and [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md).
 
 ## Contributing device profiles and layouts
 
 inkslate grows by adding profiles and layouts, without forking the renderer for each board.
 
-**New device profile.** Add a `DeviceProfile` record with at least: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controller`, `gray_levels`, `inputs`, `has_frontlight`, `has_rtc`, and `power_detect`. Measure gray levels on the unit when the SDK default is uncalibrated. Note which fields are verified on hardware and which still need community confirmation. Update [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) in the same change.
+**New device profile.** Add a `DeviceProfile` record with at least: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect`, and `verification_status`. Register each physical reader as a `Device` with `device_id`, `profile_id`, `panel_variant`, `orientation`, and `pull_token`. Measure gray levels on the unit when the SDK default is uncalibrated. Mark the profile `hardware-verified` or `upstream-documented`. Update [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) in the same change.
 
 **New widget layout.** Author a layout that reads `width`, `height`, `orientation`, and `inputs` from the active profile. Templates must reflow for portrait and landscape sizes used in the matrix (for example 480×800, 800×480, 528×792, 552×768, 768×552). Button-only devices get a control map that uses physical keys. Touch devices may add tap targets. Layouts must remain readable as still e-ink frames. Preview composition and dithering in [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) and [`docs/mockup/index.html`](docs/mockup/index.html).
 
@@ -76,8 +88,8 @@ Open a spec under `specs/NNN-<slug>/` before implementing a new capability. See 
 ## Target firmware and host
 
 - Firmware: [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) (latest stable release forward) on [Free-Ink SDK](https://github.com/Free-Ink/freeink-sdk)
-- Host networking: Tailscale (private serve + Funnel pull)
-- Reference profile for early bring-up: Xteink X4 Pro (details in the hardware doc)
+- Host networking: Tailscale `serve` on HTTPS 443 for private MCP/CLI, and `funnel` on HTTPS 8443 for the public BMP pull
+- Reference profile for early bring-up: Xteink X4 Pro, default panel preset SSD1677 (details in the hardware doc)
 - Newer or nightly CrossPoint builds are mentioned only when a specific upcoming feature requires them, such as the plugin runtime in [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)
 
 ## License

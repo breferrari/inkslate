@@ -1,10 +1,10 @@
 # inkslate
 
-**inkslate** is an open-source smart dock display platform for all 11 CrossPoint Reader devices, targeting the latest stable CrossPoint release forward. Rendering is driven by a `DeviceProfile` (resolution, orientation, panel palette, inputs, and power capabilities). The Xteink X4 Pro is one reference profile.
+**inkslate** is an open-source smart dock display platform for all 11 CrossPoint Reader devices, targeting the latest stable CrossPoint release forward. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader, with its own `panel_variant`, orientation, pull token, and frame slot. The Xteink X4 Pro is one reference profile; its default panel preset is SSD1677.
 
 The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
 
-This file is the agent entry point for Claude Code and any other `AGENTS.md`-compatible coding agent.
+This file is the agent entry point for coding agents that read `AGENTS.md`.
 
 ## Required reading
 
@@ -35,7 +35,7 @@ Core commands:
 
 Optional quality commands: `/speckit-clarify`, `/speckit-analyze`, `/speckit-checklist`.
 
-Claude Code skills live in `.claude/skills/`. Other agents can add native Spec Kit commands with:
+Initialized Spec Kit command skills live in the skill directory created by `specify init`. Other agents can add native Spec Kit commands with:
 
 ```bash
 specify integration install <key>
@@ -45,7 +45,7 @@ specify integration install <key>
 
 These rules come from the constitution. A change that violates a principle needs an explicit constitution amendment first.
 
-- Drive the renderer, layout engine, frame store, CLI, and MCP/HTTP APIs from `DeviceProfile`. Do not hardcode device dimensions, panel controllers, or a single board such as 480×800 or the X4 Pro.
+- Drive the renderer, layout engine, frame store, CLI, and MCP/HTTP APIs from a registered `Device` and its `DeviceProfile`. Tools target `device_id`. Do not hardcode device dimensions, panel controllers, or a single board such as 480×800 or the X4 Pro.
 - Keep Phase 0 and Phase 1 working on every CrossPoint device, including ESP32-C3 readers without PSRAM. Host-side rendering is what makes that possible.
 - Record hardware facts as verified or needing confirmation. Do not treat unverified measurements, gray levels, controllers, or power-detect behavior as confirmed.
 - Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Use a newer or nightly build only for a specific upcoming feature, such as PR #4559 or a newly added device target.

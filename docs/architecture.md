@@ -1,40 +1,63 @@
 # Architecture
 
-inkslate splits into a smart host and a thin CrossPoint reader. The host renders frames for the active `DeviceProfile` and exposes control. The device fetches a BMP and shows it.
+inkslate splits into a smart host and a thin CrossPoint reader. The host renders frames for a registered `Device`, using that unit’s `DeviceProfile` and `panel_variant`, and exposes control. The reader fetches a BMP and shows it.
 
 See also: [constitution](../.specify/memory/constitution.md), [hardware and firmware](hardware-and-firmware.md), [roadmap](../ROADMAP.md).
 
 Phase 0 and Phase 1 run on CrossPoint Reader (latest stable release forward). SD-card plugins, CUSTOM sleep, the on-device HTTP server, and grayscale BMP display are stable features. Newer or nightly builds appear only when a specific upcoming feature requires them.
 
-## DeviceProfile
+## DeviceProfile and Device
 
-The renderer, layout engine, frame store, CLI, and MCP/HTTP APIs take a `DeviceProfile`. They do not hardcode `480×800` or the X4 Pro.
+`DeviceProfile` describes a hardware model. `Device` describes one registered reader. The renderer, layout engine, frame store, CLI, and MCP/HTTP APIs resolve a `device_id` to that unit, then use its profile for geometry and its `panel_variant` for the dither palette. They do not hardcode `480×800` or the X4 Pro.
 
 ```mermaid
 flowchart LR
+  DeviceRec["Device"]
   Profile["DeviceProfile"]
   Layout["Layout engine"]
   Dither["Dither and BMP"]
   API["CLI and MCP"]
   Pull["Funnel frame GET"]
 
+  API --> DeviceRec
+  Pull --> DeviceRec
+  DeviceRec --> Profile
+  DeviceRec --> Dither
   Profile --> Layout
   Profile --> Dither
-  Profile --> API
-  Profile --> Pull
 ```
+
+### DeviceProfile
 
 | Field | Role |
 | --- | --- |
-| `id`, `name` | Stable slug and display name |
+| `id`, `name` | Stable model slug and display name |
 | `mcu`, `has_psram` | Hardware tier for Phase 2 native Tailnet |
-| `width`, `height`, `orientations` | Raster size for the active orientation |
-| `panel_controller`, `gray_levels` | Dither palette |
+| `width`, `height`, `orientations` | Raster size for each supported orientation |
+| `panel_controllers` | Controllers this model may probe, for example `ssd1677`, `uc8179`, `uc8279` |
 | `inputs` | Touch, buttons-only, tilt, named keys |
 | `has_frontlight`, `has_rtc` | Optional overlays and toggles |
 | `power_detect` | `vbus`, `stat`, `pmic`, or `none` |
+| `verification_status` | `hardware-verified` or `upstream-documented` |
+
+X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is `SSD1677`. The controller on a given unit is stored on `Device.panel_variant`, not frozen on the model profile.
+
+### Device
+
+| Field | Role |
+| --- | --- |
+| `device_id` | Stable id for one registered reader |
+| `profile_id` | Hardware model this unit belongs to |
+| `panel_variant` | Controller probed on this unit, for example `ssd1677`, `uc8179`, or `uc8279` |
+| `orientation` | Dock orientation used when rendering this unit’s frame |
+| `pull_token` | Per-device Funnel secret; maps the pull to this `Device` |
+| frame slot | This unit’s latest BMP and metadata |
+
+Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame.
 
 Layouts reflow to the profile size, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices omit touch targets. Missing frontlight or RTC omits those controls.
+
+Phase 0–1 frames are sleep-screen snapshots. They show a stamp such as `Updated 14:32`. They do not tick a clock or present an interactive hint bar. Phase 2 adds timer wake or `DockActivity` for live clocks, Pomodoro countdowns, and interactive hints.
 
 ## Components
 
@@ -62,13 +85,14 @@ flowchart TB
 
 | Component | Responsibility |
 | --- | --- |
-| DeviceProfile registry | Board geometry, palette, inputs, and capability flags |
+| DeviceProfile registry | Model geometry, supported controllers, inputs, and capability flags |
+| Device registry | Registered units, `panel_variant`, orientation, pull token, and frame slot |
 | Layout engine | Compose `Command`, `AI Art`, `Focus`, `Agent Feed` at the profile size |
-| Dither pipeline | Resize, grayscale, profile palette, ordered or Floyd–Steinberg, BMP encode |
-| Frame store | Latest BMP plus metadata (profile id, layout, orientation, timestamps, hash) |
+| Dither pipeline | Resize, grayscale, `panel_variant` palette, ordered or Floyd–Steinberg, BMP encode |
+| Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
 | CLI | Local and tailnet operator commands mirroring MCP tools |
 | MCP server | Streamable HTTP on the tailnet for agent control |
-| Funnel endpoint | Token-gated read-only GET of the current frame |
+| Funnel endpoint | Token-gated read-only GET of one device’s latest frame |
 | SD plugin | Device-side fetch at `sleep.enter` |
 
 ## Capability tiers
@@ -130,18 +154,20 @@ flowchart LR
 - Works on any Wi-Fi that can reach the public Funnel hostname.
 - Zero firmware changes on CrossPoint stable.
 - MCP and CLI never leave the tailnet.
-- One public read-only URL, gated by a bearer token.
-- Device TLS does not verify the Funnel certificate chain (no CA bundle). Token secrecy and HTTPS encryption are the controls. Rotate the token if the URL leaks.
+- One public read-only URL per deployment, gated by a per-device bearer token.
+- Stock CrossPoint’s outbound HTTPS plugin does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint is therefore strictly read-only, scoped to a single device’s latest frame, and revocable per device. Avoid displaying sensitive secrets on untrusted networks until verified TLS or native Tailnet lands in Phase 2.
 - Available on every CrossPoint device, including ESP32-C3 readers without PSRAM.
 
 **Host commands (illustrative):**
 
 ```bash
-tailscale serve --bg --https=443 http://127.0.0.1:8787   # MCP, tailnet only
-tailscale funnel --bg --https=443 http://127.0.0.1:8788  # frame pull, public
+tailscale serve --bg --https=443 http://127.0.0.1:8787    # MCP/CLI, tailnet only
+tailscale funnel --bg --https=8443 http://127.0.0.1:8788  # BMP pull, public, separate port
 ```
 
-Exact serve/funnel split (ports, path mounts) is fixed in the Phase 1 plan. The invariant is: control plane private, frame pull public and read-only.
+Private MCP/CLI and the public BMP pull use two distinct HTTPS ports and two distinct local listeners. `serve` stays on `443` and points only at the MCP/CLI process on `127.0.0.1:8787`. `funnel` uses `8443` and points only at the BMP-only listener on `127.0.0.1:8788`. Sharing one HTTPS port, or pointing Funnel at the MCP listener, would let a public request reach control endpoints if a path mount were wrong. Separate ports and separate processes keep Funnel from routing to MCP even by misconfiguration.
+
+The invariant is: control plane private on `serve:443`, frame pull public and read-only on `funnel:8443`.
 
 ### Path B — Native Tailnet on PSRAM boards (optional, Phase 2)
 
@@ -197,7 +223,7 @@ Path A ships first. Path B is justified only if Funnel exposure is unacceptable 
 ```mermaid
 flowchart TD
   Src["HTML, SVG, image, or generative art"]
-  Profile["Active DeviceProfile"]
+  Profile["Registered Device and profile"]
   Raster["Rasterize to profile width x height"]
   Gray["Convert to grayscale"]
   Mode{"Output mode"}
@@ -216,8 +242,8 @@ flowchart TD
 
 **Pipeline rules:**
 
-- Compose at the active profile’s orientation and pixel size.
-- Default mode is calibrated grayscale with dithering. Use `gray_levels` from the profile.
+- Compose at the registered device’s orientation and the profile’s pixel size.
+- Default mode is calibrated grayscale with dithering. Use `gray_levels` for the device’s `panel_variant`.
 - 1-bit fast mode is optional, intended for high-contrast text (`Command`, `Focus`).
 - Encode uncompressed BMP. Keep the file under the 1 MB plugin download cap. Size scales with pixel count; a 480×800 8-bit BMP is about 384 KB plus headers and fits. Larger panels such as EEGO A4 still need a size check against the 1 MB cap.
 - Keep a content hash so identical frames can skip unnecessary panel refreshes once an always-on path exists. Phase 0 still downloads on each `sleep.enter`; the firmware replaces `/sleep.bmp` only after a complete transfer.
@@ -239,7 +265,7 @@ All four layouts render for every supported orientation of the active profile. L
 
 ### Orientation
 
-The physical dock may hold the reader in portrait or landscape. Hardware verification records the intended dock orientation per profile. The host stores `orientation` in frame metadata and rasterizes to the matching pixel size from `DeviceProfile.orientations`. Sleep-image presentation is confirmed on device before a new orientation is declared done.
+The physical dock may hold the reader in portrait or landscape. Hardware verification records the intended dock orientation on the registered `Device`. The host stores `orientation` in that device’s frame metadata and rasterizes to the matching pixel size from `DeviceProfile.orientations`. Sleep-image presentation is confirmed on device before a new orientation is declared done.
 
 ### Inputs (always-on dock, Phase 2)
 
@@ -266,9 +292,11 @@ X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns t
 | --- | --- | --- |
 | MCP streamable HTTP | Tailnet only (`tailscale serve`) | Tailnet identity; optional local token |
 | CLI | Localhost or tailnet | Same as MCP |
-| Frame GET | Public Funnel HTTPS | Query or header token, constant-time compare |
+| Frame GET | Public Funnel HTTPS on port 8443 | Per-device query or header token, constant-time compare |
 | Frame GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
-| Plugin config | SD card `config.json` | Holds Funnel base URL, token, and profile id |
+| Plugin config | SD card `config.json` | Holds Funnel base URL and that device’s pull token |
+
+Because the plugin does not verify TLS certificates, treat the token and the returned BMP as interceptable on untrusted Wi-Fi. Keep frames free of secrets. Revoke a leaked token for that device only.
 
 Funnel responses for a bad or missing token return 401 with an empty body. The plugin keeps the previous `/sleep.bmp` when the download fails.
 
@@ -276,6 +304,6 @@ Funnel responses for a bad or missing token return 401 with an empty body. The p
 
 | Phase | Architecture slice |
 | --- | --- |
-| 0 | DeviceProfile, host renderer, frame store, Funnel GET, SD plugin `sleep.enter` on CrossPoint stable |
-| 1 | Tailnet MCP + CLI, four responsive layouts, calibrated dither, status |
-| 2 | Always-on display path; optional native Tailnet on PSRAM boards (Path B) |
+| 0 | Step 0 hardware spike, DeviceProfile and Device registry, host renderer, per-device frame store, Funnel GET, SD plugin `sleep.enter` on CrossPoint stable |
+| 1 | Tailnet MCP + CLI keyed by `device_id`, four sleep-snapshot layouts, calibrated dither, status |
+| 2 | Live dock path with timer wake or `DockActivity`; optional native Tailnet on PSRAM boards (Path B) |

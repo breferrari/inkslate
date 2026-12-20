@@ -1,17 +1,26 @@
 # Hardware and firmware
 
-inkslate runs on every device supported by CrossPoint Reader. This document records the device matrix, the `DeviceProfile` fields each board needs, and a detailed Xteink X4 Pro reference profile.
+inkslate runs on every device supported by CrossPoint Reader. This document records the device matrix, the `DeviceProfile` fields each hardware model needs, the `Device` fields each registered reader needs, and a detailed Xteink X4 Pro reference profile.
 
 Verification labels:
 
-- **Verified**: taken from CrossPoint `README.md`, `platformio.ini`, the CrossPoint devices page, or prior X4 Pro bring-up notes in this repository.
+- **`hardware-verified`**: confirmed on a unit, or taken from a measurement already recorded for that unit.
+- **`upstream-documented`**: taken from CrossPoint `README.md`, `platformio.ini`, or the CrossPoint devices page, and not yet confirmed on an inkslate unit.
 - **Needs confirmation**: community or on-device measurement still required (gray levels, sleep-image rotation, power-detect behavior, exact controller on a given unit).
 
 ## DeviceProfile fields
 
-Every board is described with:
+Every hardware model is described with:
 
-`id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controller`, `gray_levels`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect` (`vbus` / `stat` / `pmic` / `none`).
+`id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect` (`vbus` / `stat` / `pmic` / `none`), `verification_status` (`hardware-verified` or `upstream-documented`).
+
+## Device fields
+
+Every registered reader is described with:
+
+`device_id`, `profile_id`, `panel_variant`, `orientation`, `pull_token`, and its own frame slot.
+
+`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Gray levels follow the unit’s `panel_variant`, not a single controller frozen on the model profile.
 
 Logical portrait sizes below follow CrossPoint’s devices page where that page lists a portrait pair. Native scan order on several 3.97" panels is 800×480 landscape. Sleep-image rotation MUST be confirmed per profile.
 
@@ -59,7 +68,7 @@ M5Paper v1.1 and LilyGo T5 E-Paper S3 Pro Lite appear on the devices page as not
 
 ## Gray levels
 
-Host dithering uses the active profile’s `gray_levels`. Measured X4 Pro / X4-family values from Free-Ink SDK sleep-image calibration:
+Host dithering uses the registered device’s `panel_variant` palette. Measured X4 Pro / X4-family values from Free-Ink SDK sleep-image calibration:
 
 | Controller | Gray levels (black → white) | Notes |
 | --- | --- | --- |
@@ -99,7 +108,9 @@ USB data leaves the device through magnetic pogo pins and the USB-C adapter in t
 
 CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. Landscape dock layouts are composed at 800×480 on the host. Sleep-image rotation on this unit still needs confirmation during M0.
 
-`Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. UC8279 units need a more aggressive full-refresh cadence.
+`Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
+
+Step 0 tests a gray-ramp BMP with levels `0, 85, 170, 255` and with the measured panel levels, then photographs the panel. That confirms whether CrossPoint maps standard BMP gray values or passes raw levels before the quantizer table is locked.
 
 ### Controls and I/O
 
@@ -178,7 +189,7 @@ Phase 0 uses an events-only `device.json`:
 - Battery must be at least 20%.
 - Wi-Fi join deadline: 10 seconds.
 - Sleep drain budget: 15 seconds cooperative window, four HTTP operations shared across plugins.
-- Outbound TLS is encrypted; the peer certificate is not verified (no CA bundle).
+- Outbound HTTPS does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
 
 The same plugin contract applies to every CrossPoint board that ships the SD plugin surfaces in the latest stable release. Confirm plugin availability on each new profile during verification. A board that appears only in a newer CrossPoint build gets a profile after that target is usable.
 
@@ -203,8 +214,8 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 ## Implications for inkslate
 
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
-2. Drive raster size and dither palette from `DeviceProfile`.
-3. Calibrate gray levels per panel; do not reuse X4 Pro measurements on unmeasured controllers.
-4. Treat Funnel TLS as encrypted-but-unauthenticated at the device; rely on the bearer token.
+2. Drive raster size from `DeviceProfile` and dither palette from the registered `Device.panel_variant`.
+3. Calibrate gray levels per panel variant; do not reuse one X4 Pro unit’s measurements on another controller.
+4. Because the plugin does not verify TLS certificates, keep the pull endpoint read-only, scoped to one device’s latest frame, and revocable per device. Avoid sensitive secrets on untrusted networks until verified TLS or native Tailnet lands in Phase 2.
 5. Keep always-on behavior, power-detect wake, timer wake, and native Tailnet in Phase 2, behind a plugin-vs-fork decision and a hardware-tier check.
 6. Any firmware fork stays GPL-3.0 and isolated from the host renderer.

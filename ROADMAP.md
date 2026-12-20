@@ -1,8 +1,18 @@
 # inkslate Roadmap
 
-Phased delivery for an open-source smart dock on every CrossPoint Reader device. Phase 0 and Phase 1 target CrossPoint Reader (latest stable release forward). Each phase has a shippable outcome. Later phases depend on earlier contracts (DeviceProfile, BMP frame, token, plugin config) remaining stable.
+Phased delivery for an open-source smart dock on every CrossPoint Reader device. Phase 0 and Phase 1 target CrossPoint Reader (latest stable release forward). Each phase has a shippable outcome. Later phases depend on earlier contracts (DeviceProfile, Device, BMP frame, token, plugin config) remaining stable.
 
 Related documents: [constitution](.specify/memory/constitution.md), [architecture](docs/architecture.md), [hardware and firmware](docs/hardware-and-firmware.md), [MVP spec](specs/001-smart-dock-mvp/spec.md).
+
+## Why this phasing?
+
+Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live timer-waking dock.
+
+## Current status
+
+The repository is at the spec-and-architecture baseline. The host runtime and language choice is an explicit Decision Gate to lock before Phase 1 scaffolding begins.
+
+All 11 upstream-documented CrossPoint targets are defined as profiles from day one. Each profile carries `verification_status`: `upstream-documented` or `hardware-verified`. Contributors can verify and tune their own hardware.
 
 ## Capability tiers
 
@@ -17,11 +27,16 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 ## Phase 0 — Zero-Firmware Prototype (SD Plugin + Renderer)
 
-**Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile; the renderer and plugin contract are profile-driven from the start.
+**Step 0 — hardware spike (do this first):**
+
+1. Serve a static BMP over HTTPS and confirm whether `sleep.enter` displays the newly downloaded `/sleep.bmp` on the same sleep cycle or on the next one.
+2. Show a 4-level gray-ramp BMP (`0, 85, 170, 255` versus the measured panel levels) and confirm whether CrossPoint maps standard BMP gray values or passes raw levels. Lock the quantizer table only after that result.
+
+**Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile with default panel preset SSD1677; the renderer and plugin contract are device-driven from the start. Phases 0–1 deliver sleep-screen snapshots, stamped like `Updated 14:32`.
 
 **Outcome:**
 
-- Host HTTP server renders a panel-calibrated BMP at the active `DeviceProfile` size.
+- Host HTTP server renders a panel-calibrated BMP for the registered `Device`, using that unit’s profile size and `panel_variant`.
 - CrossPoint SD plugin at `/plugins/inkslate/` with `device.json` `sleep.enter` downloading `/sleep.bmp`.
 - Token-gated `tailscale funnel` read-only endpoint serves the current frame.
 - Device pulls a fresh sleep image on any saved Wi-Fi that can reach the Funnel URL.
@@ -33,7 +48,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 - Download cap 1 MB, streamed to SD.
 - Sleep drain requires battery ≥ 20%, a saved network in range, 10 s Wi-Fi join, 15 s cooperative budget.
-- Outbound TLS has no CA bundle; the Funnel token is the access control.
+- Stock CrossPoint’s outbound HTTPS plugin does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint is strictly read-only, scoped to a single device’s latest frame, and revocable per device. Avoid displaying sensitive secrets on untrusted networks until verified TLS or native Tailnet lands in Phase 2.
 
 **Exit criteria:**
 
@@ -49,7 +64,8 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 **Outcome:**
 
 - Private Tailnet CLI and streamable-HTTP MCP server (`tailscale serve`).
-- MCP tools: `dock_render`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_refresh`. Tools take a device profile id; they do not assume X4 Pro geometry.
+- MCP tools: `dock_render`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_refresh`. Tools take a `device_id` and default to the primary registered device. Callers do not need to know `profile_id` or the panel chip.
+- Private MCP/CLI use `tailscale serve` on HTTPS 443. The public BMP pull uses `tailscale funnel` on a separate HTTPS port such as 8443, backed by a BMP-only local listener.
 - Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`.
 - Layouts render at the profile’s portrait and landscape sizes.
 - Dithering pipeline calibrated to the profile’s gray levels.
@@ -60,7 +76,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 - Each MCP tool has a documented schema and a CLI equivalent.
 - Each core layout renders for at least two profiles with different resolutions and survives a panel preview (or on-device sleep image).
-- `dock_status` reports last render time, layout, profile id, orientation, panel palette, and last successful device pull if known.
+- `dock_status` reports last render time, layout, device id, profile id, orientation, panel variant, and last successful device pull if known.
 - MCP and CLI are unreachable from the public Funnel hostname.
 
 ## Phase 2 — Always-On Dock Mode & Optional Native Tailnet
@@ -69,7 +85,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 **Track A — Plugin evaluation (preferred):**
 
-- Re-evaluate CrossPoint SD plugins and the upcoming runtime in [crosspoint-reader/crosspoint-reader#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) (dessen home-launcher / plugin surface with network access).
+- Re-evaluate CrossPoint SD plugins and the upcoming runtime in [crosspoint-reader/crosspoint-reader#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) (its home-launcher / plugin surface with network access).
 - Determine whether a home launcher or plugin can poll a frame on a timer, honor e-ink refresh rules, and exit cleanly to the reader.
 - Stay on stock CrossPoint stable if that evaluation meets always-on dock requirements. If the #4559 runtime is still unreleased, that evaluation MAY use a newer or nightly build that contains it.
 - Confirm the plugin path on both a PSRAM S3 board and a C3 board.
@@ -114,7 +130,7 @@ Phase 0 and Phase 1 together are the MVP specified in `specs/001-smart-dock-mvp/
 
 ## Explicitly later / out of current roadmap
 
-- Multi-device fleets and per-device playlists beyond a single reader (profiles themselves are in scope).
+- Multi-device fleets beyond per-device frame slots. Registered readers, including two units of the same model, each keep their own frame.
 - On-device HTML/SVG rendering.
 - Stock CrossPoint dashboard features (upstream SCOPE rejects these).
 - Public write APIs or unauthenticated Funnel access.
