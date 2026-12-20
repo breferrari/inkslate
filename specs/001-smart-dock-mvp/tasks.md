@@ -40,8 +40,11 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 ## Host workspace
 
 - [ ] T010 Scaffold the Rust Cargo workspace (`Cargo.toml`, `crates/inkslate-cli`, `crates/inkslate-server`, `crates/inkslate-render`) before the device CLI and M2
+- [ ] T010a Add a CI workflow that runs `cargo fmt --check`, `cargo clippy` with warnings denied, and `cargo test` on push and pull request
+- [ ] T011 Extend the Rust workspace with a profile registry in the repository and a frame store in the host data directory (`INKSLATE_DATA_DIR`). Device records, tokens, frames, and media stay outside the repository.
+- [ ] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
 
-**Checkpoint:** The locked Rust workspace builds. Device CLI and renderer work may start.
+**Checkpoint:** The locked Rust workspace builds and CI is green. The profile registry and device records load. Device CLI and renderer work may start.
 
 ---
 
@@ -57,8 +60,6 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Produce a valid profile-sized BMP on the host without involving the device.
 
-- [ ] T011 Extend the Rust workspace with a profile registry in the repository and a frame store in the host data directory (`INKSLATE_DATA_DIR`). Device records, tokens, frames, and media stay outside the repository.
-- [ ] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
 - [ ] T013 Implement raster/decode to the active profile width and height
 - [ ] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
 - [ ] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
@@ -76,7 +77,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Unmodified CrossPoint stable downloads the host frame at sleep from any Wi-Fi.
 
-- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist
+- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist. Compare tokens in constant time
 - [ ] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
 - [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443
 - [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
@@ -120,7 +121,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
 - [ ] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image
 - [ ] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
-- [ ] T042 Render all five layouts for the reference profile and a second profile with different dimensions
+- [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md`
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
 - [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability
 - [ ] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`
@@ -135,7 +136,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 ## Dependencies
 
 - M0 depends on the three Step 0 checks.
-- The Rust Cargo workspace (`T010`) is scaffolded before the device CLI (`T032`) and before M2 (`T025`).
+- The Rust Cargo workspace (`T010`), the registry and frame store (`T011`), and profile and device loading (`T012`) come before the device CLI (`T032`) and before M2 (`T025`).
 - M1 depends on M0 profile fields, panel variant, SDK gray levels, orientation, and the Rust workspace.
 - Device registration (`T032`) happens before M2 plugin install (`T025`).
 - M2 depends on M1 BMP output, M0 plugin/sleep settings, and a registered device token from `T032`.

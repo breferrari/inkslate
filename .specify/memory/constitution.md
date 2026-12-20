@@ -1,6 +1,6 @@
 # inkslate Constitution
 
-**Version**: 1.6.0  
+**Version**: 1.6.1  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-21  
 **Status**: Binding
@@ -18,6 +18,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.5.0** (2026-12-21): Interactive pages MUST verify frame and action-map integrity, and action signing keys MUST NOT travel in a URL. The gray-level table is keyed by `profile_id` and `panel_variant`, because upstream drivers report measured levels per board. Adds `sleep_screen_size` to the required `DeviceProfile` fields.
 - **1.5.1** (2026-12-21): Principle V requires the host stack to be recorded in the plan and no longer names the stack itself. The choice lives in `plan.md`.
 - **1.6.0** (2026-12-21): Interface text, rules, and fills MUST use the native gray levels without dithering. Dithering applies to images.
+- **1.6.1** (2026-12-21): The full-refresh duty applies to whichever runtime controls refresh. In Phases 0–1 that is the firmware, so the project documents operator guidance instead.
 
 ## Core Principles
 
@@ -26,7 +27,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 Every supported panel is e-ink. Updates are glanceable and measured in minutes. Animation, sub-second refresh loops, and LCD-style dashboards are out of scope.
 
 - Dock frames MUST be designed for still, high-contrast layouts that remain readable after a full refresh.
-- The host and any later device runtime MUST schedule periodic full refreshes to clear ghosting. UC8279-class panels are especially sensitive (see CrossPoint issue #4154).
+- Any runtime that controls refresh MUST schedule periodic full refreshes to clear ghosting. In Phases 0–1 the firmware draws the sleep screen and the host cannot schedule a refresh, so operator guidance MUST be documented instead. UC8279-class panels are especially sensitive (see CrossPoint issue #4154).
 - Default output MUST be panel-calibrated grayscale. Images MUST be dithered, with ordered or Floyd–Steinberg dithering. Interface text, rules, and fills MUST be drawn in the native gray levels without dithering, so flat areas stay flat on the panel. Use the registered `Device.gray_levels` override when present; otherwise use the palette table keyed by `profile_id` and `panel_variant`. Those levels are a host-side perceptual model of how the panel shows the four native grays. They MUST NOT be written into the BMP palette.
 - The served sleep frame MUST be a 2-bit BMP, or an indexed BMP whose palette is `0/85/170/255`, at the exact size the sleep screen draws. That native palette is what lets CrossPoint take the direct-draw fast path.
 - A 1-bit fast mode MAY be offered for text-heavy frames. It MUST remain optional and MUST NOT replace the calibrated grayscale path as the default for art and mixed layouts.
