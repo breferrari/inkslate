@@ -6,6 +6,14 @@ The reader stays a thin display client. Rendering, dithering, playlists, and con
 
 The Xteink X4 Pro is one reference device profile. Layouts, the renderer, and the HTTP/MCP APIs take a `DeviceProfile` (resolution, orientation, panel palette, inputs, and power capabilities). They do not hardcode a single board or a single pixel size.
 
+## On the panel
+
+These frames are 1:1 captures from the e-ink simulator: SSD1677 palette, warm matte paper, 480×800 portrait. Open [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) for modes, dithering, and the landscape Command layout.
+
+| [Command](docs/ui-ux-mockup.md#modes) | [AI Art](docs/ui-ux-mockup.md#modes) | [Focus](docs/ui-ux-mockup.md#modes) | [Agent Feed](docs/ui-ux-mockup.md#modes) |
+| --- | --- | --- | --- |
+| <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/command-portrait.png" width="150" alt="Command mode on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/art-alps.png" width="150" alt="AI Art alpine ridge on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/focus-portrait.png" width="150" alt="Focus mode on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/agent-feed-portrait.png" width="150" alt="Agent Feed mode on a 480×800 e-ink panel"></a> |
+
 ## Documentation
 
 | Document | Purpose |
@@ -14,6 +22,8 @@ The Xteink X4 Pro is one reference device profile. Layouts, the renderer, and th
 | [`ROADMAP.md`](ROADMAP.md) | Phased delivery from zero-firmware prototype to always-on dock |
 | [`docs/architecture.md`](docs/architecture.md) | Device profiles, remote-access paths, rendering pipeline, dock UX |
 | [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | CrossPoint device matrix, X4 Pro reference profile, firmware surfaces |
+| [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | Dock visual language, four modes, dither palettes, responsive rules |
+| [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator (open locally, no build step) |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | Phase 0 + Phase 1 MVP specification |
 
 Implementation planning for the MVP lives in [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) and [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md).
@@ -59,7 +69,7 @@ inkslate grows by adding profiles and layouts, without forking the renderer for 
 
 **New device profile.** Add a `DeviceProfile` record with at least: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controller`, `gray_levels`, `inputs`, `has_frontlight`, `has_rtc`, and `power_detect`. Measure gray levels on the unit when the SDK default is uncalibrated. Note which fields are verified on hardware and which still need community confirmation. Update [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) in the same change.
 
-**New widget layout.** Author a layout that reads `width`, `height`, `orientation`, and `inputs` from the active profile. Templates must reflow for portrait and landscape sizes used in the matrix (for example 480×800, 800×480, 528×792, 552×768, 768×552). Button-only devices get a control map that uses physical keys. Touch devices may add tap targets. Layouts must remain readable as still e-ink frames.
+**New widget layout.** Author a layout that reads `width`, `height`, `orientation`, and `inputs` from the active profile. Templates must reflow for portrait and landscape sizes used in the matrix (for example 480×800, 800×480, 528×792, 552×768, 768×552). Button-only devices get a control map that uses physical keys. Touch devices may add tap targets. Layouts must remain readable as still e-ink frames. Preview composition and dithering in [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) and [`docs/mockup/index.html`](docs/mockup/index.html).
 
 Open a spec under `specs/NNN-<slug>/` before implementing a new capability. See the constitution for the spec-driven workflow.
 

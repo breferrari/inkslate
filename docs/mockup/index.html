@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>inkslate e-ink simulator</title>
+  <style>
+    :root {
+      --page: #d9d6cc;
+      --ink: #1a1c1a;
+      --panel: #eceae3;
+      --rule: #1a1c1a;
+      --muted: #4a4c48;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Noto Sans", Ubuntu, "Segoe UI", sans-serif;
+      background: var(--page);
+      color: var(--ink);
+    }
+    .app {
+      display: grid;
+      grid-template-columns: minmax(260px, 320px) 1fr;
+      min-height: 100vh;
+    }
+    .controls {
+      padding: 20px 18px 28px;
+      border-right: 3px solid var(--rule);
+      background: var(--panel);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+    }
+    .lede {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    fieldset {
+      margin: 0 0 14px;
+      padding: 10px 10px 12px;
+      border: 2px solid var(--rule);
+      background: #f4f2ea;
+    }
+    legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .row, .stack { display: flex; flex-wrap: wrap; gap: 6px; }
+    .stack { flex-direction: column; }
+    button, select {
+      font: inherit;
+      color: var(--ink);
+      background: #e8e6de;
+      border: 2px solid var(--rule);
+      border-radius: 0;
+      padding: 6px 8px;
+    }
+    button { appearance: none; }
+    button[aria-pressed="true"], button.active {
+      background: var(--ink);
+      color: #e8e6de;
+    }
+    button.flash {
+      width: 100%;
+      margin-top: 4px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 32px;
+      gap: 12px;
+    }
+    .meta {
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .device {
+      background: #2a2c2a;
+      padding: 18px 16px 22px;
+      border: 3px solid #111;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      background: #e8e6de;
+    }
+    .note {
+      max-width: 52rem;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .controls { border-right: 0; border-bottom: 3px solid var(--rule); }
+    }
+    body.capture { background: #e8e6de; }
+    body.capture .controls,
+    body.capture .meta,
+    body.capture .note { display: none; }
+    body.capture .app { display: block; min-height: 0; }
+    body.capture .stage { padding: 0; }
+    body.capture .device { padding: 0; border: 0; background: transparent; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="controls">
+      <h1>inkslate</h1>
+      <p class="lede">Interactive e-ink simulator. Frames are drawn at panel resolution, then ordered-dithered to the selected palette.</p>
+
+      <fieldset>
+        <legend>Device</legend>
+        <div class="stack">
+          <select id="profile" aria-label="Device profile">
+            <option value="standard">480×800 standard CrossPoint</option>
+            <option value="eego">552×768 EEGO Reader A4</option>
+          </select>
+          <div class="row">
+            <button type="button" data-orient="portrait">Portrait</button>
+            <button type="button" data-orient="landscape">Landscape</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Mode</legend>
+        <div class="row" id="modes">
+          <button type="button" data-mode="command">Command</button>
+          <button type="button" data-mode="art">AI Art</button>
+          <button type="button" data-mode="focus">Focus</button>
+          <button type="button" data-mode="feed">Agent Feed</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Art scene</legend>
+        <div class="row">
+          <button type="button" data-art="alps">Alps</button>
+          <button type="button" data-art="bauhaus">Bauhaus</button>
+          <button type="button" data-art="topo">Topo</button>
+        </div>
+        <label class="check" style="margin-top:8px">
+          <input type="checkbox" id="gallery"> Gallery mode (no caption)
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Panel</legend>
+        <div class="stack">
+          <select id="panel" aria-label="Panel palette">
+            <option value="SSD1677">SSD1677 [0, 89, 204, 255]</option>
+            <option value="UC8279">UC8279 [0, 43, 125, 255]</option>
+            <option value="UC8179">UC8179 [0, 60, 179, 255]</option>
+            <option value="FAST">1-Bit Fast [0, 255]</option>
+          </select>
+          <div class="row">
+            <button type="button" data-tint="off">Tint off</button>
+            <button type="button" data-tint="warm">Warm</button>
+            <button type="button" data-tint="cool">Cool</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Hardware</legend>
+        <div class="stack">
+          <div class="row">
+            <button type="button" data-input="touch">Touch</button>
+            <button type="button" data-input="buttons">Buttons-only</button>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="frontlight" checked> Frontlight hardware
+          </label>
+        </div>
+      </fieldset>
+
+      <button type="button" class="flash" id="refresh">Full refresh flash</button>
+    </aside>
+
+    <main class="stage">
+      <div class="meta" id="meta">Command · 480×800 · SSD1677</div>
+      <div class="device">
+        <canvas id="panel-canvas" width="480" height="800"></canvas>
+      </div>
+      <p class="note">Open this file directly or serve the folder. The canvas is the panel: paper, ink, and Bayer 4×4 dither. UC8279 uses darker mid-tones and needs a tighter full-refresh cadence.</p>
+    </main>
+  </div>
+
+  <script>
+    const BAYER_4X4 = [
+      [0, 8, 2, 10],
+      [12, 4, 14, 6],
+      [3, 11, 1, 9],
+      [15, 7, 13, 5]
+    ];
+
+    const PALETTES = {
+      SSD1677: [0, 89, 204, 255],
+      UC8179: [0, 60, 179, 255],
+      UC8279: [0, 43, 125, 255],
+      FAST: [0, 255]
+    };
+
+    const TINTS = {
+      off: { paper: [232, 230, 222], ink: [26, 28, 26] },
+      warm: { paper: [236, 220, 190], ink: [42, 30, 20] },
+      cool: { paper: [220, 226, 230], ink: [22, 28, 34] }
+    };
+
+    const PROFILES = {
+      standard: { portrait: [480, 800], landscape: [800, 480], label: "standard CrossPoint" },
+      eego: { portrait: [552, 768], landscape: [768, 552], label: "EEGO Reader A4" }
+    };
+
+    const FEEDS = [
+      { name: "inkslate-host", badge: "OK", detail: "Frame store healthy · last BMP 384 KB" },
+      { name: "ci-runner", badge: "SYNC", detail: "Job 1842 packing firmware artifacts" },
+      { name: "release-watch", badge: "LIVE", detail: "Stable tag v0.4.1 published" }
+    ];
+
+    const CARDS = [
+      { sender: "ci-runner", time: "21:58", summary: "Build 1842 passed on main.\nArtifacts uploaded to the release bucket." },
+      { sender: "release-watch", time: "21:41", summary: "Stable tag v0.4.1 is published.\nNotes list plugin and dither fixes." },
+      { sender: "inkslate-host", time: "21:12", summary: "Playlist advanced to Focus.\nNext sleep pull is armed." }
+    ];
+
+    const params = new URLSearchParams(location.search);
+    const state = {
+      profile: "standard",
+      orientation: "portrait",
+      mode: "command",
+      art: "alps",
+      gallery: false,
+      panel: "SSD1677",
+      tint: "off",
+      input: "touch",
+      frontlight: true
+    };
+
+    function applyQuery() {
+      const allowed = {
+        profile: ["standard", "eego"],
+        orientation: ["portrait", "landscape"],
+        mode: ["command", "art", "focus", "feed"],
+        art: ["alps", "bauhaus", "topo"],
+        panel: ["SSD1677", "UC8279", "UC8179", "FAST"],
+        tint: ["off", "warm", "cool"],
+        input: ["touch", "buttons"]
+      };
+      Object.keys(allowed).forEach((key) => {
+        const value = params.get(key);
+        if (value && allowed[key].includes(value)) state[key] = value;
+      });
+      if (params.get("gallery") === "1") state.gallery = true;
+      if (params.get("frontlight") === "0") state.frontlight = false;
+      if (params.get("capture") === "1") document.body.classList.add("capture");
+    }
+
+    const canvas = document.getElementById("panel-canvas");
+    const view = canvas.getContext("2d", { willReadFrequently: true });
+    const work = document.createElement("canvas");
+    const ctx = work.getContext("2d", { willReadFrequently: true });
+
+    function size() {
+      return PROFILES[state.profile][state.orientation];
+    }
+
+    function scaleFor(w, h) {
+      return Math.min(w, h) / 480;
+    }
+
+    function setPressed(selector, attr, value) {
+      document.querySelectorAll(selector).forEach((el) => {
+        const on = el.getAttribute(attr) === value;
+        el.setAttribute("aria-pressed", on ? "true" : "false");
+        el.classList.toggle("active", on);
+      });
+    }
+
+    function syncControls() {
+      document.getElementById("profile").value = state.profile;
+      document.getElementById("panel").value = state.panel;
+      document.getElementById("gallery").checked = state.gallery;
+      document.getElementById("frontlight").checked = state.frontlight;
+      setPressed("[data-orient]", "data-orient", state.orientation);
+      setPressed("[data-mode]", "data-mode", state.mode);
+      setPressed("[data-art]", "data-art", state.art);
+      setPressed("[data-tint]", "data-tint", state.tint);
+      setPressed("[data-input]", "data-input", state.input);
+    }
+
+    function ink() { return "#1a1c1a"; }
+    function paper() { return "#e8e6de"; }
+    function mid() { return "#c8c6be"; }
+
+    function roundRect(c, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + radius, y);
+      c.arcTo(x + w, y, x + w, y + h, radius);
+      c.arcTo(x + w, y + h, x, y + h, radius);
+      c.arcTo(x, y + h, x, y, radius);
+      c.arcTo(x, y, x + w, y, radius);
+      c.closePath();
+    }
+
+    function strokeCard(c, x, y, w, h, fill, line) {
+      roundRect(c, x, y, w, h, 6);
+      c.fillStyle = fill;
+      c.fill();
+      c.lineWidth = line;
+      c.strokeStyle = ink();
+      c.stroke();
+    }
+
+    function text(c, str, x, y, font, align) {
+      c.fillStyle = ink();
+      c.font = font;
+      c.textAlign = align || "left";
+      c.textBaseline = "alphabetic";
+      c.fillText(str, x, y);
+    }
+
+    function wrap(c, str, x, y, maxWidth, lineHeight, font) {
+      c.font = font;
+      const words = str.split(" ");
+      let line = "";
+      let yy = y;
+      for (const word of words) {
+        const test = line ? line + " " + word : word;
+        if (c.measureText(test).width > maxWidth && line) {
+          text(c, line, x, yy, font);
+          line = word;
+          yy += lineHeight;
+        } else {
+          line = test;
+        }
+      }
+      if (line) text(c, line, x, yy, font);
+      return yy;
+    }
+
+    function hintBar(c, w, h, s) {
+      const barH = Math.round(46 * s);
+      const y = h - barH;
+      c.fillStyle = paper();
+      c.fillRect(0, y, w, barH);
+      c.fillStyle = ink();
+      c.fillRect(0, y, w, 3);
+      const font = "700 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+      if (state.input === "buttons") {
+        text(c, "◀ PREV", Math.round(18 * s), y + Math.round(30 * s), font);
+        text(c, "MODE", w / 2, y + Math.round(30 * s), font, "center");
+        text(c, "NEXT ▶", w - Math.round(18 * s), y + Math.round(30 * s), font, "right");
+      } else {
+        text(c, "TAP MODE  ·  SWIPE FRAMES", w / 2, y + Math.round(30 * s), font, "center");
+      }
+      return y;
+    }
+
+    function statusBar(c, w, s, title) {
+      const band = Math.round(52 * s);
+      c.fillStyle = paper();
+      c.fillRect(0, 0, w, band);
+      const font = "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+      text(c, title, Math.round(16 * s), Math.round(32 * s), font);
+      let right = w - Math.round(16 * s);
+      text(c, "▮▮▮▯", right, Math.round(32 * s), font, "right");
+      right -= Math.round(58 * s);
+      if (state.frontlight) {
+        const glyph = state.tint === "off" ? "FL OFF" : state.tint === "warm" ? "FL WARM" : "FL COOL";
+        text(c, glyph, right, Math.round(32 * s), font, "right");
+        right -= Math.round(78 * s);
+      }
+      text(c, "TAILNET", right, Math.round(32 * s), font, "right");
+      c.fillStyle = ink();
+      c.fillRect(0, band, w, 3);
+      return band + 3;
+    }
+
+    function drawCommand(c, w, h, s) {
+      const top = statusBar(c, w, s, "COMMAND");
+      const bottom = hintBar(c, w, h, s);
+      const pad = Math.round(16 * s);
+      const landscape = w > h;
+
+      if (!landscape) {
+        text(c, "21:42", pad, top + Math.round(92 * s), "700 " + Math.round(84 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "SUN 20 DEC  ·  4°C CLEAR", pad, top + Math.round(122 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+        const cardY = top + Math.round(146 * s);
+        const cardH = Math.round(118 * s);
+        strokeCard(c, pad, cardY, w - pad * 2, cardH, mid(), 2.5);
+        text(c, "UP NEXT", pad + Math.round(14 * s), cardY + Math.round(28 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "Release review", pad + Math.round(14 * s), cardY + Math.round(62 * s), "700 " + Math.round(26 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "22:00  ·  25 min  ·  inkslate-host", pad + Math.round(14 * s), cardY + Math.round(92 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+        text(c, "STATUS & FEEDS", pad, cardY + cardH + Math.round(36 * s), "700 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        let rowY = cardY + cardH + Math.round(50 * s);
+        const rowH = Math.round(78 * s);
+        FEEDS.forEach((feed) => {
+          strokeCard(c, pad, rowY, w - pad * 2, rowH - Math.round(10 * s), paper(), 1.5);
+          text(c, feed.name, pad + Math.round(12 * s), rowY + Math.round(28 * s), "700 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, feed.detail, pad + Math.round(12 * s), rowY + Math.round(52 * s), "500 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          const badgeW = Math.round(52 * s);
+          const badgeH = Math.round(22 * s);
+          const bx = w - pad - badgeW - Math.round(10 * s);
+          const by = rowY + Math.round(12 * s);
+          c.fillStyle = ink();
+          c.fillRect(bx, by, badgeW, badgeH);
+          c.fillStyle = paper();
+          c.font = "700 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+          c.textAlign = "center";
+          c.fillText(feed.badge, bx + badgeW / 2, by + Math.round(16 * s));
+          rowY += rowH;
+        });
+      } else {
+        const colW = Math.round(w * 0.42);
+        text(c, "21:42", pad, top + Math.round(100 * s), "700 " + Math.round(78 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        wrap(c, "SUN 20 DEC", pad, top + Math.round(136 * s), colW - pad, Math.round(24 * s), "600 " + Math.round(20 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "4°C CLEAR", pad, top + Math.round(168 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "HOST TIME", pad, top + Math.round(210 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+        const rightX = colW + Math.round(8 * s);
+        const rightW = w - rightX - pad;
+        strokeCard(c, rightX, top + Math.round(16 * s), rightW, Math.round(100 * s), mid(), 2.5);
+        text(c, "UP NEXT", rightX + Math.round(12 * s), top + Math.round(42 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "Release review", rightX + Math.round(12 * s), top + Math.round(72 * s), "700 " + Math.round(24 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "22:00 · 25 min", rightX + Math.round(12 * s), top + Math.round(98 * s), "500 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+        text(c, "STATUS & FEEDS", rightX, top + Math.round(142 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        let rowY = top + Math.round(154 * s);
+        const rowH = Math.round((bottom - rowY - Math.round(8 * s)) / 3);
+        FEEDS.forEach((feed) => {
+          strokeCard(c, rightX, rowY, rightW, rowH - Math.round(8 * s), paper(), 1.5);
+          text(c, feed.name, rightX + Math.round(10 * s), rowY + Math.round(24 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          const badgeW = Math.round(48 * s);
+          const badgeH = Math.round(20 * s);
+          const bx = rightX + rightW - badgeW - Math.round(10 * s);
+          const by = rowY + Math.round(10 * s);
+          c.fillStyle = ink();
+          c.fillRect(bx, by, badgeW, badgeH);
+          c.fillStyle = paper();
+          c.font = "700 " + Math.round(11 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+          c.textAlign = "center";
+          c.fillText(feed.badge, bx + badgeW / 2, by + Math.round(14 * s));
+          text(c, feed.detail, rightX + Math.round(10 * s), rowY + Math.round(46 * s), "500 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          rowY += rowH;
+        });
+      }
+    }
+
+    function drawAlps(c, w, h) {
+      const sky = c.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, "#f4f2ea");
+      sky.addColorStop(0.45, "#cfcabe");
+      sky.addColorStop(1, "#8d8a80");
+      c.fillStyle = sky;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#d8d4c8";
+      c.beginPath();
+      c.arc(w * 0.78, h * 0.18, Math.min(w, h) * 0.08, 0, Math.PI * 2);
+      c.fill();
+      function ridge(base, amp, color) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(0, h);
+        for (let x = 0; x <= w; x += 4) {
+          const y = base + Math.sin(x * 0.012) * amp + Math.sin(x * 0.031) * amp * 0.35;
+          c.lineTo(x, y);
+        }
+        c.lineTo(w, h);
+        c.closePath();
+        c.fill();
+      }
+      ridge(h * 0.42, h * 0.08, "#6f6c64");
+      ridge(h * 0.55, h * 0.07, "#3f3e3a");
+      ridge(h * 0.70, h * 0.05, "#1a1c1a");
+    }
+
+    function drawBauhaus(c, w, h) {
+      c.fillStyle = paper();
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = ink();
+      c.fillRect(0, 0, w * 0.18, h);
+      c.fillStyle = "#6a6860";
+      c.beginPath();
+      c.arc(w * 0.62, h * 0.32, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = ink();
+      c.fillRect(w * 0.28, h * 0.58, w * 0.54, h * 0.12);
+      c.strokeStyle = ink();
+      c.lineWidth = 8;
+      c.strokeRect(w * 0.34, h * 0.18, w * 0.28, h * 0.28);
+      c.fillStyle = "#b0ada3";
+      c.beginPath();
+      c.moveTo(w * 0.22, h * 0.78);
+      c.lineTo(w * 0.48, h * 0.52);
+      c.lineTo(w * 0.74, h * 0.78);
+      c.closePath();
+      c.fill();
+    }
+
+    function drawTopo(c, w, h) {
+      c.fillStyle = paper();
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = ink();
+      for (let i = 0; i < 14; i++) {
+        c.lineWidth = i % 3 === 0 ? 2.5 : 1.25;
+        c.beginPath();
+        const base = h * (0.12 + i * 0.06);
+        for (let x = 0; x <= w; x += 3) {
+          const y = base + Math.sin(x * 0.018 + i * 0.7) * (18 + i) + Math.cos(x * 0.007 + i) * 10;
+          if (x === 0) c.moveTo(x, y);
+          else c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+    }
+
+    function drawArt(c, w, h, s) {
+      if (state.art === "bauhaus") drawBauhaus(c, w, h);
+      else if (state.art === "topo") drawTopo(c, w, h);
+      else drawAlps(c, w, h);
+
+      if (!state.gallery) {
+        const capH = Math.round(54 * s);
+        c.fillStyle = paper();
+        c.fillRect(0, h - capH, w, capH);
+        c.fillStyle = ink();
+        c.fillRect(0, h - capH, w, 3);
+        const names = { alps: "ALPINE RIDGE", bauhaus: "BAUHAUS STUDY", topo: "TOPOGRAPHIC CONTOURS" };
+        text(c, names[state.art], Math.round(16 * s), h - Math.round(30 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "GENERATED SCENE", w - Math.round(16 * s), h - Math.round(30 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+      }
+    }
+
+    function drawFocus(c, w, h, s) {
+      const top = statusBar(c, w, s, "FOCUS");
+      const bottom = hintBar(c, w, h, s);
+      const pad = Math.round(18 * s);
+      const landscape = w > h;
+      const timer = "18:24";
+      const task = "Draft dither notes";
+
+      if (!landscape) {
+        text(c, "FOCUS SESSION 2 / 4", w / 2, top + Math.round(48 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        text(c, timer, w / 2, top + Math.round(180 * s), "700 " + Math.round(108 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        text(c, task, w / 2, top + Math.round(230 * s), "700 " + Math.round(26 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        const barX = pad;
+        const barY = top + Math.round(270 * s);
+        const barW = w - pad * 2;
+        const barH = Math.round(22 * s);
+        c.strokeStyle = ink();
+        c.lineWidth = 2.5;
+        c.strokeRect(barX, barY, barW, barH);
+        c.fillStyle = ink();
+        c.fillRect(barX, barY, barW * 0.54, barH);
+        text(c, "PAUSE", pad, bottom - Math.round(28 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "DONE", w - pad, bottom - Math.round(28 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+      } else {
+        text(c, "FOCUS SESSION 2 / 4", pad, top + Math.round(40 * s), "700 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, timer, pad, top + Math.round(160 * s), "700 " + Math.round(96 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        const rightX = Math.round(w * 0.52);
+        text(c, "CURRENT TASK", rightX, top + Math.round(70 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        wrap(c, task, rightX, top + Math.round(108 * s), w - rightX - pad, Math.round(30 * s), "700 " + Math.round(26 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        const barY = top + Math.round(170 * s);
+        const barW = w - rightX - pad;
+        c.strokeStyle = ink();
+        c.lineWidth = 2.5;
+        c.strokeRect(rightX, barY, barW, Math.round(20 * s));
+        c.fillStyle = ink();
+        c.fillRect(rightX, barY, barW * 0.54, Math.round(20 * s));
+        text(c, "PAUSE", rightX, bottom - Math.round(28 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "DONE", w - pad, bottom - Math.round(28 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+      }
+    }
+
+    function drawFeed(c, w, h, s) {
+      const top = statusBar(c, w, s, "AGENT FEED");
+      const bottom = hintBar(c, w, h, s);
+      const pad = Math.round(14 * s);
+      const landscape = w > h;
+      text(c, "LATEST PUSH", pad, top + Math.round(28 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+      if (!landscape) {
+        let y = top + Math.round(42 * s);
+        const cardH = Math.round((bottom - y - pad) / 3) - Math.round(8 * s);
+        CARDS.forEach((card, i) => {
+          strokeCard(c, pad, y, w - pad * 2, cardH, i === 0 ? mid() : paper(), i === 0 ? 2.5 : 1.5);
+          text(c, card.sender, pad + Math.round(12 * s), y + Math.round(26 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, card.time, w - pad - Math.round(12 * s), y + Math.round(26 * s), "600 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+          const lines = card.summary.split("\n");
+          text(c, lines[0], pad + Math.round(12 * s), y + Math.round(54 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, lines[1], pad + Math.round(12 * s), y + Math.round(76 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          y += cardH + Math.round(8 * s);
+        });
+      } else {
+        const y = top + Math.round(42 * s);
+        const gap = Math.round(10 * s);
+        const cardW = (w - pad * 2 - gap) / 2;
+        const cardH = Math.round((bottom - y - pad - gap) / 2);
+        CARDS.forEach((card, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const x = pad + col * (cardW + gap);
+          const cy = y + row * (cardH + gap);
+          if (cy + cardH > bottom) return;
+          strokeCard(c, x, cy, cardW, cardH, i === 0 ? mid() : paper(), i === 0 ? 2.5 : 1.5);
+          text(c, card.sender, x + Math.round(10 * s), cy + Math.round(24 * s), "700 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, card.time, x + cardW - Math.round(10 * s), cy + Math.round(24 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+          const lines = card.summary.split("\n");
+          wrap(c, lines[0], x + Math.round(10 * s), cy + Math.round(50 * s), cardW - Math.round(20 * s), Math.round(20 * s), "500 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          wrap(c, lines[1], x + Math.round(10 * s), cy + Math.round(78 * s), cardW - Math.round(20 * s), Math.round(20 * s), "500 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        });
+      }
+    }
+
+    function drawScene() {
+      const [w, h] = size();
+      work.width = w;
+      work.height = h;
+      canvas.width = w;
+      canvas.height = h;
+      const s = scaleFor(w, h);
+      ctx.fillStyle = paper();
+      ctx.fillRect(0, 0, w, h);
+      if (state.mode === "art") drawArt(ctx, w, h, s);
+      else if (state.mode === "focus") drawFocus(ctx, w, h, s);
+      else if (state.mode === "feed") drawFeed(ctx, w, h, s);
+      else drawCommand(ctx, w, h, s);
+    }
+
+    function nearestLevel(value, palette) {
+      let best = palette[0];
+      let dist = Math.abs(value - best);
+      for (let i = 1; i < palette.length; i++) {
+        const d = Math.abs(value - palette[i]);
+        if (d < dist) {
+          best = palette[i];
+          dist = d;
+        }
+      }
+      return best;
+    }
+
+    function dither() {
+      const w = work.width;
+      const h = work.height;
+      const src = ctx.getImageData(0, 0, w, h);
+      const out = view.createImageData(w, h);
+      const palette = PALETTES[state.panel];
+      const tint = TINTS[state.tint];
+      const data = src.data;
+      const dest = out.data;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const gray = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          const threshold = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
+          let level;
+          if (palette.length === 2) {
+            level = gray / 255 > threshold ? 255 : 0;
+          } else {
+            const scaled = (gray / 255) * (palette.length - 1);
+            const lo = Math.min(palette.length - 2, Math.floor(scaled));
+            const frac = scaled - lo;
+            level = frac > threshold ? palette[lo + 1] : palette[lo];
+            level = nearestLevel(level, palette);
+          }
+          const t = level / 255;
+          dest[i] = Math.round(tint.ink[0] + (tint.paper[0] - tint.ink[0]) * t);
+          dest[i + 1] = Math.round(tint.ink[1] + (tint.paper[1] - tint.ink[1]) * t);
+          dest[i + 2] = Math.round(tint.ink[2] + (tint.paper[2] - tint.ink[2]) * t);
+          dest[i + 3] = 255;
+        }
+      }
+      view.putImageData(out, 0, 0);
+    }
+
+    function fitCanvas() {
+      const [w, h] = size();
+      if (document.body.classList.contains("capture")) {
+        canvas.style.width = w + "px";
+        canvas.style.height = h + "px";
+        return;
+      }
+      const maxW = Math.min(window.innerWidth - 48, 720);
+      const maxH = Math.min(window.innerHeight - 140, 860);
+      const scale = Math.min(maxW / w, maxH / h, 1.15);
+      canvas.style.width = Math.round(w * scale) + "px";
+      canvas.style.height = Math.round(h * scale) + "px";
+    }
+
+    function updateMeta() {
+      const [w, h] = size();
+      const modeName = { command: "Command", art: "AI Art", focus: "Focus", feed: "Agent Feed" }[state.mode];
+      document.getElementById("meta").textContent =
+        modeName + " · " + w + "×" + h + " · " + (state.panel === "FAST" ? "1-Bit Fast" : state.panel);
+    }
+
+    function render() {
+      syncControls();
+      drawScene();
+      dither();
+      fitCanvas();
+      updateMeta();
+    }
+
+    function flashRefresh() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const frames = ["#ffffff", "#1a1c1a", "#ffffff", "#1a1c1a"];
+      let i = 0;
+      const tick = () => {
+        if (i < frames.length) {
+          view.fillStyle = frames[i++];
+          view.fillRect(0, 0, w, h);
+          setTimeout(tick, 90);
+        } else {
+          render();
+        }
+      };
+      tick();
+    }
+
+    document.getElementById("profile").addEventListener("change", (e) => {
+      state.profile = e.target.value;
+      render();
+    });
+    document.getElementById("panel").addEventListener("change", (e) => {
+      state.panel = e.target.value;
+      render();
+    });
+    document.getElementById("gallery").addEventListener("change", (e) => {
+      state.gallery = e.target.checked;
+      render();
+    });
+    document.getElementById("frontlight").addEventListener("change", (e) => {
+      state.frontlight = e.target.checked;
+      render();
+    });
+    document.getElementById("refresh").addEventListener("click", flashRefresh);
+
+    document.querySelectorAll("[data-orient]").forEach((el) => {
+      el.addEventListener("click", () => { state.orientation = el.getAttribute("data-orient"); render(); });
+    });
+    document.querySelectorAll("[data-mode]").forEach((el) => {
+      el.addEventListener("click", () => { state.mode = el.getAttribute("data-mode"); render(); });
+    });
+    document.querySelectorAll("[data-art]").forEach((el) => {
+      el.addEventListener("click", () => { state.art = el.getAttribute("data-art"); state.mode = "art"; render(); });
+    });
+    document.querySelectorAll("[data-tint]").forEach((el) => {
+      el.addEventListener("click", () => { state.tint = el.getAttribute("data-tint"); render(); });
+    });
+    document.querySelectorAll("[data-input]").forEach((el) => {
+      el.addEventListener("click", () => { state.input = el.getAttribute("data-input"); render(); });
+    });
+    window.addEventListener("resize", fitCanvas);
+
+    applyQuery();
+    render();
+  </script>
+</body>
+</html>

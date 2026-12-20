@@ -1,0 +1,205 @@
+# UI/UX mockup
+
+Agent-readable design specification for inkslate dock frames. GitHub shows these PNG previews directly. The interactive simulator is [`docs/mockup/index.html`](mockup/index.html) and opens from `file://` or any static server.
+
+**Quick nav:** [Modes](#modes) · [Visual Previews](#visual-previews) · [Dithering & Panels](#dithering-panels) · [Multi-Device Rules](#multi-device-rules) · [MCP Mapping](#mcp-mapping) · [Interactive Simulator](#interactive-simulator)
+
+Related documents: [architecture](architecture.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md).
+
+Layouts are composed on the host at the active `DeviceProfile` size, then dithered to that profile’s `gray_levels`. The device displays a finished BMP. Frames stay still.
+
+<a id="visual-previews"></a>
+
+## Visual Previews
+
+Captured from the simulator at panel resolution with the SSD1677 palette and warm matte paper tint.
+
+| Command | AI Art | Focus | Agent Feed |
+| --- | --- | --- | --- |
+| <img src="mockup/previews/command-portrait.png" width="160" alt="Command mode, 480×800 portrait"> | <img src="mockup/previews/art-alps.png" width="160" alt="AI Art alpine ridge, 480×800 portrait"> | <img src="mockup/previews/focus-portrait.png" width="160" alt="Focus mode, 480×800 portrait"> | <img src="mockup/previews/agent-feed-portrait.png" width="160" alt="Agent Feed mode, 480×800 portrait"> |
+| Clock, `UP NEXT`, and status feeds | Full-bleed alpine ridge with caption | Pomodoro timer and task | Newest MCP push card highlighted |
+
+**Command, landscape (800×480)**
+
+<img src="mockup/previews/command-landscape.png" width="420" alt="Command mode, 800×480 landscape">
+
+Clock and date sit on the left. `UP NEXT` and the feed rows sit on the right.
+
+<a id="modes"></a>
+
+## Modes
+
+Every mode renders in portrait and landscape for the active profile. Shared chrome:
+
+1. Status bar: mode or product title, Tailnet/connection indicator, optional frontlight glyph, battery glyph.
+2. 3 px status-bar underline.
+3. Mode body.
+4. Bottom hint bar, driven by `inputs`.
+
+### Command
+
+Operator glance screen.
+
+Portrait stack: status bar → large RTC clock plus date/weather line → `UP NEXT` highlighted card → `STATUS & FEEDS` three-row list with badges `OK`, `SYNC`, `LIVE` → bottom hint bar.
+
+Landscape: clock and date occupy the left column; `UP NEXT` and the three feed rows occupy the right column. The status bar and hint bar stay full width.
+
+<details>
+<summary>Command typography and structure</summary>
+
+Typography scale on 480×800 portrait: status 16–18 px, clock 72–88 px, date 18–20 px, card title 14 px uppercase, card body 20–22 px, feed rows 18 px, badges 12–13 px. Scale by `min(width, height) / 480`.
+
+</details>
+
+### AI Art
+
+Full-bleed dithered artwork. Procedural scenes in the simulator: alpine ridge (`Alps`), Bauhaus geometric (`Bauhaus`), topographic contours (`Topo`).
+
+Two presentations:
+
+- Caption strip: artwork fills the panel above a short ink caption with scene name and a one-line credit.
+- Gallery: pure artwork, no caption. Status chrome may be omitted so the image reaches the edges.
+
+Landscape uses the same full-bleed crop, recentered for the wider frame.
+
+### Focus
+
+Distraction-free deep-work / Pomodoro screen.
+
+Portrait stack: status bar → session counter `FOCUS SESSION 2 / 4` → oversized timer → current task title → progress bar → pause / done hints → bottom hint bar.
+
+Landscape: timer on the left, task title and progress on the right. Timer size stays the dominant element.
+
+<details>
+<summary>Focus typography</summary>
+
+On 480×800 portrait: session label 16 px uppercase, timer 96–120 px, task 24–28 px, hints 16 px.
+
+</details>
+
+### Agent Feed
+
+Latest MCP `dock_render()` push cards. Each card shows a sender label, timestamp, and two-line summary.
+
+Newest card is highlighted with a light gray fill and a 2.5 px border. Older cards use paper fill and a 1.5 px border. Portrait stacks three cards. Landscape uses a two-column card grid when width allows, otherwise the same stack with shorter cards.
+
+## Visual language
+
+CrossPoint Lyra-inspired, high-contrast e-ink:
+
+| Token | Value | Role |
+| --- | --- | --- |
+| Paper | `#e8e6de` | Matte page base |
+| Ink | `#1a1c1a` | Charcoal text, rules, and card borders |
+| Mid fill | `#c8c6be` | Highlighted card fill after dither |
+| Border | 1.5–3 px | Crisp rectangular rules |
+| Status underline | 3 px | Full-width rule under the status bar |
+| Corner radius | 6 px | Lyra card corners; keep the stroke hard |
+| Header band | ~84 px on 480×800 | Scale with panel height |
+
+<details>
+<summary>Composition rules</summary>
+
+- Prefer bold rectangular cards and solid fills.
+- Keep type large enough to survive a full refresh.
+- Scale Lyra metrics (header band, 3 px underline, row heights, 6 px radius) to the active profile. Do not treat 480×800 as universal.
+- Soft drop-shadows, hairline gray-on-gray, and subtle gradients muddy 2-bit panels. Use ink, paper, and one mid fill.
+- Default type stack for host composition: Noto Sans and Ubuntu. The simulator falls back to system sans-serif so it can open offline.
+
+</details>
+
+<a id="dithering-panels"></a>
+
+## Dithering & Panels
+
+UI and text frames use `BAYER_4X4` ordered dithering, quantized to the measured panel palette. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
+
+```text
+BAYER_4X4 = [
+  [ 0,  8,  2, 10],
+  [12,  4, 14,  6],
+  [ 3, 11,  1,  9],
+  [15,  7, 13,  5]
+]
+```
+
+| Palette | Gray levels | Notes |
+| --- | --- | --- |
+| `SSD1677` | `[0, 89, 204, 255]` | Measured X4 Pro / SSD1677 family |
+| `UC8179` | `[0, 60, 179, 255]` | Darker than SSD1677 |
+| `UC8279` | `[0, 43, 125, 255]` | Darker mid-tones. Schedule periodic full refresh for ghosting mitigation |
+| `1-bit fast` | `[0, 255]` | Optional high-contrast path for `Command` and `Focus` |
+
+Unmeasured boards stay marked uncalibrated until a gray chart is photographed on that panel. Do not reuse one board’s levels as a silent default for another controller.
+
+Frontlight preview (`paperTint`) is a host-side viewing aid only:
+
+| Tint | Preview |
+| --- | --- |
+| `off` | Neutral paper `#e8e6de` |
+| `warm` | Warmer paper, slightly amber |
+| `cool` | Cooler paper, slightly blue-gray |
+
+Omit frontlight indicators on profiles with `has_frontlight: false`.
+
+<a id="multi-device-rules"></a>
+
+## Multi-Device Rules
+
+Compose to the active orientation size from `DeviceProfile.orientations`.
+
+| Family | Portrait | Landscape | Example profiles |
+| --- | --- | --- | --- |
+| Standard CrossPoint 4.3" / 3.97" | 480×800 | 800×480 | Xteink X4, X4 Pro, X4C, Sticky, Paper Mono, Picco, Waveshare 3.97, OnePage |
+| EEGO Reader A4 | 552×768 | 768×552 | `eego-a4` |
+| Xteink X3 | 528×792 | 792×528 | `xteink-x3` |
+
+The simulator switches between the standard 480×800 family and EEGO A4. The renderer must also accept 528×792 without hardcoded layout constants.
+
+Hardware-adaptive chrome:
+
+| Profile | Hint bar | Frontlight |
+| --- | --- | --- |
+| Touch (`inputs` includes touch) | Optional tap targets; buttons remain sufficient | Show warm/cool/off only if `has_frontlight` |
+| Buttons-only | `◀ PREV`, `MODE`, `NEXT ▶` | Omit frontlight indicators |
+
+Missing RTC omits the large clock source label and falls back to host time. Missing battery/`power_detect` omits the battery glyph.
+
+<a id="mcp-mapping"></a>
+
+## MCP Mapping
+
+| Tool | Modes | Role |
+| --- | --- | --- |
+| `dock_render` | `Command`, `AI Art`, `Focus`, `Agent Feed` | Compose a layout for a `profile_id` and orientation, dither, store the BMP |
+| `dock_set_image` | `AI Art` | Accept a prepared image, fit it to the profile size, dither, store |
+| `dock_playlist` | All four modes, plus stored images | Ordered rotation; `dock_refresh` or a sleep tick advances the current entry |
+| `dock_status` | All | Report profile id, layout, orientation, palette, hash, last render, last device pull |
+| `dock_refresh` | Current mode | Re-render or re-serve the current frame; device still pulls on its own sleep/refresh path |
+
+Every tool takes `profile_id`. Unknown ids are rejected. Tools do not assume X4 Pro geometry.
+
+<a id="interactive-simulator"></a>
+
+## Interactive Simulator
+
+[`docs/mockup/index.html`](mockup/index.html) is a zero-dependency HTML/CSS/JS page. GitHub’s repository viewer shows the HTML source; clone the repo or open the file locally to run it.
+
+<details>
+<summary>Simulator controls</summary>
+
+- Device profile and resolution: 480×800 standard CrossPoint, 552×768 EEGO A4
+- Orientation: Portrait / Landscape
+- Mode tabs: Command, AI Art, Focus, Agent Feed
+- Art scene: Alps, Bauhaus, Topo
+- Panel: SSD1677, UC8279, UC8179, 1-Bit Fast
+- Real Canvas 2D `BAYER_4X4` ordered dithering
+- `paperTint`: warm / cool / off
+- Input mode: Touch vs Buttons-only
+- Simulated e-ink full-refresh flash
+
+</details>
+
+Demo content is generic open-source operations data (`inkslate-host`, `ci-runner`, `release-watch`).
+
+Preview captures accept query parameters such as `?capture=1&mode=command&orientation=portrait&panel=SSD1677&tint=warm`.

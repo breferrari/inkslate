@@ -67,7 +67,7 @@ An MCP client on the tailnet calls `dock_render`, `dock_set_image`, `dock_playli
 
 ### User Story 4 — Core layouts follow the device profile (Priority: P2)
 
-The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in a supported orientation of the active profile, dithered for that panel. Layouts reflow for different resolutions and degrade controls for button-only devices.
+The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in a supported orientation of the active profile, dithered for that panel. Layouts reflow for different resolutions and degrade controls for button-only devices. Visual structure, type scale, and panel preview rules are specified in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md); the interactive simulator is [`docs/mockup/index.html`](../../docs/mockup/index.html).
 
 **Why this priority**: The dock needs a small, stable set of glanceable frames that work across the CrossPoint matrix.
 
@@ -112,7 +112,7 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 - **FR-010**: Plugin config MUST hold the Funnel base URL, token, and profile id without committing secrets.
 - **FR-011**: CLI MUST support render, set-image, playlist, status, and refresh operations, each scoped by profile.
 - **FR-012**: MCP server MUST implement streamable HTTP and tools `dock_render`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_refresh`.
-- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, and `Agent Feed`.
+- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, and `Agent Feed` using the structure in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md).
 - **FR-014**: Each core layout MUST render for the orientations declared by the active profile.
 - **FR-015**: Failed device downloads MUST leave the previous `/sleep.bmp` in place (firmware stages the transfer; host MUST NOT publish partial files).
 - **FR-016**: `dock_status` MUST report enough state for an operator to know what the next sleep should show, including profile id.

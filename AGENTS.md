@@ -14,6 +14,8 @@ Read these before specifying, planning, or implementing:
 - [`ROADMAP.md`](ROADMAP.md) — phased delivery
 - [`docs/architecture.md`](docs/architecture.md) — DeviceProfile, remote paths, rendering
 - [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) — device matrix and firmware surfaces
+- [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — dock visual language, four modes, dither palettes
+- [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator
 - [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md)
 - [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md)
 - [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md)
