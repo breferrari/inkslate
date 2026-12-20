@@ -6,7 +6,7 @@
 
 ## Preview
 
-These frames are 1:1 captures from the e-ink simulator. Open the [layout notes](docs/ui-ux-mockup.md) or the [interactive simulator](docs/mockup/index.html).
+These frames are 1:1 captures from the e-ink simulator. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html) in your browser.
 
 <p>
 <img src="docs/mockup/previews/command-portrait.png" width="19%" alt="Command snapshot on a 480×800 e-ink panel">
@@ -72,7 +72,7 @@ Frames are built for a glance from across the desk: one headline per screen, fou
 | [`docs/decisions.md`](docs/decisions.md) | Why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators |
 | [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | The 11-device CrossPoint matrix, panel notes, and simulators |
 | [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | Layouts, 1-bit and 4-level gray rules, and the interactive simulator |
-| [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator |
+| [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator source ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html)) |
 | [`ROADMAP.md`](ROADMAP.md) | Phasing and milestones |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | MVP specification |
 | [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) | MVP implementation plan |

@@ -17,7 +17,7 @@ Read these before specifying, planning, or implementing:
 - [`docs/architecture.md`](docs/architecture.md) — system design, Tailscale Funnel and serve ports, rendering, and the device model
 - [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) — 11-device CrossPoint matrix, panel notes, and simulators
 - [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — layouts, 1-bit and 4-level gray rules, and the interactive simulator
-- [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator
+- [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html))
 - [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) — MVP specification
 - [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) — MVP implementation plan
 - [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — MVP task list

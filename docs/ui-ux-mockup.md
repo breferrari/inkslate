@@ -1,6 +1,6 @@
 # UI/UX mockup
 
-Agent-readable design specification for inkslate dock frames. GitHub shows these PNG previews directly. The interactive simulator is [`docs/mockup/index.html`](mockup/index.html) and opens from `file://` or any static server.
+Agent-readable design specification for inkslate dock frames. GitHub shows these PNG previews directly. [Run the interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html) in your browser. Its source is [`docs/mockup/index.html`](mockup/index.html), which also opens from `file://` or any static server.
 
 **Quick nav:** [Modes](#modes) · [Visual Previews](#visual-previews) · [Dithering & Panels](#dithering-panels) · [Multi-Device Rules](#multi-device-rules) · [MCP Mapping](#mcp-mapping) · [Interactive Simulator](#interactive-simulator)
 
@@ -270,7 +270,7 @@ Every tool takes an optional `device_id` and defaults to the primary registered 
 
 ## Interactive Simulator
 
-[`docs/mockup/index.html`](mockup/index.html) is a zero-dependency HTML/CSS/JS page. GitHub’s repository viewer shows the HTML source; clone the repo or open the file locally to run it.
+[`docs/mockup/index.html`](mockup/index.html) is a zero-dependency HTML/CSS/JS page. [Run it in your browser](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html), or clone the repo and open the file locally. GitHub’s repository viewer shows only the HTML source.
 
 <details>
 <summary>Simulator controls</summary>
