@@ -8,7 +8,7 @@ Related documents: [architecture](architecture.md), [hardware and firmware](hard
 
 Layouts are composed on the host at the registered device’s profile size, then dithered to that unit’s `panel_variant` palette. The device displays a finished BMP. Frames stay still.
 
-Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame when the reader enters sleep, stamped like `Updated 14:32`. Those snapshots do not tick a clock or present an interactive button hint bar. Phase 2 adds timer wake or `DockActivity` for live ticking clocks, Pomodoro countdowns, and interactive hint bars. The simulator previews the layout language; Phase 0–1 device delivery remains a sleep snapshot.
+Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame when the reader enters sleep, stamped `Updated HH:MM`. Snapshot `Command` shows last-rendered time plus that stamp, not a live clock. Snapshot `Focus` shows the focus target and session summary plus that stamp, not a live Pomodoro countdown. Those snapshots do not present an interactive button hint bar. Phase 2 is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. Live clocks and countdowns wait on the Phase 2 timer-wake and grayscale checks. The simulator previews the layout language; Phase 0–1 device delivery remains a sleep snapshot.
 
 <a id="visual-previews"></a>
 
@@ -19,7 +19,7 @@ Captured from the simulator at panel resolution with the SSD1677 palette and war
 | Command | AI Art | Focus | Agent Feed |
 | --- | --- | --- | --- |
 | <img src="mockup/previews/command-portrait.png" width="160" alt="Command mode, 480×800 portrait"> | <img src="mockup/previews/art-alps.png" width="160" alt="AI Art alpine ridge, 480×800 portrait"> | <img src="mockup/previews/focus-portrait.png" width="160" alt="Focus mode, 480×800 portrait"> | <img src="mockup/previews/agent-feed-portrait.png" width="160" alt="Agent Feed mode, 480×800 portrait"> |
-| Clock, `UP NEXT`, and status feeds | Full-bleed alpine ridge with caption | Pomodoro timer and task | Newest MCP push card highlighted |
+| Layout-language preview: clock area, `UP NEXT`, and status feeds. Snapshot mode replaces the live clock with last-rendered time and `Updated HH:MM` | Full-bleed alpine ridge with caption | Layout-language preview: timer and task. Snapshot mode replaces the live countdown with the focus target, session summary, and `Updated HH:MM` | Newest MCP push card highlighted |
 
 **Command, landscape (800×480)**
 
@@ -36,15 +36,15 @@ Every mode renders in portrait and landscape for the active profile. Shared chro
 1. Status bar: mode or product title, Tailnet/connection indicator, optional frontlight glyph, battery glyph.
 2. 3 px status-bar underline.
 3. Mode body.
-4. Bottom hint bar, driven by `inputs`, on Phase 2 live-dock frames. Phase 0–1 sleep snapshots omit interactive hints and show a stamp such as `Updated 14:32`.
+4. Bottom hint bar, driven by `inputs`, on Phase 2 live-dock frames. Phase 0–1 sleep snapshots omit interactive hints and show `Updated HH:MM`.
 
 ### Command
 
 Operator glance screen.
 
-Portrait stack: status bar → large RTC clock plus date/weather line → `UP NEXT` highlighted card → `STATUS & FEEDS` three-row list with badges `OK`, `SYNC`, `LIVE` → bottom hint bar.
+Phase 0–1 snapshot stack: status bar → last-rendered time plus date line → `UP NEXT` highlighted card → `STATUS & FEEDS` three-row list → `Updated HH:MM`. The large live clock and bottom hint bar belong to a later live-dock presentation, not to the sleep snapshot.
 
-Landscape: clock and date occupy the left column; `UP NEXT` and the three feed rows occupy the right column. The status bar and hint bar stay full width.
+Landscape snapshot: last-rendered time and date occupy the left column; `UP NEXT` and the three feed rows occupy the right column. The status bar stays full width. The snapshot ends with `Updated HH:MM`.
 
 <details>
 <summary>Command typography and structure</summary>
@@ -68,9 +68,9 @@ Landscape uses the same full-bleed crop, recentered for the wider frame.
 
 Distraction-free deep-work / Pomodoro screen.
 
-Portrait stack: status bar → session counter `FOCUS SESSION 2 / 4` → oversized timer → current task title → progress bar → pause / done hints → bottom hint bar.
+Phase 0–1 snapshot stack: status bar → session summary `FOCUS SESSION 2 / 4` → focus target / current task title → progress summary → `Updated HH:MM`. The oversized live countdown and pause / done hints belong to a later live-dock presentation.
 
-Landscape: timer on the left, task title and progress on the right. Timer size stays the dominant element.
+Landscape snapshot: session summary and focus target on the left, task title and progress summary on the right, with `Updated HH:MM`.
 
 <details>
 <summary>Focus typography</summary>
@@ -114,7 +114,7 @@ CrossPoint Lyra-inspired, high-contrast e-ink:
 
 ## Dithering & Panels
 
-UI and text frames use `BAYER_4X4` ordered dithering, quantized to the measured panel palette. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
+UI and text frames use `BAYER_4X4` ordered dithering, quantized to `Device.gray_levels` when set, otherwise the palette table keyed by `panel_variant`. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
 
 ```text
 BAYER_4X4 = [
@@ -127,7 +127,7 @@ BAYER_4X4 = [
 
 | Palette | Gray levels | Notes |
 | --- | --- | --- |
-| `SSD1677` | `[0, 89, 204, 255]` | Measured X4 Pro / SSD1677 family |
+| `SSD1677` | `[0, 89, 204, 255]` | Reference palette entry pending Step 0 on an inkslate unit |
 | `UC8179` | `[0, 60, 179, 255]` | Darker than SSD1677 |
 | `UC8279` | `[0, 43, 125, 255]` | Darker mid-tones. Schedule periodic full refresh for ghosting mitigation |
 | `1-bit fast` | `[0, 255]` | Optional high-contrast path for `Command` and `Focus` |
@@ -174,12 +174,14 @@ Missing RTC omits the large clock source label and falls back to host time. Miss
 | Tool | Modes | Role |
 | --- | --- | --- |
 | `dock_render` | `Command`, `AI Art`, `Focus`, `Agent Feed` | Compose a layout for a `device_id` and orientation, dither, store that device’s BMP |
+| `dock_set_layout` | All four modes | Persist a caller-supplied structured layout payload for that device |
+| `dock_update_widget` | `Command`, `Focus`, `Agent Feed` | Update one widget field in the stored payload and re-render |
 | `dock_set_image` | `AI Art` | Accept a prepared image, fit it to the device profile size, dither, store |
 | `dock_playlist` | All four modes, plus stored images | Ordered rotation for that device; `dock_refresh` or a sleep tick advances the current entry |
 | `dock_status` | All | Report device id, profile id, layout, orientation, panel variant, hash, last render, last device pull |
 | `dock_refresh` | Current mode | Re-render or re-serve the current frame; device still pulls on its own sleep path |
 
-Every tool takes an optional `device_id` and defaults to the primary registered device. Unknown ids are rejected. Callers do not need to know `profile_id` or the panel chip. Tools do not assume X4 Pro geometry.
+Every tool takes an optional `device_id` and defaults to the primary registered device. Unknown ids are rejected. Callers do not need to know `profile_id` or the panel chip. Tools do not assume X4 Pro geometry. Device register, update, remove, set-primary, and token rotate/revoke are separate CLI commands and MCP tools. Layout content comes from caller-supplied payloads. The daemon does not scrape external sources.
 
 <a id="interactive-simulator"></a>
 

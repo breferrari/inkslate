@@ -6,13 +6,13 @@ Related documents: [constitution](.specify/memory/constitution.md), [architectur
 
 ## Why this phasing?
 
-Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock. That live dock is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. `dessen` is the Free-Ink sandboxed RISC-V runtime for CrossPoint Reader; the name is the project name.
+Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate. Shipping them first against stock CrossPoint stable lets contributors build and use the AI-to-e-ink workflow on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock. That live dock is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. `dessen` is the Free-Ink sandboxed RISC-V runtime for CrossPoint Reader; the name is the project name.
 
 ## Current status
 
-The repository is at the spec-and-architecture baseline. The host runtime and language choice is an explicit Decision Gate to lock before Phase 1 scaffolding begins.
+The repository is at the spec-and-architecture baseline. The host runtime and language choice is an explicit Decision Gate to lock before Phase 0 renderer work (`T010`), ahead of M1.
 
-All 11 upstream-documented CrossPoint targets are defined as profiles from day one. Each profile carries `verification_status`: `upstream-documented` or `hardware-verified`. Contributors can verify and tune their own hardware.
+`T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
 ## Capability tiers
 
@@ -28,12 +28,26 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 ## Phase 0 — Zero-Firmware Prototype (SD Plugin + Renderer)
 
+**Decision Gate — host stack (before T010):**
+
+Lock the host language and renderer stack in `specs/001-smart-dock-mvp/plan.md` before Phase 0 renderer work. This gate sits ahead of M1, not before Phase 1.
+
 **Step 0 — hardware spike (do this first):**
 
 1. Serve a static BMP over HTTPS and confirm whether `sleep.enter` displays the newly downloaded `/sleep.bmp` on the same sleep cycle or on the next one.
-2. Show a 4-level gray-ramp BMP (`0, 85, 170, 255` versus the measured panel levels) and confirm whether CrossPoint maps standard BMP gray values or passes raw levels. Lock the quantizer table only after that result.
+2. Show a 4-level gray-ramp BMP (`0, 85, 170, 255` versus the palette-table levels for the probed controller) and confirm whether CrossPoint maps standard BMP gray values or passes raw levels. Lock the quantizer table only after that result.
+3. Record whether the sleep-screen plugin download verifies the HTTPS certificate. CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()`. Step 0 checks whether the custom sleep-screen path uses that downloader or another path.
 
-**Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile with default panel preset SSD1677; the renderer and plugin contract are device-driven from the start. Phases 0–1 deliver sleep-screen snapshots, stamped like `Updated 14:32`.
+**Step 0 branches:**
+
+- Same sleep cycle: Phase 0–1 acceptance stays “this sleep shows the frame fetched on this sleep.”
+- Next sleep cycle only: `/sleep.bmp` is replaced on the fetch sleep, and the panel shows that new frame on the following sleep. Phase 1 UX and `dock_status` MUST say the newly rendered frame is queued for the next sleep. Acceptance criteria follow that recorded timing. Setup docs MUST tell the operator to sleep twice after the first install if Step 0 recorded next-cycle display.
+- Gray-ramp mapped: quantizer uses the standard BMP levels the firmware displayed.
+- Gray-ramp raw: quantizer emits the panel levels directly.
+- Sleep pull verifies certificates: record the firmware version and that the Funnel certificate was accepted.
+- Sleep pull does not verify certificates: keep the pull read-only, per-device, and revocable, and keep secrets off the frame.
+
+**Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile with default panel preset SSD1677; the renderer and plugin contract are device-driven from the start. Phases 0–1 deliver sleep-screen snapshots, stamped `Updated HH:MM`.
 
 **Outcome:**
 
@@ -49,12 +63,13 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 - Download cap 1 MB, streamed to SD.
 - Sleep drain requires battery ≥ 20%, a saved network in range, 10 s Wi-Fi join, 15 s cooperative budget.
-- Stock CrossPoint’s outbound HTTPS plugin does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint is strictly read-only, scoped to a single device’s latest frame, and revocable per device. Avoid displaying sensitive secrets on untrusted networks. Phase 2 `dessen` HTTPS certificate checks are confirmed during Phase 2 bring-up.
+- TLS behavior of the sleep-screen download is a Step 0 result. CrossPoint 2.1.0 and current `develop` `HttpDownloader.cpp` call `setInsecure()`. If Step 0 finds the sleep pull unverified, an on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. Frames stay free of secrets.
 
 **Exit criteria:**
 
 - At least one reference profile verified on hardware (firmware version, panel controller, dock orientation, power-detect notes).
 - Renderer accepts a second profile with a different resolution (for example 800×480 or 528×792) without code changes to layout constants.
+- ESP32-C3 pull behavior is checked in [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) or [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) (X4 Pro, X3, X4, and BOOX Picco), or on a physical C3 unit. A paper-only architecture note is not enough.
 - A known BMP round-trips from host render → Funnel GET → `/sleep.bmp` → visible sleep screen.
 - Failed token, low battery, and offline host leave the previous sleep image intact.
 
@@ -65,11 +80,12 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 **Outcome:**
 
 - Private Tailnet CLI and streamable-HTTP MCP server (`tailscale serve`).
-- MCP tools: `dock_render`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_refresh`. Tools take a `device_id` and default to the primary registered device. Callers do not need to know `profile_id` or the panel chip.
-- Private MCP/CLI use `tailscale serve` on HTTPS 443. The public BMP pull uses `tailscale funnel` on a separate HTTPS port such as 8443, backed by a BMP-only local listener.
-- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`.
+- MCP tools: `dock_render`, `dock_set_image`, `dock_set_layout`, `dock_update_widget`, `dock_playlist`, `dock_status`, `dock_refresh`, plus device register, update, remove, set-primary, and token rotate/revoke. Tools take a `device_id` and default to the primary registered device. Callers do not need to know `profile_id` or the panel chip.
+- Layout content comes from caller-supplied structured payloads passed to MCP/CLI and persisted in the local state store. Agents or scripts push external sources through MCP/CLI. The daemon does not scrape those sources itself.
+- Private MCP/CLI use `tailscale serve` on HTTPS 8443. The public BMP pull uses `tailscale funnel` on HTTPS 443, backed by a BMP-only local listener.
+- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`. Phase 0–1 snapshots stamp `Updated HH:MM`. Snapshot `Command` shows last-rendered time. Snapshot `Focus` shows the focus target and session summary.
 - Layouts render at the profile’s portrait and landscape sizes.
-- Dithering pipeline calibrated to the profile’s gray levels.
+- Dithering uses `Device.gray_levels` when set, otherwise the palette table keyed by `panel_variant`.
 - Funnel remains the device pull path from Phase 0.
 - Phase 1 remains available on every CrossPoint device, including non-PSRAM C3 boards.
 
@@ -102,9 +118,10 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 - `dsn new`, `dsn check`, `dsn test` (golden screen tests at `480×800`, `800×480`, and `1448×1072`), `dsn report` (memory and board budget), `dsn run --board x4pro` (in the `eink-qemu` emulator), and `dsn install`.
 - [`Free-Ink/dessen-apps`](https://github.com/Free-Ink/dessen-apps) is the XPUI reference-app set.
 
-**Open Phase 2 item:**
+**Open Phase 2 items:**
 
-- Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall for live dock refreshes. The current [`abi/freeink.api`](https://github.com/Free-Ink/dessen/blob/master/abi/freeink.api) includes `wait_event`, `time`, and `clock`. Firmware events include `sleep.enter`. If a periodic wake is missing, propose adding one through `abi/freeink.api` upstream. Live ticking clocks and Pomodoro countdowns depend on that answer.
+1. Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall for live dock refreshes. The current [`abi/freeink.api`](https://github.com/Free-Ink/dessen/blob/master/abi/freeink.api) includes `wait_event`, `time`, and `clock`. Firmware events include `sleep.enter`. If a periodic wake is missing, propose adding one through `abi/freeink.api` upstream. Live ticking clocks and Pomodoro countdowns depend on that answer.
+2. Confirm whether `dessen` and XPUI can draw 4-level grayscale frames, or whether the Phase 2 app must stay on the reader’s current draw path and bitmap formats. Record the answer before the live dock depends on host-calibrated 4-level BMPs.
 
 **Delivery:**
 
@@ -117,6 +134,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 - `dsn test` goldens cover the dock screens at the CLI’s board sizes, and `dsn report` shows the C3 build within 64 KB.
 - A documented escape returns from the dock to the reader.
 - Timer-wake status is recorded: an existing syscall, or an upstream `abi/freeink.api` proposal.
+- 4-level grayscale drawing support in `dessen` / XPUI is recorded.
 - No inkslate firmware fork.
 
 ## Sequencing

@@ -1,13 +1,16 @@
 # inkslate Constitution
 
-**Version**: 1.1.0  
+**Version**: 1.2.0  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-20  
 **Status**: Binding
 
-inkslate is an open-source smart dock display platform for every device supported by CrossPoint Reader. A `DeviceProfile` describes each board. The Xteink X4 Pro is one reference profile. These principles govern every spec, plan, and implementation. A change that violates a principle requires an explicit constitution amendment before it lands.
+inkslate is an open-source smart dock display platform for every device supported by CrossPoint Reader. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader. The Xteink X4 Pro is one reference profile. These principles govern every spec, plan, and implementation. A change that violates a principle requires an explicit constitution amendment before it lands.
 
-**Amendment 1.1.0:** Scope expanded from a single X4 Pro product to all CrossPoint devices. Renderer, layout engine, and HTTP/MCP APIs MUST be driven by `DeviceProfile`. Phase 0–1 target CrossPoint Reader latest stable release forward.
+## Amendment log
+
+- **1.1.0** (2026-12-20): Scope expanded from a single X4 Pro product to all CrossPoint devices. Renderer, layout engine, and HTTP/MCP APIs MUST be driven by `DeviceProfile`. Phase 0–1 target CrossPoint Reader latest stable release forward.
+- **1.2.0** (2026-12-20): Split shared model specs (`DeviceProfile`) from per-unit records (`Device`). A `Device` carries `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, pull token, and frame slot. APIs accept optional `device_id` and default to the primary registered device. Profile `verification_status` is `upstream-documented` until a physical unit is tested, then `hardware-verified`. Phase 2 is a `Free-Ink/dessen` `/plugins/` app, not a CrossPoint firmware fork. Public Funnel pull uses HTTPS 443; tailnet `serve` uses HTTPS 8443.
 
 ## Core Principles
 
@@ -16,11 +19,12 @@ inkslate is an open-source smart dock display platform for every device supporte
 Every supported panel is e-ink. Updates are glanceable and measured in minutes. Animation, sub-second refresh loops, and LCD-style dashboards are out of scope.
 
 - Dock frames MUST be designed for still, high-contrast layouts that remain readable after a full refresh.
-- The host and any firmware path MUST schedule periodic full refreshes to clear ghosting. UC8279-class panels are especially sensitive (see CrossPoint issue #4154).
-- Default output MUST be panel-calibrated grayscale with ordered or Floyd–Steinberg dithering, using the gray levels recorded on the active `DeviceProfile`.
+- The host and any later device runtime MUST schedule periodic full refreshes to clear ghosting. UC8279-class panels are especially sensitive (see CrossPoint issue #4154).
+- Default output MUST be panel-calibrated grayscale with ordered or Floyd–Steinberg dithering. Use the registered `Device.gray_levels` override when present; otherwise use the palette table keyed by `Device.panel_variant`.
 - A 1-bit fast mode MAY be offered for text-heavy frames. It MUST remain optional and MUST NOT replace the calibrated grayscale path as the default for art and mixed layouts.
 - Partial or fast updates, when used later, MUST still yield to a full refresh on a documented cadence.
 - Frame dimensions MUST come from the active profile (`width` × `height` for the chosen orientation). Layouts MUST reflow; they MUST NOT assume 480×800.
+- Phase 0–1 frames are sleep-screen snapshots. They MUST show an `Updated HH:MM` stamp. Snapshot `Command` shows last-rendered time plus that stamp. Snapshot `Focus` shows the focus target and session summary plus that stamp. Neither snapshot is a live ticking clock or countdown.
 
 **Rationale:** E-ink retains charge. Ignoring refresh physics produces ghosting, crushed midtones, and unreadable dock frames. Boards in the CrossPoint matrix do not share one resolution.
 
@@ -31,36 +35,38 @@ Rendering and control stay on the host. The reader displays a finished frame.
 - HTML, SVG, photographs, and generative art MUST be composed and rasterized on the host to the active profile’s pixel size.
 - Dithering, grayscale quantization, and BMP encoding MUST run on the host.
 - MCP tools and the CLI MUST run on the host.
-- Device-side work MUST stay limited to fetching a frame, writing it to SD, and showing it (sleep image in Phase 0–1; a dock activity in a later firmware path).
+- Device-side work in Phase 0–1 MUST stay limited to fetching a frame, writing it to SD, and showing it as the sleep image.
+- Phase 2 device work is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. That app MAY fetch, draw, and handle input. It MUST NOT move layout rendering off the host.
 - The device MUST remain usable as a CrossPoint reader. Dock mode MUST provide a clear return path to the reader.
 - Phase 0–1 MUST work on ESP32-C3 devices without PSRAM. Host-side rendering is what makes that possible.
 
-**Rationale:** CrossPoint boards range from ~380 KB SRAM C3 readers to S3 boards with 8 MB PSRAM. Layout engines, font stacks, and image models belong on a machine with RAM, TLS trust stores, and a real filesystem.
+**Rationale:** CrossPoint boards range from ~380 KB SRAM C3 readers to S3 boards with 8 MB PSRAM. Layout engines, font stacks, and image models belong on a machine with RAM and a real filesystem.
 
 ### III. Remote-first networking (NON-NEGOTIABLE)
 
 The dock MUST work on any Wi-Fi network. Placement of the device and the home server MUST NOT matter.
 
-- Default path (Phase 0–1): MCP and CLI stay private on the tailnet (`tailscale serve`). The device pulls the latest frame from a single token-gated, read-only HTTPS endpoint published with `tailscale funnel`.
-- The Funnel surface MUST be read-only, token-authenticated, and limited to the current frame (and, if needed, a small status document). Write APIs, MCP, and the CLI MUST remain off Funnel.
-- CrossPoint outbound TLS currently ships without a CA bundle. Tokens MUST be treated as bearer secrets, rotated, and kept out of logs and public READMEs.
-- An optional Phase 2 firmware path MAY join the tailnet natively (TailTiny or MicroLink, building on `junr03/crosspoint-reader` work related to upstream PR #4725) so the public Funnel endpoint can be removed. Native Tailnet and on-device TLS need PSRAM and MUST be treated as a PSRAM-tier capability. C3 boards without PSRAM stay on Funnel pull.
+- Default path: MCP and CLI stay private on the tailnet with `tailscale serve` on HTTPS 8443. The device pulls the latest frame from a token-gated, read-only HTTPS endpoint published with `tailscale funnel` on HTTPS 443, so networks that allow only outbound 443 can still reach the pull.
+- Serve and Funnel MUST use separate local listeners. Funnel MUST NOT expose MCP, CLI, or write APIs.
+- The Funnel frame URL MUST carry the device id and pull token in the path: `/d/{device_id}/{token}/frame.bmp`.
+- Tokens MUST be treated as bearer secrets, rotated per device, and kept out of logs and public READMEs.
+- CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()` before HTTPS requests. Step 0 MUST record whether the sleep-screen plugin download uses that unverified path or a path that checks the certificate. Both outcomes MUST be documented. Frames MUST NOT carry sensitive secrets while the pull path is unverified.
+- Phase 2 keeps Funnel pull. The current `dessen` ABI has no Tailnet client. inkslate MUST NOT fork CrossPoint to add one.
 
-**Rationale:** Every CrossPoint reader already joins ordinary Wi-Fi and can HTTPS GET. Tailscale gives the host a stable private control plane and a narrow public pull URL without requiring the device to sit on the home LAN.
+**Rationale:** Every CrossPoint reader already joins ordinary Wi-Fi and can HTTPS GET. Tailscale gives the host a stable private control plane and a narrow public pull URL. Funnel on 443 keeps guest and corporate networks that block other outbound ports able to reach the reader.
 
 ### IV. Upstream CrossPoint hygiene (NON-NEGOTIABLE)
 
-inkslate prefers stock CrossPoint Reader (latest stable release forward) plus SD-card plugins. Firmware forks are a last resort.
+inkslate prefers stock CrossPoint Reader (latest stable release forward) plus SD-card plugins. inkslate does not maintain a CrossPoint firmware fork.
 
 - Phase 0–1 MUST use the existing SD plugin surfaces (`/plugins/<name>/device.json`, `sleep.enter` download to `/sleep.bmp`) on the latest stable CrossPoint release and later stable releases. They MUST NOT require a custom firmware build or a nightly-only channel.
 - SD-card plugins, CUSTOM sleep screens, the on-device HTTP server, and grayscale BMP display are stable CrossPoint features. Specs MUST treat them as available on stable.
-- Newer or nightly CrossPoint builds MAY be required only for a specific upcoming feature, such as the plugin runtime in PR #4559 or a newly added device target that has not yet reached stable.
-- The in-progress CrossPoint plugin runtime in PR #4559 MUST be evaluated before any `DockActivity` fork is started.
-- A custom `DockActivity` firmware fork, if required for always-on dock mode, MUST live in a clearly isolated tree, remain GPL-3.0, and keep reader behavior intact.
+- Phase 2 MUST be a `Free-Ink/dessen` app compiled to a `.bin` in `/plugins/`, built with `dsn` and XPUI, C, or Rust. CrossPoint integration of `dessen` is in review at PR #4559. Until that runtime is in a stable release, Phase 2 MAY use a CrossPoint build that includes it. That is an upstream runtime, not an inkslate fork.
+- Newer or nightly CrossPoint builds MAY be required only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target that has not yet reached stable.
 - Upstream `SCOPE.md` rejects dashboards, active connectivity, and new core network protocols. inkslate MUST treat those features as downstream work and MUST NOT depend on them landing in stock CrossPoint.
 - Device support MUST track CrossPoint’s supported board list. A new CrossPoint target becomes an inkslate profile, not a one-off renderer fork.
 
-**Rationale:** Stable CrossPoint already ships the surfaces Phase 0–1 need. SD plugins survive upgrades. A dirty fork becomes unmaintainable within weeks. Nightly-only requirements would exclude most readers.
+**Rationale:** Stable CrossPoint already ships the surfaces Phase 0–1 need. SD plugins and `dessen` apps survive upgrades. A dirty fork becomes unmaintainable within weeks.
 
 ### V. Spec-driven development (NON-NEGOTIABLE)
 
@@ -71,15 +77,16 @@ Every feature starts as a numbered spec directory before implementation.
 - `plan.md` records the technical approach, contracts, and constitution check.
 - `tasks.md` is an ordered, checkable implementation list.
 - Implementation MUST NOT start until those three files exist and the constitution check in `plan.md` passes.
+- The host stack Decision Gate MUST be locked before Phase 0 renderer work (`T010`), not deferred until Phase 1.
 - Hardware facts that are still unverified on a given profile MUST be listed as open questions and closed during hardware verification for that profile.
 
-**Rationale:** The product spans host software, Tailscale, SD plugins, many boards, and possibly a GPL firmware fork. Specs keep those surfaces aligned.
+**Rationale:** The product spans host software, Tailscale, SD plugins, many boards, and a later `dessen` app. Specs keep those surfaces aligned.
 
-### VI. Device profiles are first-class (NON-NEGOTIABLE)
+### VI. Device profiles and registered devices are first-class (NON-NEGOTIABLE)
 
-The renderer, layout engine, frame store, CLI, and MCP/HTTP APIs MUST take a `DeviceProfile`. They MUST NOT hardcode `480×800`, `X4 Pro`, or any other single board.
+The renderer, layout engine, frame store, CLI, and MCP/HTTP APIs MUST resolve a `device_id` to a registered `Device`, then use that unit’s `DeviceProfile`. They MUST NOT hardcode `480×800`, `X4 Pro`, or any other single board. A missing `device_id` MUST use the primary registered device. Exactly one registered device MUST have `is_primary: true`.
 
-A profile MUST include:
+A `DeviceProfile` MUST include shared model specs:
 
 | Field | Meaning |
 | --- | --- |
@@ -87,29 +94,45 @@ A profile MUST include:
 | `name` | Human-readable device name |
 | `mcu` | `esp32-c3`, `esp32-s3`, or `esp32-c61` |
 | `has_psram` | Whether the board has PSRAM |
-| `width`, `height` | Pixel size for the active orientation |
+| `width`, `height` | Pixel size for the default orientation |
 | `orientations` | Supported orientations and their pixel sizes |
-| `panel_controller` | Controller id or probe result |
-| `gray_levels` | Calibrated grayscale palette |
+| `panel_controllers` | Controllers this model may probe |
 | `inputs` | Touch, buttons-only, tilt, and named keys |
 | `has_frontlight` | Frontlight present |
 | `has_rtc` | Hardware RTC present |
 | `power_detect` | `vbus`, `stat`, `pmic`, or `none` |
+| `verification_status` | `upstream-documented` or `hardware-verified` |
 
+A registered `Device` MUST include per-unit fields:
+
+| Field | Meaning |
+| --- | --- |
+| `device_id` | Stable id for one reader |
+| `profile_id` | Model this unit belongs to |
+| `panel_variant` | Controller probed on this unit |
+| `gray_levels` | Optional palette override; otherwise the table keyed by `panel_variant` |
+| `orientation` | Dock orientation for this unit’s frame |
+| `is_primary` | True for exactly one registered device |
+| `pull_token` | Per-device Funnel secret |
+| frame slot | This unit’s latest BMP and metadata |
+
+- `verification_status: upstream-documented` means the profile fields come from CrossPoint source or docs and have not been confirmed on an inkslate unit.
+- `verification_status: hardware-verified` MAY be set only after real physical-device testing in Step 0 / M0. Simulator or QEMU runs do not by themselves make a profile `hardware-verified`.
+- All 11 current CrossPoint targets MUST be scaffolded as profiles marked `upstream-documented` until a unit of that model is hardware-verified.
 - Layouts MUST adapt to arbitrary portrait and landscape dimensions in the supported matrix.
 - Control hints MUST degrade cleanly: button-only devices omit touch targets; devices without a frontlight or RTC omit those overlays and toggles.
-- Phase 2 features MUST declare the hardware tier they need (PSRAM, frontlight, RTC, power-detect method).
+- Phase 2 features MUST declare the hardware tier they need (PSRAM, frontlight, RTC, power-detect method, `dessen` app budget).
 
-**Rationale:** One hardcoded X4 Pro pipeline would exclude C3 readers, the EEGO A4 aspect ratio, and every later CrossPoint board.
+**Rationale:** One hardcoded X4 Pro pipeline would exclude C3 readers, the EEGO A4 aspect ratio, and every later CrossPoint board. Two units of the same model can probe different controllers.
 
 ## Additional constraints
 
 - Target devices are all boards supported by CrossPoint Reader. See `docs/hardware-and-firmware.md`.
-- Target firmware is CrossPoint Reader (latest stable release forward) on Free-Ink SDK.
-- Host control plane is Tailscale. Public exposure is limited to the token-gated Funnel pull endpoint in the default path.
+- Target firmware is CrossPoint Reader (latest stable release forward) on Free-Ink SDK. Phase 2 additionally needs a CrossPoint build that includes `Free-Ink/dessen`.
+- Host control plane is Tailscale. Public exposure is limited to the token-gated Funnel pull endpoint on HTTPS 443.
 - Frame contract for the MVP is an uncompressed BMP at the active profile’s resolution, under the plugin download cap of 1 MB.
 - Secrets (Funnel tokens, Tailscale auth keys) MUST stay in host config and device plugin config files. They MUST NOT be committed.
-- New profiles and layouts are welcome contributions. Each profile MUST record verified versus unconfirmed fields.
+- New profiles and layouts are welcome contributions. Each profile MUST record `upstream-documented` versus `hardware-verified`, and field notes MUST say when a value still needs confirmation.
 
 ## Governance
 

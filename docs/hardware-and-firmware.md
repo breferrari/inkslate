@@ -4,9 +4,9 @@ inkslate runs on every device supported by CrossPoint Reader. This document reco
 
 Verification labels:
 
-- **`hardware-verified`**: confirmed on a unit, or taken from a measurement already recorded for that unit.
-- **`upstream-documented`**: taken from CrossPoint `README.md`, `platformio.ini`, or the CrossPoint devices page, and not yet confirmed on an inkslate unit.
-- **Needs confirmation**: community or on-device measurement still required (gray levels, sleep-image rotation, power-detect behavior, exact controller on a given unit).
+- **`upstream-documented`**: taken from CrossPoint source or docs (`README.md`, `platformio.ini`, the devices page) and not yet confirmed on an inkslate unit. Every starter profile begins here.
+- **`hardware-verified`**: set only after real physical-device testing in Step 0 / M0. A simulator or QEMU run does not by itself make a profile `hardware-verified`.
+- **Needs confirmation**: a field that still needs a physical measurement (gray levels, sleep-image rotation, power-detect behavior, exact controller on a given unit). A profile can stay `upstream-documented` while individual fields say needs confirmation.
 
 ## DeviceProfile fields
 
@@ -18,9 +18,9 @@ Every hardware model is described with:
 
 Every registered reader is described with:
 
-`device_id`, `profile_id`, `panel_variant`, `orientation`, `pull_token`, and its own frame slot.
+`device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, `pull_token`, and its own frame slot.
 
-`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Gray levels follow the unit’s `panel_variant`, not a single controller frozen on the model profile.
+`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Gray levels use `Device.gray_levels` when set; otherwise they follow the palette table keyed by `panel_variant`. Exactly one registered device has `is_primary: true`.
 
 Logical portrait sizes below follow CrossPoint’s devices page where that page lists a portrait pair. Native scan order on several 3.97" panels is 800×480 landscape. Sleep-image rotation MUST be confirmed per profile.
 
@@ -30,29 +30,29 @@ Source: [crosspoint-reader README](https://github.com/crosspoint-reader/crosspoi
 
 ### ESP32-C3 — no PSRAM, ~380 KB SRAM, 16 MB flash
 
-Phase 0–1 Funnel pull is in scope. Native Tailnet is out of scope (no PSRAM).
+Phase 0–1 Funnel pull is in scope. Phase 2 `dessen` apps on C3 stay within the 64 KB app budget.
 
 | Profile id | Device | Display | Inputs | Frontlight | RTC | USB / power | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `xteink-x4` | Xteink X4 | 480×800 | Buttons only (4 front + side) | No | Needs confirmation | USB-C; `power_detect` needs confirmation | MCU/flash verified; gray levels need confirmation |
-| `xteink-x3` | Xteink X3 | 528×792 | Buttons + tilt page turn | No | Yes (devices page) | USB-C; `power_detect` needs confirmation | Resolution from devices page; gray levels need confirmation |
+| `xteink-x4` | Xteink X4 | 480×800 | Buttons only (4 front + side) | No | Needs confirmation | USB-C; `power_detect` needs confirmation | `upstream-documented`; gray levels need confirmation |
+| `xteink-x3` | Xteink X3 | 528×792 | Buttons + tilt page turn | No | Yes (devices page) | USB-C; `power_detect` needs confirmation | `upstream-documented`; gray levels need confirmation |
 
 CrossPoint builds X3 and X4 from the shared `default` / `gh_release` environments (`FREEINK_DEVICE_X4` and `FREEINK_DEVICE_X3`).
 
 ### ESP32-S3 — 16 MB flash, 8 MB octal PSRAM
 
-Phase 0–1 Funnel pull is in scope. Native Tailnet is a Phase 2 candidate.
+Phase 0–1 Funnel pull is in scope. Phase 2 `dessen` apps on S3 boards with PSRAM may exceed the C3 64 KB budget.
 
 | Profile id | Device | Display | Controller | Inputs | Frontlight | RTC | Power / extras | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `xteink-x4-pro` | Xteink X4 Pro | 4.3" 480×800 | SSD1677 / UC8179 / UC8279 | GT911 touch + front Home pad + side buttons | Warm/cool | BM8563 | CW2017 gauge; magnetic pogo USB-C; GPIO21 STAT | Reference profile; see detail below |
-| `xteink-x4c` | Xteink X4 Classic (X4C) | 480×800 | SSD1677 / UC8179 / UC8279 | Buttons only (2 side + 4 bottom); no touch | No | Yes (devices page) | USB-MSC; `power_detect` needs confirmation | Panel family verified in `platformio.ini` |
-| `seeed-sticky` | Seeed reTerminal Sticky | 3.97" 800×480 native | SSD1677 | GT911 touch, tilt page turn | No | Yes (devices page) | BQ27220 gauge | Env `sticky` verified |
-| `m5-papermono` | M5Stack Paper Mono | 800×480 | SSD1683 | FT6336 touch | Yes | Yes | M5PM1 PMIC (`power_detect`: `pmic`) | Env `papermono` verified |
-| `metalio-eink4` | Metalio E-Ink 4 | 3.97" 480×800 | Needs confirmation | Touch | No | Yes (devices page) | USB-MSC; ESP32-S3 N16R8 | Env `metalio_eink4` verified; panel controller needs confirmation |
-| `eego-a4` | EEGO Reader A4 | 768×552 native / 552×768 portrait | UC8279C | GSLX680 touch | Optional I2C | PCF8563 | Display calibration; SPI SD | Different aspect ratio; env `eego_a4` verified |
-| `boox-picco` | Onyx Picco / BOOX Tiles | 3.97" 800×480 | SSD1677 / SSD2677 | Capacitive touch | Warm/cool I2C | Yes (devices page) | SGM41562 charger; slide switch | Env `picco` verified |
-| `waveshare-397` | Waveshare ESP32-S3-ePaper-3.97 | 3.97" 800×480 | SSD1677 | Buttons only (UP/OK/DOWN + BOOT) | No | Yes (devices page) | AXP2101 PMIC (`power_detect`: `pmic`) | Env `ws397` verified |
+| `xteink-x4-pro` | Xteink X4 Pro | 4.3" 480×800 | SSD1677 / UC8179 / UC8279 | GT911 touch + front Home pad + side buttons | Warm/cool | BM8563 | CW2017 gauge; magnetic pogo USB-C; GPIO21 STAT | `upstream-documented` reference profile; see detail below |
+| `xteink-x4c` | Xteink X4 Classic (X4C) | 480×800 | SSD1677 / UC8179 / UC8279 | Buttons only (2 side + 4 bottom); no touch | No | Yes (devices page) | USB-MSC; `power_detect` needs confirmation | `upstream-documented`; panel family from `platformio.ini` |
+| `seeed-sticky` | Seeed reTerminal Sticky | 3.97" 800×480 native | SSD1677 | GT911 touch, tilt page turn | No | Yes (devices page) | BQ27220 gauge | `upstream-documented`; env `sticky` |
+| `m5-papermono` | M5Stack Paper Mono | 800×480 | SSD1683 | FT6336 touch | Yes | Yes | M5PM1 PMIC (`power_detect`: `pmic`) | `upstream-documented`; env `papermono` |
+| `metalio-eink4` | Metalio E-Ink 4 | 3.97" 480×800 | Needs confirmation | Touch | No | Yes (devices page) | USB-MSC; ESP32-S3 N16R8 | `upstream-documented`; env `metalio_eink4`; panel controller needs confirmation |
+| `eego-a4` | EEGO Reader A4 | 768×552 native / 552×768 portrait | UC8279C | GSLX680 touch | Optional I2C | PCF8563 | Display calibration; SPI SD | `upstream-documented`; different aspect ratio; env `eego_a4` |
+| `boox-picco` | Onyx Picco / BOOX Tiles | 3.97" 800×480 | SSD1677 / SSD2677 | Capacitive touch | Warm/cool I2C | Yes (devices page) | SGM41562 charger; slide switch | `upstream-documented`; env `picco` |
+| `waveshare-397` | Waveshare ESP32-S3-ePaper-3.97 | 3.97" 800×480 | SSD1677 | Buttons only (UP/OK/DOWN + BOOT) | No | Yes (devices page) | AXP2101 PMIC (`power_detect`: `pmic`) | `upstream-documented`; env `ws397` |
 
 EEGO A4 Lite (552×768, touch, RTC, no frontlight) appears on the CrossPoint devices page. Treat it as an A4 variant profile once CrossPoint’s build flag is confirmed on the unit.
 
@@ -60,7 +60,7 @@ EEGO A4 Lite (552×768, touch, RTC, no frontlight) appears on the CrossPoint dev
 
 | Profile id | Device | Display | Controller | Inputs | Frontlight | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `onepage` | OnePage Reader | 800×480 | SSD1677 | 4-key ADC ladder + 3 side keys | Needs confirmation | Open-hardware DIY; env `onepage`. Native Tailnet needs a PSRAM measurement |
+| `onepage` | OnePage Reader | 800×480 | SSD1677 | 4-key ADC ladder + 3 side keys | Needs confirmation | `upstream-documented`; open-hardware DIY; env `onepage` |
 
 ### Boards CrossPoint does not fully support yet
 
@@ -68,14 +68,14 @@ M5Paper v1.1 and LilyGo T5 E-Paper S3 Pro Lite appear on the devices page as not
 
 ## Gray levels
 
-Host dithering uses the registered device’s `panel_variant` palette. Measured X4 Pro / X4-family values from Free-Ink SDK sleep-image calibration:
+Host dithering uses `Device.gray_levels` when that override is set. Otherwise it uses this palette table, keyed by `panel_variant`. The values below are reference entries from Free-Ink SDK notes. They are not inkslate hardware measurements until Step 0 records them on a unit.
 
 | Controller | Gray levels (black → white) | Notes |
 | --- | --- | --- |
-| SSD1677 (X4 Pro measured) | 0 / 89 / 204 / 255 | Other SSD1677 boards need their own measurement |
-| UC8279 | 0 / 43 / 125 / 255 | Inverse ghosting reported in CrossPoint [#4154](https://github.com/crosspoint-reader/crosspoint-reader/issues/4154) |
-| UC8179 | 0 / 60 / 179 / 255 | Seen on early X4 Pro benches |
-| Default / uncalibrated | 0 / 85 / 170 / 255 | Use until a profile is measured |
+| SSD1677 | 0 / 89 / 204 / 255 | Reference entry; confirm on the unit in Step 0 |
+| UC8279 | 0 / 43 / 125 / 255 | Reference entry; inverse ghosting reported in CrossPoint [#4154](https://github.com/crosspoint-reader/crosspoint-reader/issues/4154) |
+| UC8179 | 0 / 60 / 179 / 255 | Reference entry; confirm on the unit in Step 0 |
+| Default / uncalibrated | 0 / 85 / 170 / 255 | Use until Step 0 records levels for that unit |
 
 SSD1683 (Paper Mono), SSD2677 (Picco), UC8279C (EEGO A4), and unmeasured SSD1677 boards MUST be marked uncalibrated until a gray chart is photographed on that panel.
 
@@ -87,12 +87,12 @@ The X4 Pro is the first detailed bring-up target. It is not the only supported d
 
 | Item | Value | Status |
 | --- | --- | --- |
-| SoC | ESP32-S3 (`esp32-s3-devkitc1-n16r8`, env `x4pro`) | Verified |
-| CPU | Dual-core, 240 MHz | Verified |
-| Radio | 2.4 GHz Wi-Fi, BLE | Verified |
-| Flash | 16 MB | Verified |
-| PSRAM | 8 MB | Verified |
-| Board flag | `-DFREEINK_DEVICE_X4PRO=1` | Verified |
+| SoC | ESP32-S3 (`esp32-s3-devkitc1-n16r8`, env `x4pro`) | `upstream-documented` |
+| CPU | Dual-core, 240 MHz | `upstream-documented` |
+| Radio | 2.4 GHz Wi-Fi, BLE | `upstream-documented` |
+| Flash | 16 MB | `upstream-documented` |
+| PSRAM | 8 MB | `upstream-documented` |
+| Board flag | `-DFREEINK_DEVICE_X4PRO=1` | `upstream-documented` |
 
 USB data leaves the device through magnetic pogo pins and the USB-C adapter in the box. The reader has no USB-C receptacle on the body.
 
@@ -100,17 +100,17 @@ USB data leaves the device through magnetic pogo pins and the USB-C adapter in t
 
 | Item | Value | Status |
 | --- | --- | --- |
-| Panel | 4.3" e-ink | Verified |
-| Logical portrait | 480×800 (3:5, 219 PPI) | Verified |
-| Native scan | 800×480 landscape | Verified |
-| Grayscale | 4-level (2-bit) | Verified |
-| 1-bit framebuffer | 48 KB | Verified |
+| Panel | 4.3" e-ink | `upstream-documented` |
+| Logical portrait | 480×800 (3:5, 219 PPI) | `upstream-documented` |
+| Native scan | 800×480 landscape | `upstream-documented` |
+| Grayscale | 4-level (2-bit) | `upstream-documented` |
+| 1-bit framebuffer | 48 KB | `upstream-documented` |
 
 CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. Landscape dock layouts are composed at 800×480 on the host. Sleep-image rotation on this unit still needs confirmation during M0.
 
 `Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
 
-Step 0 tests a gray-ramp BMP with levels `0, 85, 170, 255` and with the measured panel levels, then photographs the panel. That confirms whether CrossPoint maps standard BMP gray values or passes raw levels before the quantizer table is locked.
+Step 0 tests a gray-ramp BMP with levels `0, 85, 170, 255` and with the palette-table levels, then photographs the panel. That confirms whether CrossPoint maps standard BMP gray values or passes raw levels before the quantizer table is locked. A unit that differs from the table stores the result on `Device.gray_levels`.
 
 ### Controls and I/O
 
@@ -155,7 +155,8 @@ Sleep-plugin fetches require battery ≥ 20% on current CrossPoint firmware.
 | Activity stack | `ActivityManager`, including `preventAutoSleep()` |
 | Firmware baseline | Latest stable CrossPoint release, and later stable releases |
 | Build environments | Per-board (`default` for X3/X4, `x4pro`, `x4c`, `sticky`, `papermono`, `metalio_eink4`, `eego_a4`, `picco`, `ws397`, `onepage`) |
-| Nightly / newer builds | Used only when a specific upcoming feature requires them (PR #4559 runtime, or a device target not yet in stable) |
+| Nightly / newer builds | Used only when a specific upcoming feature requires them (`dessen` runtime in PR #4559, or a device target not yet in stable) |
+| Simulators | [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) (X4 Pro, X3, X4, BOOX Picco). Simulator success does not mark a profile `hardware-verified` |
 
 C3 firmware notes ~380 KB usable RAM. That is why inkslate keeps rendering on the host.
 
@@ -189,7 +190,7 @@ Phase 0 uses an events-only `device.json`:
 - Battery must be at least 20%.
 - Wi-Fi join deadline: 10 seconds.
 - Sleep drain budget: 15 seconds cooperative window, four HTTP operations shared across plugins.
-- Outbound HTTPS does not verify TLS certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
+- CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()` before HTTPS requests. Step 0 records whether the sleep-screen plugin download uses that unverified path or a path that checks the certificate. If the sleep pull is unverified, an on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
 
 The same plugin contract applies to every CrossPoint board that ships the SD plugin surfaces in the latest stable release. Confirm plugin availability on each new profile during verification. A board that appears only in a newer CrossPoint build gets a profile after that target is usable.
 
@@ -197,7 +198,7 @@ The same plugin contract applies to every CrossPoint board that ships the SD plu
 
 CrossPoint [`SCOPE.md`](https://github.com/crosspoint-reader/crosspoint-reader/blob/develop/SCOPE.md) keeps the firmware focused on reading. Active connectivity, dashboards, and new core network protocols are out of scope. Closed examples include #408, #1083, #1555, #3588, and #4725.
 
-A new plugin runtime with a home-launcher and network surface is in progress in [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). inkslate evaluates that work in Phase 2 before considering a firmware fork.
+[`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader. The name is the Free-Ink project name. CrossPoint integration is in review at [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 ships the live dock as a `dessen` `.bin` in `/plugins/`. inkslate does not fork CrossPoint firmware for that phase.
 
 ### Lyra theme (aesthetic reference)
 
@@ -214,8 +215,8 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 ## Implications for inkslate
 
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
-2. Drive raster size from `DeviceProfile` and dither palette from the registered `Device.panel_variant`.
-3. Calibrate gray levels per panel variant; do not reuse one X4 Pro unit’s measurements on another controller.
-4. Because the plugin does not verify TLS certificates, keep the pull endpoint read-only, scoped to one device’s latest frame, and revocable per device. Avoid sensitive secrets on untrusted networks until verified TLS or native Tailnet lands in Phase 2.
-5. Keep always-on behavior, power-detect wake, timer wake, and native Tailnet in Phase 2, behind a plugin-vs-fork decision and a hardware-tier check.
-6. Any firmware fork stays GPL-3.0 and isolated from the host renderer.
+2. Drive raster size from `DeviceProfile` and dither palette from `Device.gray_levels` or the table keyed by `panel_variant`.
+3. Calibrate gray levels per unit; do not reuse one X4 Pro unit’s Step 0 result on another controller.
+4. Record the sleep-pull certificate result in Step 0. If the pull is unverified, keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame.
+5. Keep the Phase 2 live dock as a `dessen` `/plugins/` app. Confirm timer-wake and 4-level grayscale drawing before depending on them.
+6. Do not maintain a CrossPoint firmware fork for the dock.

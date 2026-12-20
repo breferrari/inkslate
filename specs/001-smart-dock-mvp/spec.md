@@ -7,13 +7,13 @@
 
 ## Why this phasing?
 
-Phases 0–1 exist because the host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and Tailnet MCP/CLI surface are the core of inkslate, about 80% of the platform. Shipping them first against stock CrossPoint stable lets contributors build and use the entire AI-to-e-ink workflow immediately on every CrossPoint device, without gating progress on a firmware fork or upstream PR [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 then upgrades the device-side delivery cadence from sleep-screen snapshots to a live dock. That Phase 2 runtime is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app, built with `dsn` and XPUI, C, or Rust. `dessen` is the Free-Ink sandboxed RISC-V app runtime for CrossPoint Reader; the name is the project name. This MVP stays on the Phase 0–1 sleep-snapshot path.
+See [`ROADMAP.md`](../../ROADMAP.md#why-this-phasing). This MVP is the Phase 0–1 sleep-snapshot path on stock CrossPoint stable. Phase 2 is a later [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app.
 
 ## Current status
 
-The repository is at the spec-and-architecture baseline. The host runtime and language choice is an explicit Decision Gate to lock before Phase 1 scaffolding begins.
+The repository is at the spec-and-architecture baseline. The host runtime and language choice is locked at the Decision Gate before Phase 0 renderer work (`T010`).
 
-All 11 upstream-documented CrossPoint targets are defined as profiles from day one. Each profile carries `verification_status`: `upstream-documented` or `hardware-verified`. Contributors can verify and tune their own hardware.
+`T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after physical-device testing in Step 0.
 
 ## Problem statement
 
@@ -21,9 +21,9 @@ A CrossPoint reader spends idle time showing a static sleep image. inkslate turn
 
 The product supports every device that CrossPoint Reader ships, not a single board. The Xteink X4 Pro is one reference profile used for early bring-up.
 
-Stock CrossPoint will not grow a dashboard or a new network protocol (`SCOPE.md`; closed PRs #408, #1083, #1555, #3588, #4725). The MVP therefore renders on a host, serves a finished BMP for a registered `Device`, and uses the existing SD plugin `sleep.enter` download to place `/sleep.bmp` on the device. Those plugin, sleep-screen, HTTP, and grayscale BMP surfaces are in CrossPoint stable. Phases 0–1 deliver sleep-screen snapshots, stamped like `Updated 14:32`. Remote reachability uses Tailscale: private MCP/CLI on the tailnet, token-gated Funnel HTTPS for the device pull.
+Stock CrossPoint will not grow a dashboard or a new network protocol (`SCOPE.md`; closed PRs #408, #1083, #1555, #3588, #4725). The MVP therefore renders on a host, serves a finished BMP for a registered `Device`, and uses the existing SD plugin `sleep.enter` download to place `/sleep.bmp` on the device. Those plugin, sleep-screen, HTTP, and grayscale BMP surfaces are in CrossPoint stable. Phases 0–1 deliver sleep-screen snapshots, stamped `Updated HH:MM`. Snapshot `Command` shows last-rendered time plus that stamp. Snapshot `Focus` shows the focus target and session summary plus that stamp. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
 
-Step 0, before renderer lock-in: serve a static BMP over HTTPS and confirm whether the new `/sleep.bmp` appears on the same sleep cycle or the next one; and display a 4-level gray-ramp BMP to confirm whether CrossPoint maps standard gray values or passes raw levels.
+Step 0, before renderer lock-in: confirm whether the new `/sleep.bmp` appears on the same sleep cycle or the next one; display a 4-level gray-ramp BMP; and record whether the sleep-screen download verifies HTTPS certificates. If the image appears only on the next cycle, Phase 1 acceptance says the newly rendered frame is queued and becomes visible after the following sleep.
 
 ## User scenarios and testing
 
@@ -37,7 +37,7 @@ The owner puts a supported CrossPoint reader to sleep on the desk. The reader jo
 
 **Acceptance Scenarios**:
 
-1. **Given** a rendered BMP matching the registered device’s profile size and a valid per-device pull token, **When** the device enters sleep with battery ≥ 20% and a saved network in range, **Then** `/sleep.bmp` is replaced and the CUSTOM sleep screen shows that frame. Step 0 records whether that happens on the same sleep cycle or the next one.
+1. **Given** a rendered BMP matching the registered device’s profile size and a valid per-device pull token, **When** the device enters sleep with battery ≥ 20% and a saved network in range, **Then** `/sleep.bmp` is replaced. If Step 0 recorded same-cycle display, the CUSTOM sleep screen shows that frame on this sleep. If Step 0 recorded next-cycle display, this sleep stores the frame and the following sleep shows it.
 2. **Given** the device is on a Wi-Fi network other than the host LAN, **When** it sleeps, **Then** it still fetches the frame through the Funnel HTTPS URL.
 3. **Given** the Funnel token is wrong or the host is down, **When** the device sleeps, **Then** the previous `/sleep.bmp` remains and the reader still enters sleep.
 4. **Given** an ESP32-C3 profile such as `xteink-x4`, **When** the same sleep pull runs, **Then** the frame appears without requiring PSRAM or a firmware fork.
@@ -64,7 +64,7 @@ The owner runs a CLI on a tailnet machine to select a registered device, render 
 
 ### User Story 3 — Agent controls the dock over MCP (Priority: P2)
 
-An MCP client on the tailnet calls `dock_render`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_refresh` to drive the same control plane as the CLI. Each tool accepts an optional `device_id` and defaults to the primary registered device.
+An MCP client on the tailnet calls the dock tools to drive the same control plane as the CLI. Each tool accepts an optional `device_id` and defaults to the primary registered device. Layout content is a caller-supplied structured payload persisted in the local state store. The daemon does not scrape external sources.
 
 **Why this priority**: Agent-driven ambient status and art are core to the product, after a human can already operate the host.
 
@@ -72,7 +72,7 @@ An MCP client on the tailnet calls `dock_render`, `dock_set_image`, `dock_playli
 
 **Acceptance Scenarios**:
 
-1. **Given** MCP is published with `tailscale serve` on HTTPS 443 only, **When** a tailnet client lists tools, **Then** the five dock tools are present with documented schemas that accept `device_id`.
+1. **Given** MCP is published with `tailscale serve` on HTTPS 8443 only, **When** a tailnet client lists tools, **Then** the dock, layout, and device-management tools are present with documented schemas that accept `device_id`.
 2. **Given** a public Funnel hostname, **When** a client off the tailnet requests the MCP path, **Then** the request does not reach the MCP server.
 3. **Given** `dock_playlist` with an ordered list of layouts or images, **When** `dock_refresh` or a scheduled tick runs, **Then** the frame store advances according to the playlist policy.
 
@@ -88,7 +88,7 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 
 **Acceptance Scenarios**:
 
-1. **Given** a registered `xteink-x4-pro` device whose `panel_variant` is `uc8279`, **When** `AI Art` is rendered in portrait, **Then** the BMP matches that profile’s portrait size and uses gray levels 0/43/125/255 with dithering. A default X4 Pro reference device uses `ssd1677` and levels 0/89/204/255.
+1. **Given** a registered `xteink-x4-pro` device whose `panel_variant` is `uc8279` and no `gray_levels` override, **When** `AI Art` is rendered in portrait, **Then** the BMP matches that profile’s portrait size and uses the `uc8279` palette-table levels 0/43/125/255 with dithering. A default X4 Pro reference device uses `ssd1677` and table levels 0/89/204/255 unless Step 0 stores a `Device.gray_levels` override.
 2. **Given** a landscape orientation on an 800×480 native panel, **When** `Command` is rendered, **Then** the BMP is 800×480.
 3. **Given** profile `xteink-x3`, **When** `Focus` is rendered, **Then** the BMP is 528×792 in portrait.
 4. **Given** 1-bit fast mode, **When** `Focus` is rendered, **Then** the BMP is 1-bit and still profile-sized.
@@ -103,8 +103,9 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 - BMP larger than 1 MB: firmware rejects the download; host MUST refuse to publish such a file.
 - Plugins setting disabled: `sleep.enter` never runs; setup docs MUST call this out.
 - CUSTOM sleep mode not selected: `/sleep.bmp` may be ignored; setup docs MUST require CUSTOM sleep.
-- Token leaked via URL query string in logs: host logs MUST redact the token.
-- Unverified TLS: stock CrossPoint’s outbound HTTPS plugin does not verify certificates. An active on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets. Phase 2 `dessen` HTTPS certificate checks are confirmed during Phase 2 bring-up.
+- Token in the path URL appears in logs: host logs MUST redact the token.
+- Sleep-pull TLS: CrossPoint 2.1.0 and current `develop` `src/network/HttpDownloader.cpp` call `setInsecure()`. Step 0 MUST record whether the sleep-screen download uses that unverified path or a path that checks the certificate. If the pull is unverified, the endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.
+- Next-cycle sleep image: if Step 0 records that a fresh `/sleep.bmp` appears only on the following sleep, status and acceptance MUST describe the frame as queued until that next sleep.
 - UC8279-class ghosting: frames MUST remain readable after a full refresh.
 - Sleep-image rotation differs from host raster orientation: record the actual panel result per profile and adjust the pipeline.
 - Unknown `device_id`: CLI and MCP MUST reject the request rather than falling back to a hardcoded X4 Pro size.
@@ -116,24 +117,28 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 ### Functional requirements
 
 - **FR-001**: Host MUST resolve a `Device`, load its `DeviceProfile`, and rasterize dock content to that profile’s width and height for the device orientation, then encode an uncompressed BMP under 1 MB.
-- **FR-002**: Host MUST dither using the gray levels for the device’s `panel_variant`.
+- **FR-002**: Host MUST dither using `Device.gray_levels` when that override is set; otherwise it MUST use the palette table keyed by `Device.panel_variant`.
 - **FR-003**: Host MUST offer optional 1-bit fast mode.
 - **FR-004**: Host MUST store each device’s current frame and metadata (device id, profile id, layout, orientation, panel variant, hash, timestamps).
-- **FR-005**: Host MUST serve each device’s current frame over HTTP GET, suitable for `tailscale funnel` on a port other than the MCP `serve` port.
-- **FR-006**: Funnel frame GET MUST require a per-device bearer token, map that token to one registered `Device`, and reject unauthenticated requests with 401.
+- **FR-005**: Host MUST serve each device’s current frame over HTTP GET on the Funnel listener, published with `tailscale funnel` on HTTPS 443, separate from the MCP `serve` listener on HTTPS 8443.
+- **FR-006**: Funnel frame GET MUST use `/d/{device_id}/{token}/frame.bmp`, map that path token to one registered `Device`, and reject unauthenticated requests with 401.
 - **FR-007**: Funnel MUST expose a read-only surface. Write methods MUST be rejected.
 - **FR-008**: MCP and CLI MUST be reachable on the tailnet and MUST NOT be published on Funnel.
 - **FR-009**: Repository MUST include an SD plugin with `device.json` `sleep.enter` download to `/sleep.bmp`.
 - **FR-010**: Plugin config MUST hold the Funnel base URL and that device’s pull token without committing secrets.
-- **FR-011**: CLI MUST support render, set-image, playlist, status, and refresh operations, each scoped by `device_id` and defaulting to the primary registered device.
-- **FR-012**: MCP server MUST implement streamable HTTP and tools `dock_render`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_refresh`.
-- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, and `Agent Feed` using the structure in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md).
-- **FR-014**: Each core layout MUST render for the orientations declared by the active profile.
-- **FR-015**: Failed device downloads MUST leave the previous `/sleep.bmp` in place (firmware stages the transfer; host MUST NOT publish partial files).
-- **FR-016**: `dock_status` MUST report enough state for an operator to know what the next sleep should show, including device id and profile id.
-- **FR-017**: Renderer, layout engine, and HTTP/MCP APIs MUST NOT hardcode 480×800 or the X4 Pro as the only geometry.
-- **FR-018**: Layouts MUST reflow for matrix sizes including 480×800, 800×480, 528×792, 552×768, and 768×552.
-- **FR-019**: Phase 0–1 MUST run on CrossPoint Reader latest stable release forward, including ESP32-C3 devices without PSRAM.
+- **FR-011**: CLI MUST support render, set-image, set-layout, update-widget, playlist, status, and refresh operations, each scoped by `device_id` and defaulting to the primary registered device.
+- **FR-012**: MCP server MUST implement streamable HTTP and tools `dock_render`, `dock_set_image`, `dock_set_layout`, `dock_update_widget`, `dock_playlist`, `dock_status`, and `dock_refresh`.
+- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, and `Agent Feed` using the snapshot-mode structure in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md). Snapshot `Command` MUST show last-rendered time. Snapshot `Focus` MUST show the focus target and session summary.
+- **FR-014**: Phase 0–1 frames MUST render an `Updated HH:MM` stamp. Snapshot layouts MUST NOT present a live ticking clock or a live Pomodoro countdown.
+- **FR-015**: Each core layout MUST render for the orientations declared by the active profile.
+- **FR-016**: Failed device downloads MUST leave the previous `/sleep.bmp` in place (firmware stages the transfer; host MUST NOT publish partial files).
+- **FR-017**: `dock_status` MUST report enough state for an operator to know what the next sleep should show, including device id and profile id. If Step 0 recorded next-cycle display, status MUST say the new frame is queued for the following sleep.
+- **FR-018**: Renderer, layout engine, and HTTP/MCP APIs MUST NOT hardcode 480×800 or the X4 Pro as the only geometry.
+- **FR-019**: Layouts MUST reflow for matrix sizes including 480×800, 800×480, 528×792, 552×768, and 768×552.
+- **FR-020**: Phase 0–1 MUST run on CrossPoint Reader latest stable release forward, including ESP32-C3 devices without PSRAM.
+- **FR-021**: CLI and MCP MUST register, update, and remove a `Device`; set the primary device; and rotate or revoke a device’s pull token. Exactly one registered device MUST have `is_primary: true`.
+- **FR-022**: Layout payloads MUST be caller-supplied structured data persisted in the local state store. The host daemon MUST NOT scrape external sources.
+- **FR-023**: The repository MUST scaffold all 11 current CrossPoint targets as `DeviceProfile` files marked `upstream-documented` until a physical unit of that model is tested.
 
 ### Non-functional requirements
 
@@ -149,7 +154,7 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 ### Key entities
 
 - **DeviceProfile**: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect`, `verification_status`.
-- **Device**: `device_id`, `profile_id`, `panel_variant`, `orientation`, `pull_token`, and a per-device frame slot.
+- **Device**: `device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, `pull_token`, and a per-device frame slot.
 - **Frame**: Current BMP bytes plus metadata (device id, profile id, layout id, orientation, panel variant, mode, hash, rendered_at).
 - **Playlist**: Ordered entries (layout or image), current index, advance policy, scoped to a device.
 - **Plugin config**: Funnel base URL and that device’s pull token, optional orientation hint.
@@ -157,21 +162,21 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 
 ## Success criteria
 
-- **SC-001**: On a reference CrossPoint stable reader, a sleep cycle on a non-LAN Wi-Fi network replaces the sleep screen with the host frame.
-- **SC-002**: Unauthenticated Funnel GET returns 401; authenticated GET returns the current BMP.
-- **SC-003**: MCP tool list and CLI help both expose the five control operations and a device selector.
-- **SC-004**: Four layouts produce correctly sized BMPs for at least two profiles with different resolutions, using each profile’s palette.
+- **SC-001**: On a reference CrossPoint stable reader, a sleep on a non-LAN Wi-Fi network fetches the host frame. The sleep screen shows that frame on the cycle Step 0 recorded: the same sleep, or the following sleep.
+- **SC-002**: Unauthenticated Funnel GET returns 401; a GET of `/d/{device_id}/{token}/frame.bmp` with the matching token returns the current BMP.
+- **SC-003**: MCP tool list and CLI help both expose the control, layout, and device-management operations and a device selector.
+- **SC-004**: Four layouts produce correctly sized BMPs for at least two profiles with different resolutions, using each device’s `gray_levels` override or the palette keyed by `panel_variant`.
 - **SC-005**: Hardware verification checklist in this spec is filled in for the reference unit and stored with the milestone notes.
 - **SC-006**: A failed pull (bad token or host offline) leaves the previous sleep image visible.
-- **SC-007**: A C3 profile can complete the Phase 0 pull path on paper from the architecture; on-device C3 confirmation is recorded when a unit is available.
+- **SC-007**: A C3 profile completes the Phase 0 pull path in [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) or [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu), or on a physical C3 unit. A paper-only architecture note does not satisfy this criterion. Simulator success does not mark the profile `hardware-verified`.
 
 ## Out of scope
 
-- Phase 2 live dock. That later phase is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app on a CrossPoint build that includes the `dessen` runtime, not a firmware fork. Timer-wake support is an open Phase 2 check against `dessen` `abi/freeink.api`.
+- Phase 2 live dock. That later phase is a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app on a CrossPoint build that includes the `dessen` runtime, not a firmware fork. Timer-wake support and 4-level grayscale drawing in `dessen` / XPUI are open Phase 2 checks.
 - Native Tailnet client on device. The current `dessen` ABI has no Tailnet client; Phase 2 keeps Funnel HTTPS pull.
 - Firmware fork of any kind.
 - On-device HTML/SVG rendering.
-- Multi-device fleets and per-device playlists (profiles themselves are in scope).
+- Multi-device fleets beyond per-device frame slots and per-device playlists. Each registered device keeps its own playlist.
 - Public MCP or unauthenticated frame URLs.
 - Stock CrossPoint dashboard features.
 - Boards CrossPoint does not yet fully support.
@@ -190,11 +195,11 @@ The owner selects `Command`, `AI Art`, `Focus`, or `Agent Feed` and views it in 
 Record answers in milestone M0 notes before declaring Phase 0 complete. Start with the X4 Pro reference profile; repeat the geometry and sleep-image checks for each additional profile as units become available.
 
 1. Exact CrossPoint stable version / git describe on the unit.
-2. Panel controller probed at boot, stored as `Device.panel_variant`, and observed gray levels. Step 0 also compares a gray-ramp BMP (`0, 85, 170, 255` versus measured panel levels) to see whether firmware maps standard BMP grays or passes raw levels.
+2. Panel controller probed at boot, stored as `Device.panel_variant`, and gray levels observed on that unit. Step 0 also compares a gray-ramp BMP (`0, 85, 170, 255` versus the palette-table levels for that controller) to see whether firmware maps standard BMP grays or passes raw levels.
 3. Intended dock orientation and how `/sleep.bmp` is rotated on the panel.
 4. `power_detect` behavior at full charge, where the profile has a charge line (X4 Pro GPIO21 STAT).
-5. Whether CUSTOM sleep + plugin download shows the new BMP on the same sleep cycle or the next one. This is a Step 0 check.
-6. Whether outbound HTTPS to the Funnel hostname succeeds on the stable build in use. The plugin does not verify TLS certificates, so an on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
+5. Whether CUSTOM sleep + plugin download shows the new BMP on the same sleep cycle or the next one. This is a Step 0 check. The next-cycle branch changes Phase 1 acceptance as described above.
+6. Whether the sleep-screen plugin download verifies the Funnel HTTPS certificate. CrossPoint 2.1.0 and current `develop` `HttpDownloader.cpp` call `setInsecure()`. Record the sleep-pull outcome plainly: verified, or unverified.
 7. Measured sleep-drain timing on the owner’s Wi-Fi (join + download vs 10 s / 15 s budgets).
 8. Frontlight, touch, and Home-pad behavior while the sleep image is showing, when the profile has those inputs (informational for Phase 2).
 9. Whether the same plugin install steps work on a second profile with a different resolution.
