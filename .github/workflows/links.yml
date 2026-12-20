@@ -1,0 +1,31 @@
+name: Links
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Offline: check only links between files in this repository, including
+      # heading anchors. Each fact has one home and other documents link to it,
+      # so a broken anchor is a lost fact.
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline
+            --include-fragments
+            --no-progress
+            README.md
+            ROADMAP.md
+            AGENTS.md
+            'docs/**/*.md'
+            'specs/**/*.md'
+            '.specify/memory/*.md'
+          fail: true
