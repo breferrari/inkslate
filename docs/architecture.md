@@ -44,6 +44,7 @@ flowchart LR
 | `width`, `height`, `orientations` | Logical raster size for each supported orientation |
 | `sleep_screen_size` | Exact `width` and `height` the sleep screen draws; the renderer does not guess this |
 | `panel_controllers` | Controllers this model may probe, for example `ssd1677`, `uc8179`, `uc8279` |
+| `default_panel_variant` | Controller assumed for a new `Device` until the unit is probed |
 | `inputs` | Touch, buttons-only, tilt, named keys |
 | `has_frontlight`, `has_rtc` | Optional overlays and toggles |
 | `power_detect` | `vbus`, `stat`, `pmic`, or `none` |
@@ -58,11 +59,12 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 | `device_id` | Stable id for one registered reader |
 | `profile_id` | Hardware model this unit belongs to |
 | `panel_variant` | Controller probed on this unit, for example `ssd1677`, `uc8179`, or `uc8279` |
-| `gray_levels` | Optional host-side perceptual levels used while dithering; otherwise the table keyed by `panel_variant`. Not written into the BMP palette |
+| `gray_levels` | Optional host-side perceptual levels used while dithering; otherwise the table keyed by `profile_id` and `panel_variant`. Not written into the BMP palette |
 | `orientation` | `portrait`, `landscape-cw`, or `landscape-ccw` |
 | `is_primary` | True for exactly one registered device; the default tool target |
 | `pull_token` | Per-device Funnel secret; maps the read-only frame pull to this `Device` |
-| `action_token` | Phase 2 secret for the signed action POST; separate from `pull_token` |
+| `action_token` | Phase 2 path token that routes the action POST; separate from `pull_token` |
+| `action_secret` | Phase 2 HMAC key for presses and interactive frames; stored on the SD card and never sent over the network |
 | frame slot | This unit’s latest BMP and metadata |
 
 Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame. Exactly one registered device has `is_primary: true`.
@@ -212,7 +214,9 @@ Phase 2 keeps full layout rendering on the host and adds two device primitives.
 
 **Phase 2B, Declarative Macropad.** The host renders a grid of labeled, stateful keys and returns the action map for the active page. Touch readers use 2×3 or 3×4 targets. Button-only readers use a soft-key label row, and page keys change macropad pages. Agent Approvals is the flagship page. The same grid covers media transport, task triage, home or lab toggles, meeting quick replies, and habit check-ins.
 
-**Action channel.** `GET /d/{device_id}/{pull_token}/frame.bmp` stays read-only. Actions use `POST /d/{device_id}/{action_token}/action` with a distinct per-device `action_token`. The body carries `action_id`, a strictly increasing counter, and device context. The device signs the request with HMAC-SHA256 using a per-device secret. The host rejects a reused counter, a bad signature, or an `action_id` that is not on the device’s active page. An undeclared id returns `403`. The app inverts the pressed tile at once, then replaces it with the host’s next state frame.
+**Action channel.** `GET /d/{device_id}/{pull_token}/frame.bmp` stays read-only. Actions use `POST /d/{device_id}/{action_token}/action` with a distinct per-device `action_token`. The body carries `action_id`, a strictly increasing counter, and device context. The device signs the request with HMAC-SHA256 using the per-device `action_secret`, which is distinct from both tokens and never transmitted. The host rejects a reused counter, a bad signature, or an `action_id` that is not on the device’s active page. An undeclared id returns `403`. The app inverts the pressed tile at once, then replaces it with the host’s next state frame.
+
+Every interactive frame and its action map carry an HMAC-SHA256 tag under the same `action_secret`. The app verifies the tag before it draws the page or enables a key, so an on-path attacker cannot show one prompt while the host is asking about another. A frame that fails the check is not shown as interactive.
 
 Latency on Wi-Fi and e-ink is about 0.5–3 seconds: suitable for approvals, deploys, toggles, and media, and unsuitable for push-to-talk or rhythmic input. `dessen` does not expose USB or Bluetooth HID keyboard mode. Workstation keystrokes go through a tiny optional tailnet helper. Frame integrity prevents substitution. It does not prevent reading, so personal calendar and message previews are best kept on trusted networks.
 
@@ -243,7 +247,7 @@ Path A ships first. Phase 2 reuses that pull path from inside the `dessen` app.
 
 ```mermaid
 flowchart TD
-  Src["HTML, SVG, or caller-supplied image"]
+  Src["Layout payload or caller-supplied image"]
   Profile["Registered Device and profile"]
   Raster["Rasterize to profile width x height"]
   Gray["Convert to grayscale"]
@@ -264,7 +268,7 @@ flowchart TD
 **Pipeline rules:**
 
 - Compose at the registered device’s orientation and the profile’s pixel size.
-- Default mode is calibrated grayscale with dithering. Use `Device.gray_levels` when set; otherwise use the perceptual table keyed by `panel_variant`. Encode the result as a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size.
+- Default mode is calibrated grayscale with dithering. Use `Device.gray_levels` when set; otherwise use the perceptual table keyed by `profile_id` and `panel_variant`. Encode the result as a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size.
 - Compose at the logical orientation size. Rotate 90° into `sleep_screen_size` only when the chosen orientation differs from that size, using `landscape-cw` or `landscape-ccw`.
 - 1-bit fast mode is optional, intended for high-contrast text (`Command`, `Focus`).
 - Encode an uncompressed 2-bit BMP. Keep the file under the 1 MB plugin download cap. A 480×800 2-bit BMP is about 96 KB plus headers. Larger panels such as EEGO A4 still need a size check against the 1 MB cap.
@@ -329,5 +333,5 @@ Funnel responses for a bad or missing token return 401 with an empty body. The p
 | Phase | Architecture slice |
 | --- | --- |
 | 0 | Rust Cargo workspace, three Step 0 hardware checks, all 11 starter profiles, Device registry, host renderer, per-device frame store, Funnel GET on 443, SD plugin `sleep.enter` on CrossPoint stable |
-| 1 | Tailnet MCP + CLI on 8443 keyed by `device_id`, CLI-only device management, caller-supplied layout payloads, four sleep-snapshot layouts with `MMM DD · HH:MM` where the stamp applies, calibrated dither, status |
+| 1 | Tailnet MCP + CLI on 8443 keyed by `device_id`, CLI-only device management, caller-supplied layout payloads, five sleep-snapshot layouts with `MMM DD · HH:MM` where the stamp applies, calibrated dither, status |
 | 2 | Live dock, preferably a `dessen` `/plugins/` app; Funnel HTTPS pull; timer-wake, stay-awake, and 4-level grayscale drawing confirmed; phase closes only with a working live dock |

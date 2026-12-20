@@ -1,0 +1,8 @@
+# Rust build output
+/target/
+
+# Device config with a pull token
+/plugins/inkslate/config.json
+
+# Local runtime state, if a data directory is pointed inside the checkout
+/data/

@@ -416,7 +416,15 @@
       const font = "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
       text(c, title, Math.round(16 * s), Math.round(32 * s), font);
       let right = w - Math.round(16 * s);
-      text(c, "▮▮▮▯", right, Math.round(32 * s), font, "right");
+      // Battery drawn as bars, not glyphs, so its width does not depend on a fallback font.
+      const barW = Math.round(6 * s), barH = Math.round(13 * s), barGap = Math.round(3 * s);
+      const barTop = Math.round(32 * s) - barH + 1;
+      for (let i = 0; i < 4; i++) {
+        const bx = right - (4 - i) * barW - (3 - i) * barGap;
+        c.fillStyle = ink();
+        if (i < 3) c.fillRect(bx, barTop, barW, barH);
+        else { c.lineWidth = Math.max(1, Math.round(1.5 * s)); c.strokeStyle = ink(); c.strokeRect(bx + 0.5, barTop + 0.5, barW - 1, barH - 1); }
+      }
       right -= Math.round(58 * s);
       if (state.frontlight) {
         const glyph = state.tint === "off" ? "FL OFF" : state.tint === "warm" ? "FL WARM" : "FL COOL";
@@ -442,7 +450,7 @@
       if (state.snapshot) {
         if (landscape) {
           const colW = Math.round(w * 0.40);
-          text(c, "SUN 20 DEC", pad, top + Math.round(52 * s), "700 " + Math.round(28 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "DESK BRIEF", pad, top + Math.round(52 * s), "700 " + Math.round(28 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
           text(c, "UPDATED", pad, top + Math.round(92 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
           text(c, "Dec 20 · 14:32", pad, top + Math.round(122 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
           wrap(c, "Release review at 22:00. CI 18/18 on main.", pad, top + Math.round(168 * s), colW - pad, Math.round(24 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");

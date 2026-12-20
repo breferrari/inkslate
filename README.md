@@ -1,6 +1,6 @@
 # inkslate
 
-**inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, and Raspberry Pi. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
+**inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
 ## Preview
 

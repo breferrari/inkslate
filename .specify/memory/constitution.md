@@ -1,8 +1,8 @@
 # inkslate Constitution
 
-**Version**: 1.4.0  
+**Version**: 1.5.0  
 **Ratified**: 2026-12-20  
-**Amended**: 2026-12-20  
+**Amended**: 2026-12-21  
 **Status**: Binding
 
 inkslate is an open-source smart dock display platform for every device supported by CrossPoint Reader. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader. The Xteink X4 Pro is one reference profile. These principles govern every spec, plan, and implementation. A change that violates a principle requires an explicit constitution amendment before it lands.
@@ -15,6 +15,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.2.0** (2026-12-20): Split shared model specs (`DeviceProfile`) from per-unit records (`Device`). A `Device` carries `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, pull token, and frame slot. APIs accept optional `device_id` and default to the primary registered device. Profile `verification_status` is `upstream-documented` until a physical unit is tested, then `hardware-verified`.
 - **1.3.0** (2026-12-20): Keep durable principles here. Move ports, the frame URL path, Command layout fields, and Phase 2 runtime exclusivity into decisions, architecture, and the plan. Full layout composition stays on the host. Device and token management stay on the operator CLI. Phase 2 prefers `Free-Ink/dessen` and may use a recorded fallback if that runtime stalls.
 - **1.4.0** (2026-12-20): The sleep-frame contract is a native-palette BMP at the sleep screen’s exact size, so CrossPoint can draw it on the fast path. `Device.gray_levels` is a host-side perceptual model used while dithering, not the BMP palette. Phase 2 still prefers `Free-Ink/dessen`, and a documented firmware-fork fallback is allowed through an ADR if that runtime stalls or cannot expose the required syscalls.
+- **1.5.0** (2026-12-21): Interactive pages MUST verify frame and action-map integrity, and action signing keys MUST NOT travel in a URL. The gray-level table is keyed by `profile_id` and `panel_variant`, because upstream drivers report measured levels per board. Adds `sleep_screen_size` to the required `DeviceProfile` fields. Records the host stack lock to Rust under principle V.
 
 ## Core Principles
 
@@ -24,7 +25,7 @@ Every supported panel is e-ink. Updates are glanceable and measured in minutes. 
 
 - Dock frames MUST be designed for still, high-contrast layouts that remain readable after a full refresh.
 - The host and any later device runtime MUST schedule periodic full refreshes to clear ghosting. UC8279-class panels are especially sensitive (see CrossPoint issue #4154).
-- Default output MUST be panel-calibrated grayscale with ordered or Floyd–Steinberg dithering. Use the registered `Device.gray_levels` override when present; otherwise use the palette table keyed by `Device.panel_variant`. Those levels are a host-side perceptual model of how the panel shows the four native grays. They MUST NOT be written into the BMP palette.
+- Default output MUST be panel-calibrated grayscale with ordered or Floyd–Steinberg dithering. Use the registered `Device.gray_levels` override when present; otherwise use the palette table keyed by `profile_id` and `panel_variant`. Those levels are a host-side perceptual model of how the panel shows the four native grays. They MUST NOT be written into the BMP palette.
 - The served sleep frame MUST be a 2-bit BMP, or an indexed BMP whose palette is `0/85/170/255`, at the exact size the sleep screen draws. That native palette is what lets CrossPoint take the direct-draw fast path.
 - A 1-bit fast mode MAY be offered for text-heavy frames. It MUST remain optional and MUST NOT replace the calibrated grayscale path as the default for art and mixed layouts.
 - Partial or fast updates, when used later, MUST still yield to a full refresh on a documented cadence.
@@ -56,6 +57,7 @@ The dock MUST work on any Wi-Fi network. Placement of the device and the home se
 - Pull credentials MUST be treated as bearer secrets, rotated per device, and kept out of logs, agent context, and public READMEs.
 - Device registration, primary-device selection, removal, and token rotation MUST stay on the operator CLI. They MUST NOT be MCP tools.
 - Phase 1 relies on unverified HTTPS plus a high-entropy path token. Frames MUST NOT carry sensitive secrets. Phase 2 MAY add frame-integrity verification with a shared secret. Verified TLS is not assumed to appear automatically.
+- Any page that offers actions MUST verify the integrity of its frame and action map with a per-device secret before it is shown as interactive. Action presses MUST be signed with a per-device secret that is never placed in a URL or sent over the network, and MUST carry a replay counter.
 - Phase 2 keeps the public pull path. inkslate MUST NOT fork CrossPoint to add a Tailnet client on the reader.
 
 **Rationale:** Every CrossPoint reader already joins ordinary Wi-Fi and can HTTPS GET. Tailscale gives the host a stable private control plane and a narrow public pull URL.
@@ -100,6 +102,7 @@ A `DeviceProfile` MUST include shared model specs:
 | `mcu` | `esp32-c3`, `esp32-s3`, or `esp32-c61` |
 | `has_psram` | Whether the board has PSRAM |
 | `width`, `height` | Pixel size for the default orientation |
+| `sleep_screen_size` | Exact size the sleep screen draws; the served frame matches it |
 | `orientations` | Supported orientations and their pixel sizes |
 | `panel_controllers` | Controllers this model may probe |
 | `inputs` | Touch, buttons-only, tilt, and named keys |
@@ -115,7 +118,7 @@ A registered `Device` MUST include per-unit fields:
 | `device_id` | Stable id for one reader |
 | `profile_id` | Model this unit belongs to |
 | `panel_variant` | Controller probed on this unit |
-| `gray_levels` | Optional host-side perceptual levels; otherwise the table keyed by `panel_variant`. Not the BMP palette |
+| `gray_levels` | Optional host-side perceptual levels; otherwise the table keyed by `profile_id` and `panel_variant`. Not the BMP palette |
 | `orientation` | Dock orientation for this unit’s frame |
 | `is_primary` | True for exactly one registered device |
 | `pull_token` | Per-device pull secret |

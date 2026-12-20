@@ -157,7 +157,7 @@ CrossPoint Lyra-inspired, high-contrast e-ink:
 
 ## Dithering & Panels
 
-UI and text frames use `BAYER_4X4` ordered dithering, quantized to `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served BMP still uses native levels `0/85/170/255`. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
+UI and text frames use `BAYER_4X4` ordered dithering, quantized to `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. The served BMP still uses native levels `0/85/170/255`. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
 
 ```text
 BAYER_4X4 = [
@@ -170,11 +170,11 @@ BAYER_4X4 = [
 
 | Palette | Gray levels | Notes |
 | --- | --- | --- |
-| `SSD1677` | `[0, 89, 204, 255]` | X4 Pro; SDK measured table |
-| `UC8179` | `[0, 60, 179, 255]` | Darker than SSD1677 |
-| `UC8279` | `[0, 43, 125, 255]` | Darker mid-tones. Schedule periodic full refresh for ghosting mitigation |
-| `UC8279C` | `[0, 87, 168, 255]` | EEGO A4; SDK measured table |
-| `SE0400NQW47` | `[0, 92, 199, 255]` | Onyx Picco; SDK measured table |
+| `SSD1677` on X4 Pro | `[0, 89, 204, 255]` | SDK measured table. Other SSD1677 boards use even spacing |
+| `UC8179` on X4 Pro and X4 Classic | `[0, 60, 179, 255]` | Darker than SSD1677 |
+| `UC8279` on X4 Pro and X4 Classic | `[0, 43, 125, 255]` | Darker mid-tones. Schedule periodic full refresh for ghosting mitigation |
+| `UC8279C` on EEGO A4 | `[0, 87, 168, 255]` | SDK measured table |
+| `SSD2677` on Onyx Picco | `[0, 92, 199, 255]` | SDK measured table, panel SE0400NQW47 |
 | `1-bit fast` | `[0, 255]` | Optional high-contrast path for `Command` and `Focus` |
 
 Defaults come from the Free-Ink SDK table. A per-unit override comes from photographing the four-band gray chart and running `gray_levels.py`. Unmeasured boards stay on even spacing until that measurement. Do not reuse one board’s levels as a silent default for another controller.

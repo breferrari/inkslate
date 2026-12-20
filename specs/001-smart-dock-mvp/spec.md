@@ -117,6 +117,9 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - Plugins setting disabled: `sleep.enter` never runs; setup docs MUST call this out.
 - CUSTOM sleep mode not selected: `/sleep.bmp` may be ignored; setup docs MUST require CUSTOM sleep.
 - **Sleep Screen Cover Filter** other than **None**: firmware applies a contrast or inverted filter instead of the panel’s four gray levels. Setup docs MUST require **None**.
+- Failed pull (bad token, host down, non-2xx answer): firmware keeps `sleep.enter` in the plugin outbox and replays it on later sleeps and Wi-Fi connects. A backlog can spend the four-operation drain budget shared with other plugins, and downloads the same frame up to four times once the host is back. The host MUST answer `200` with a placeholder frame when no frame exists yet, and setup docs MUST describe the replay.
+- Plugin copied without a restart: the subscription table is rebuilt only at boot, so `sleep.enter` does not fire. Setup docs MUST require a restart after install.
+- **Quick Resume on Auto-Sleep** enabled: an inactivity sleep keeps the last screen and skips `/sleep.bmp`. Setup docs MUST require it off.
 - Token in the path URL appears in logs: host logs MUST redact the token.
 - Sleep-pull TLS: plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on that unverified HTTPS plus a high-entropy path token. The endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.
 - UC8279-class ghosting: frames MUST remain readable after a full refresh.
@@ -131,7 +134,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 ### Functional requirements
 
 - **FR-001**: Host MUST resolve a `Device`, load its `DeviceProfile`, and rasterize dock content to the logical size for `Device.orientation` (`portrait`, `landscape-cw`, or `landscape-ccw`). The served BMP MUST match `DeviceProfile.sleep_screen_size`. The host MUST rotate 90° only when the logical size differs from `sleep_screen_size`, using the direction named by the orientation. The host MUST then encode an uncompressed BMP under 1 MB.
-- **FR-002**: Host MUST dither using `Device.gray_levels` when that override is set; otherwise it MUST use the perceptual table keyed by `Device.panel_variant`. Those levels model how the panel displays the four native grays. The served BMP MUST be 2-bit, or indexed with palette `0/85/170/255`, at the exact sleep-screen size. Driver levels MUST NOT be written into the BMP palette.
+- **FR-002**: Host MUST dither using `Device.gray_levels` when that override is set; otherwise it MUST use the perceptual table keyed by `profile_id` and `panel_variant`. Those levels model how the panel displays the four native grays. The served BMP MUST be 2-bit, or indexed with palette `0/85/170/255`, at the exact sleep-screen size. Driver levels MUST NOT be written into the BMP palette.
 - **FR-003**: Host MUST offer optional 1-bit fast mode.
 - **FR-004**: Host MUST store each device’s current frame and metadata (device id, profile id, layout, orientation, panel variant, hash, timestamps).
 - **FR-005**: Host MUST serve each device’s current frame over HTTP GET on the Funnel listener, published with `tailscale funnel` on HTTPS 443, separate from the MCP `serve` listener on HTTPS 8443.
@@ -158,7 +161,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 
 ### Non-functional requirements
 
-- **NFR-001**: Frame updates are glanceable. The MVP refresh trigger is device sleep, measured in minutes or longer.
+- **NFR-001**: Frame updates are glanceable. The MVP refresh trigger is device sleep, measured in minutes or longer. In Phases 0–1 the dock refreshes on every manual sleep and every inactivity auto-sleep, and at no other time. Stock CrossPoint deep sleep has no timer wake.
 - **NFR-002**: Default visual path is calibrated grayscale. 1-bit is optional.
 - **NFR-003**: Device remains a CrossPoint reader. MVP requires no firmware flash beyond a current stable CrossPoint install.
 - **NFR-004**: Device pull works on any Wi-Fi that can reach the Funnel hostname.
@@ -390,7 +393,7 @@ Output: an array of `{ "device_id", "profile_id", "panel_variant", "orientation"
 - **SC-001**: On a reference CrossPoint stable reader, a sleep on a non-LAN Wi-Fi network fetches the host frame over Funnel HTTPS 443. The sleep screen shows that frame on the same sleep.
 - **SC-002**: Unauthenticated Funnel GET returns 401; a GET of `/d/{device_id}/{token}/frame.bmp` with the matching token returns the current BMP and does not change playlist state.
 - **SC-003**: MCP tool list exposes `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. CLI help exposes those operations plus `inkslate device add|list|set-primary|remove|rotate-token`. MCP does not expose device or token mutation.
-- **SC-004**: Five layouts, including `Now Playing`, produce correctly sized native-palette BMPs for at least two profiles with different resolutions, dithered with each device’s `gray_levels` override or the perceptual table keyed by `panel_variant`.
+- **SC-004**: Five layouts, including `Now Playing`, produce correctly sized native-palette BMPs for at least two profiles with different resolutions, dithered with each device’s `gray_levels` override or the perceptual table keyed by `profile_id` and `panel_variant`.
 - **SC-005**: Hardware verification checklist in this spec is filled in for the reference unit and stored with the milestone notes.
 - **SC-006**: A failed pull (bad token or host offline) leaves the previous sleep image visible.
 - **SC-007**: [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) or [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verifies C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. A paper-only architecture note does not satisfy this criterion. Simulator success does not mark the profile `hardware-verified`.

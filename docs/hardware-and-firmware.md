@@ -12,7 +12,7 @@ Verification labels:
 
 Every hardware model is described with:
 
-`id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect` (`vbus` / `stat` / `pmic` / `none`), `verification_status` (`hardware-verified` or `upstream-documented`).
+`id`, `name`, `mcu`, `has_psram`, `width`, `height`, `sleep_screen_size`, `orientations`, `panel_controllers`, `default_panel_variant`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect` (`vbus` / `stat` / `pmic` / `none`), `verification_status` (`hardware-verified` or `upstream-documented`).
 
 ## Device fields
 
@@ -20,7 +20,7 @@ Every registered reader is described with:
 
 `device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, `pull_token`, and its own frame slot.
 
-`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Host dithering uses `Device.gray_levels` when set; otherwise it uses the perceptual table keyed by `panel_variant`. Those levels are not written into the BMP palette. Exactly one registered device has `is_primary: true`.
+`panel_variant` is the controller probed on that unit. X4 Pro units may be `ssd1677`, `uc8179`, or `uc8279`. The default reference preset is `ssd1677`. Host dithering uses `Device.gray_levels` when set; otherwise it uses the perceptual table keyed by `profile_id` and `panel_variant`. Those levels are not written into the BMP palette. Exactly one registered device has `is_primary: true`.
 
 Logical portrait sizes below follow CrossPoint’s devices page where that page lists a portrait pair. Native scan order on several 3.97" panels is 800×480 landscape. Sleep-image rotation MUST be confirmed per profile.
 
@@ -47,7 +47,7 @@ Phase 0–1 Funnel pull is in scope. Phase 2 `dessen` apps on S3 boards with PSR
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `xteink-x4-pro` | Xteink X4 Pro | 4.3" 480×800 | SSD1677 / UC8179 / UC8279 | GT911 touch + front Home pad + side buttons | Warm/cool | BM8563 | CW2017 gauge; magnetic pogo USB-C; GPIO21 STAT | `upstream-documented` reference profile; see detail below |
 | `xteink-x4c` | Xteink X4 Classic (X4C) | 480×800 | SSD1677 / UC8179 / UC8279 | Buttons only (2 side + 4 bottom); no touch | No | Yes (devices page) | USB-MSC; `power_detect` needs confirmation | `upstream-documented`; panel family from `platformio.ini` |
-| `seeed-sticky` | Seeed reTerminal Sticky | 3.97" 800×480 native | SSD1677 | GT911 touch, tilt page turn | No | Yes (devices page) | BQ27220 gauge | `upstream-documented`; env `sticky` |
+| `seeed-sticky` | Seeed reTerminal Sticky | 3.97" 800×480 native | SSD1677 / SSD2677 on newer units | GT911 touch, tilt page turn | No | Yes (devices page) | BQ27220 gauge | `upstream-documented`; env `sticky` |
 | `m5-papermono` | M5Stack Paper Mono | 800×480 | SSD1683 | FT6336 touch | Yes | Yes | M5PM1 PMIC (`power_detect`: `pmic`) | `upstream-documented`; env `papermono` |
 | `metalio-eink4` | Metalio E-Ink 4 | 3.97" 480×800 | Needs confirmation | Touch | No | Yes (devices page) | USB-MSC; ESP32-S3 N16R8 | `upstream-documented`; env `metalio_eink4`; panel controller needs confirmation |
 | `eego-a4` | EEGO Reader A4 | 768×552 native / 552×768 portrait | UC8279C | GSLX680 touch | Optional I2C | PCF8563 | Display calibration; SPI SD | `upstream-documented`; different aspect ratio; env `eego_a4` |
@@ -68,18 +68,18 @@ M5Paper v1.1 and LilyGo T5 E-Paper S3 Pro Lite appear on the devices page as not
 
 ## Gray levels
 
-Host dithering uses `Device.gray_levels` when that override is set. Otherwise it uses this palette table, keyed by `panel_variant`. The values below are reference entries from Free-Ink SDK notes. They are not inkslate hardware measurements until Step 0 records them on a unit.
+Host dithering uses `Device.gray_levels` when that override is set. Otherwise it uses this palette table, keyed by `profile_id` and `panel_variant`. The values below are reference entries from Free-Ink SDK notes. They are not inkslate hardware measurements until Step 0 records them on a unit.
 
-| Controller | Gray levels (black → white) | Notes |
-| --- | --- | --- |
-| SSD1677 | 0 / 89 / 204 / 255 | Xteink X4 Pro; SDK measured table |
-| UC8279 | 0 / 43 / 125 / 255 | X4 Classic and X4 Pro; inverse ghosting reported in CrossPoint [#4154](https://github.com/crosspoint-reader/crosspoint-reader/issues/4154) |
-| UC8179 | 0 / 60 / 179 / 255 | X4 Pro and X4 Classic; SDK measured table |
-| UC8279C | 0 / 87 / 168 / 255 | EEGO A4; SDK measured table |
-| SE0400NQW47 | 0 / 92 / 199 / 255 | Onyx Picco; SDK measured table |
-| Default / uncalibrated | 0 / 85 / 170 / 255 | Use until a panel is measured |
+| Profile | Controller | Gray levels (black → white) | Notes |
+| --- | --- | --- | --- |
+| `xteink-x4-pro` | SSD1677 | 0 / 89 / 204 / 255 | SDK measured table. Other SSD1677 boards are not measured |
+| `xteink-x4-pro`, `xteink-x4c` | UC8279 | 0 / 43 / 125 / 255 | SDK measured table; inverse ghosting reported in CrossPoint [#4154](https://github.com/crosspoint-reader/crosspoint-reader/issues/4154) |
+| `xteink-x4-pro`, `xteink-x4c` | UC8179 | 0 / 60 / 179 / 255 | SDK measured table |
+| `eego-a4` | UC8279C | 0 / 87 / 168 / 255 | SDK measured table |
+| `boox-picco` | SSD2677 | 0 / 92 / 199 / 255 | SDK measured table, panel SE0400NQW47. The Sticky’s glass on the same driver is not measured |
+| Any other pair | Any | 0 / 85 / 170 / 255 | Default until that panel is measured |
 
-These defaults are the Free-Ink SDK driver’s hardcoded `display.imageGrayLevels()` values for each measured controller, listed in `docs/measuring-gray-levels.md`. A per-unit `Device.gray_levels` override comes from photographing the four-band gray chart and running `tools/gray-levels/gray_levels.py`. SSD1683 (Paper Mono) and other unmeasured panels stay on even spacing until that measurement. Those values are the host-side perceptual model. The served BMP still uses the native palette `0/85/170/255`.
+The SDK drivers return measured levels per board, not per controller alone. `Ssd1677Driver` returns `0/89/204/255` only on the X4 Pro. `Ssd2677Driver` returns `0/92/199/255` on the Picco and even spacing on the Sticky. The host table therefore keys on `profile_id` and `panel_variant`. These defaults are the Free-Ink SDK driver’s hardcoded `display.imageGrayLevels()` values, listed in `docs/measuring-gray-levels.md`. A per-unit `Device.gray_levels` override comes from photographing the four-band gray chart and running `tools/gray-levels/gray_levels.py`. SSD1683 (Paper Mono) and other unmeasured panels stay on even spacing until that measurement. Those values are the host-side perceptual model. The served BMP still uses the native palette `0/85/170/255`.
 
 ## Xteink X4 Pro — reference profile
 
@@ -112,7 +112,7 @@ CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. L
 
 `Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
 
-CrossPoint 2.1.0 `Bitmap.cpp` treats a BMP as native when it is 1-bit or 2-bit, or when every indexed palette entry is within ±21 of `0/85/170/255`. `SleepActivity.cpp` draws that BMP directly only when it also matches the sleep-screen size. Emitting driver levels such as `0/89/204/255` fails the native-palette test and takes the slow path. The default dithering levels for a probed controller come from the SDK table above. A unit that needs its own override is measured by showing the four-band gray chart, photographing it, and running `gray_levels.py`. Device setup sets **Sleep Screen Cover Filter** to **None**.
+CrossPoint 2.1.0 `Bitmap.cpp` treats every 1-bit or 2-bit BMP as native, and a 4-bit or 8-bit indexed BMP as native only when every palette entry is within ±21 of `0/85/170/255`. `SleepActivity.cpp` draws that BMP directly only when it also matches the sleep-screen size. Driver levels such as `0/89/204/255` do not belong in the palette: in a 2-bit file 204 renders as white, and in a 4-bit or 8-bit file they fail the tolerance test and take the slow path. The palette order is index 0 = `0`, 1 = `85`, 2 = `170`, 3 = `255`. The default dithering levels for a probed controller come from the SDK table above. A unit that needs its own override is measured by showing the four-band gray chart, photographing it, and running `gray_levels.py`. Device setup sets **Sleep Screen Cover Filter** to **None**.
 
 Docked readers often stay on USB power. CrossPoint 2.1.0 `SleepActivity.cpp` calls `display.refreshVcom()` when USB is connected. `PanelDriver::refreshVcom()` adds about 9 seconds only on UC8179, UC8279, and UC8279C. It is a no-op on SSD1677, SSD2677, and SSD1683. Setup notes mention the delay only for those UC panels.
 
@@ -196,7 +196,10 @@ Phase 0 uses an events-only `device.json`:
 - Sleep drain budget: 15 seconds cooperative window, four HTTP operations shared across plugins.
 - Plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
 - Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
-- Sleep images take the fast path only as a native-palette BMP at the exact sleep-screen size. Setup uses **Sleep Screen Cover Filter: None**.
+- Sleep images take the fast path only as a native-palette BMP at the exact sleep-screen size. Setup uses **Sleep Screen Cover Filter: None** and **Quick Resume on Auto-Sleep: off**.
+- The plugin subscription table is rebuilt only at boot. Restart the reader after installing the plugin.
+- A failed delivery stays queued in the plugin outbox and is replayed on later sleeps and Wi-Fi connects, inside the same four-operation budget.
+- Inactivity auto-sleep runs the same sleep drain as a manual sleep. Deep sleep wakes only on the power button; stock CrossPoint has no timer wake.
 - On UC8179, UC8279, and UC8279C, USB power adds about 9 seconds on sleep for panel calibration. SSD1677, SSD2677, and SSD1683 skip that delay.
 
 The same plugin contract applies to every CrossPoint board that ships the SD plugin surfaces in the latest stable release. Confirm plugin availability on each new profile during verification. A board that appears only in a newer CrossPoint build gets a profile after that target is usable.
@@ -222,7 +225,7 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 ## Implications for inkslate
 
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
-2. Drive raster size from `DeviceProfile`. Dither with `Device.gray_levels` or the perceptual table keyed by `panel_variant`, then encode a native-palette 2-bit BMP.
+2. Drive raster size from `DeviceProfile`. Dither with `Device.gray_levels` or the perceptual table keyed by `profile_id` and `panel_variant`, then encode a native-palette 2-bit BMP.
 3. Use the SDK palette table for the probed controller. Store a per-unit override only after a gray-chart measurement with `gray_levels.py`. Rotate 90° only when `Device.orientation` differs from `sleep_screen_size`.
 4. Treat the Phase 1 plugin pull as unverified HTTPS plus a high-entropy path token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame.
 5. Prefer a `dessen` `/plugins/` app for the Phase 2 live dock. Confirm timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing before depending on them.

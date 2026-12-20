@@ -12,7 +12,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 **Goal:** Complete the three Step 0 hardware checks before renderer work depends on them. Use a reference CrossPoint stable unit, X4 Pro first.
 
 - [ ] T000a Serve a static BMP on the local network and confirm on hardware that `sleep.enter` shows the newly downloaded `/sleep.bmp` on that same sleep. Upstream `docs/plugin-events.md` and `src/main.cpp` already document that the sleep-entry drain runs before the sleep screen renders
-- [ ] T000b Use the SDK palette table for the probed controller as the default dithering model. When a unit needs its own levels, show the four-band gray chart, photograph it, and run `tools/gray-levels/gray_levels.py`, then store the result as `Device.gray_levels`. Sleep with a 2-bit BMP whose palette is `0/85/170/255` at `sleep_screen_size`. Confirm the fast path draws it without a `/.crosspoint/` sleep cache. Set **Sleep Screen Cover Filter** to **None**. When a Sticky, Picco, or Waveshare unit is available, confirm rotation is applied only when orientation differs from `sleep_screen_size`
+- [ ] T000b Use the SDK palette table for the probed controller as the default dithering model. When a unit needs its own levels, show the four-band gray chart, photograph it, and run `tools/gray-levels/gray_levels.py` from the `Free-Ink/freeink-sdk` repository, then store the result as `Device.gray_levels`. Sleep with a 2-bit BMP whose palette is `0/85/170/255` at `sleep_screen_size`. Confirm the fast path draws it without a `/.crosspoint/` sleep cache. Set **Sleep Screen Cover Filter** to **None**. When a Sticky, Picco, or Waveshare unit is available, confirm rotation is applied only when orientation differs from `sleep_screen_size`
 - [ ] T000c Confirm the plugin download uses Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships
 
 **Checkpoint:** Same-sleep display, perceptual gray levels, fast-path BMP behavior, and the Funnel 443 pull are written down. Quantizer tables stay unlocked until T000b is done.
@@ -28,7 +28,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T003 Record `sleep_screen_size` and set `Device.orientation` to `portrait`, `landscape-cw`, or `landscape-ccw`. Confirm a rotated sleep BMP presents upright only when that orientation differs from `sleep_screen_size`
 - [ ] T004 If the profile has `power_detect`, observe charge behavior while charging, at full charge, and after unplug
 - [ ] T005 Enable **Settings → Connectivity → Plugins** and confirm plugin roots are scanned
-- [ ] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, and confirm `/sleep.bmp` is the image source
+- [ ] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, turn **Quick Resume on Auto-Sleep** off, and confirm `/sleep.bmp` is the image source
 - [ ] T007 Record whether this M0 unit was on USB power during the sleep pull. If the panel is UC8179, UC8279, or UC8279C, note the extra ~9 s `refreshVcom()` delay. SSD1677, SSD2677, and SSD1683 do not add that delay
 - [ ] T008 Write Step 0 and M0 notes into `specs/001-smart-dock-mvp/` or `docs/hardware-and-firmware.md` where facts changed. Mark the tested profile `hardware-verified` only after this physical-device pass
 - [ ] T009 [P] Scaffold all 11 starter `DeviceProfile` files (`xteink-x4`, `xteink-x3`, `xteink-x4-pro`, `xteink-x4c`, `seeed-sticky`, `m5-papermono`, `metalio-eink4`, `eego-a4`, `boox-picco`, `waveshare-397`, `onepage`), each marked `upstream-documented`, plus a `Device` record with `panel_variant`, optional `gray_levels`, and `is_primary`
@@ -57,10 +57,10 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Produce a valid profile-sized BMP on the host without involving the device.
 
-- [ ] T011 Extend the Rust workspace with a frame store directory and profile registry
+- [ ] T011 Extend the Rust workspace with a profile registry in the repository and a frame store in the host data directory (`INKSLATE_DATA_DIR`). Device records, tokens, frames, and media stay outside the repository.
 - [ ] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
 - [ ] T013 Implement raster/decode to the active profile width and height
-- [ ] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
+- [ ] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
 - [ ] T015 Implement ordered dither and Floyd–Steinberg for `gray4`
 - [ ] T016 Implement optional `mono1` fast mode
 - [ ] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
@@ -76,11 +76,11 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Unmodified CrossPoint stable downloads the host frame at sleep from any Wi-Fi.
 
-- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/{token}/frame.bmp`, token check, 401/405/503 behavior per `plan.md`. Frame GET stays read-only and does not advance a playlist
+- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/{token}/frame.bmp`, token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist
 - [ ] T022 Redact tokens in access logs
 - [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443
 - [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
-- [ ] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token
+- [ ] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Restart the reader afterwards so the plugin’s `sleep.enter` subscription is registered
 - [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep
 - [ ] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds
 - [ ] T028 Confirm a bad token or stopped host leaves the previous sleep image in place

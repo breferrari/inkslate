@@ -10,7 +10,7 @@ The full rationale is in [`docs/decisions.md`](docs/decisions.md). Phases 0–1 
 
 ## Current status
 
-The repository is at the spec-and-architecture baseline. The host stack is locked to Rust: one static binary for macOS, Linux, and Raspberry Pi, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
+The repository is at the spec-and-architecture baseline. The host stack is locked to Rust: one self-contained binary for macOS, Linux, Raspberry Pi, and Windows, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
@@ -74,11 +74,11 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 - MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Tools take a `device_id` and default to the primary registered device. Callers do not need to know `profile_id` or the panel chip. Device and token management is CLI-only: `inkslate device add|list|set-primary|remove|rotate-token`.
 - Layout content comes from caller-supplied structured payloads passed to `dock_set_layout` or the matching CLI command and persisted in the local state store. Images are prepared by the caller and pushed with `dock_set_image`. The daemon does not fetch or generate those sources.
 - Private MCP/CLI use `tailscale serve` on HTTPS 8443. The public BMP pull uses `tailscale funnel` on HTTPS 443, backed by a BMP-only local listener.
-- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing`. Phase 0–1 widget and status snapshots stamp `MMM DD · HH:MM` from payload age. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary. Snapshot `Now Playing` shows the current track. Default `dock_set_image` frames omit the stamp.
+- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing`. Phase 0–1 widget and status snapshots stamp `MMM DD · HH:MM` from payload age. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary. Snapshot `Now Playing` is a `LAST PLAYED` card. Default `dock_set_image` frames omit the stamp.
 - `Now Playing` is a Phase 1 sleep snapshot. A host script or agent pushes the track payload on change, for example from macOS Now Playing, the Spotify Web API, or Linux `playerctl`. The daemon does not call those APIs.
 - A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader frame GET stays read-only.
 - Layouts render at the profile’s portrait and landscape sizes.
-- Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served frame is a 2-bit native-palette BMP at `DeviceProfile.sleep_screen_size`. Rotate 90° only when `Device.orientation` differs from that sleep-screen size, using `landscape-cw` or `landscape-ccw`.
+- Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. The served frame is a 2-bit native-palette BMP at `DeviceProfile.sleep_screen_size`. Rotate 90° only when `Device.orientation` differs from that sleep-screen size, using `landscape-cw` or `landscape-ccw`.
 - Funnel remains the device pull path from Phase 0.
 - Phase 1 remains available on every CrossPoint device, including non-PSRAM C3 boards.
 
@@ -106,7 +106,8 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 - `GET /d/{device_id}/{pull_token}/frame.bmp` stays strictly read-only.
 - A separate per-device `action_token` gates `POST /d/{device_id}/{action_token}/action`.
 - The host accepts only an `action_id` declared on that device’s active page. Any other id is rejected with `403`.
-- Each press is signed with HMAC-SHA256 and a strictly increasing counter, so a captured request cannot be replayed.
+- Each press is signed with HMAC-SHA256 and a strictly increasing counter, so a captured request cannot be replayed. The key is a per-device `action_secret` that is distinct from both tokens and never sent over the network.
+- Every interactive frame and its action map carry an HMAC-SHA256 tag under that secret. The app verifies it before drawing the page or enabling a key, so a swapped frame cannot collect a real press.
 - The device app inverts the pressed tile immediately, then draws the host’s re-rendered state frame when it arrives.
 - Wi-Fi plus e-ink latency is about 0.5–3 seconds. That is right for approvals, deploys, toggles, and media, and wrong for push-to-talk or rhythmic input. `dessen` has no USB or Bluetooth HID keyboard mode; workstation keystrokes go through a tiny optional tailnet helper. Frame integrity stops tampering, not reading, so personal calendar or message previews belong on trusted networks.
 

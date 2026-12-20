@@ -8,19 +8,19 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 
 ## Technical context
 
-**Language/Version**: Rust, one static binary for macOS, Linux, and Raspberry Pi. Firmware side is declarative JSON on the SD card.  
+**Language/Version**: Rust, one self-contained binary for macOS, Linux, Raspberry Pi, and Windows. Firmware side is declarative JSON on the SD card.  
 **Primary Dependencies**: Tailscale (`serve`, `funnel`); `clap` CLI; `axum` / `tokio` dual-listener HTTP; MCP streamable HTTP; `image`, `tiny-skia`, and `fontdue` or `ab_glyph`; dedicated 2-bit BMP encoder.  
 **Storage**: Host filesystem frame store with one slot per registered `Device`, a `DeviceProfile` registry, and a `Device` registry. Device SD: `/sleep.bmp` and `/plugins/inkslate/`.  
 **Testing**: Host unit tests for profile dimensions, dither/BMP, and token gate; contract tests for Funnel GET; on-device sleep pull.  
-**Target Platform**: Linux host on a tailnet; any CrossPoint Reader stable device, with X4 Pro as the first bring-up profile.  
+**Target Platform**: macOS, Linux, Raspberry Pi, or Windows host on a tailnet; any CrossPoint Reader stable device, with X4 Pro as the first bring-up profile.  
 **Project Type**: Host service + CLI + SD plugin assets.  
 **Performance Goals**: Render a dock frame in time for operator use (seconds, not milliseconds). Device download must finish inside the firmware sleep budget (15 s cooperative window after join).  
-**Constraints**: BMP ≤ 1 MB; size from `DeviceProfile`; dither with `Device.gray_levels` or the perceptual table keyed by `panel_variant`; serve a 2-bit native-palette BMP; calibrated grayscale default; Funnel on HTTPS 443, separate from MCP `serve` on HTTPS 8443; MCP private; no firmware fork for the MVP; no hardcoded 480×800.  
+**Constraints**: BMP ≤ 1 MB; size from `DeviceProfile`; dither with `Device.gray_levels` or the perceptual table keyed by `profile_id` and `panel_variant`; serve a 2-bit native-palette BMP; calibrated grayscale default; Funnel on HTTPS 443, separate from MCP `serve` on HTTPS 8443; MCP private; no firmware fork for the MVP; no hardcoded 480×800.  
 **Scale/Scope**: One frame slot per registered reader, including two units of the same model; profiles for the CrossPoint matrix; five layouts; orientations declared by each profile.
 
 ### Host stack
 
-**Selected stack:** Rust. One static binary for macOS, Linux, and Raspberry Pi. The choice aligns with `Free-Ink/dessen-apps` and `dessen-cli`.
+**Selected stack:** Rust. One self-contained binary for macOS, Linux, Raspberry Pi, and Windows. The choice aligns with `Free-Ink/dessen-apps` and `dessen-cli`.
 
 | Surface | Crate |
 | --- | --- |
@@ -61,9 +61,7 @@ Cargo.toml                Rust workspace
 crates/inkslate-cli/      operator CLI (`clap`)
 crates/inkslate-server/   frame GET, MCP, axum/tokio listeners
 crates/inkslate-render/   layouts, raster, dither, 2-bit BMP
-profiles/                 DeviceProfile registry
-devices/                  registered Device records
-store/                    per-device frame and playlist state
+profiles/                 DeviceProfile registry (no secrets)
 testdata/                 palettes and golden BMPs
 plugins/inkslate/         SD plugin copied to the reader
 plugins/inkslate/manifest.json
@@ -71,6 +69,8 @@ plugins/inkslate/device.json
 plugins/inkslate/config.example.json
 plugins/inkslate/README.md
 ```
+
+Runtime state lives outside the repository, in one host data directory (`INKSLATE_DATA_DIR`, defaulting to the platform’s per-user data location). That directory holds the registered `Device` records with their pull tokens, the per-device frame and playlist store, and the media directory. None of it is committed. The repository `.gitignore` also excludes `plugins/inkslate/config.json`.
 
 **Structure decision:** keep host code, profiles, and the SD plugin in this repository. Do not vendor CrossPoint firmware for the MVP.
 
@@ -116,9 +116,9 @@ plugins/inkslate/README.md
 }
 ```
 
-`Device.orientation` is one of `portrait`, `landscape-cw`, or `landscape-ccw`.
+`Device.orientation` is one of `portrait`, `landscape-cw`, or `landscape-ccw`. `portrait` uses the profile’s `orientations.portrait` size. Both landscape values use `orientations.landscape`; they differ only in rotation direction.
 
-Optional `gray_levels` on `Device` overrides the palette table for that unit. Omit it to use the table keyed by `panel_variant`.
+Optional `gray_levels` on `Device` overrides the palette table for that unit. Omit it to use the table keyed by `profile_id` and `panel_variant`.
 
 `width` and `height` are the default orientation. Render calls may override orientation; the engine then uses `orientations`. Unknown `device_id` values fail closed. A missing `device_id` uses the primary registered device.
 
@@ -162,7 +162,7 @@ The pull token maps to one registered `Device`. The host serves that device’s 
 **Failure**
 
 - Missing/invalid token: `401`, empty body
-- No frame rendered yet: `503`
+- No frame rendered yet: `200` with a placeholder frame at the device’s sleep-screen size. A non-2xx answer would leave `sleep.enter` queued in the plugin outbox and replay it on later drains
 - Methods other than `GET`/`HEAD`: `405`
 
 Optional status document (still token-gated, still read-only):
@@ -253,10 +253,12 @@ Events-only manifest (no `browse.url`):
 2. Enable **Settings → Connectivity → Plugins**.
 3. Copy `plugins/inkslate/` to `/plugins/inkslate/`.
 4. Write `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token.
-5. Set sleep screen mode to CUSTOM so `/sleep.bmp` is shown.
-6. Set **Sleep Screen Cover Filter** to **None**.
-7. Sleep once on the target Wi-Fi and confirm the frame appears on that same sleep.
-8. If the probed panel is UC8179, UC8279, or UC8279C and the reader stays on USB power, expect about 9 extra seconds on sleep while CrossPoint calibrates the panel. SSD1677, SSD2677, and SSD1683 skip that delay.
+5. Restart the reader. CrossPoint rebuilds the plugin subscription table only at boot, so a plugin copied mid-session receives no `sleep.enter` until the next restart.
+6. Set sleep screen mode to CUSTOM so `/sleep.bmp` is shown.
+7. Set **Sleep Screen Cover Filter** to **None**.
+8. Turn **Quick Resume on Auto-Sleep** off. With it on, an inactivity sleep keeps the last screen and skips `/sleep.bmp`.
+9. Sleep once on the target Wi-Fi and confirm the frame appears on that same sleep.
+10. If the probed panel is UC8179, UC8279, or UC8279C and the reader stays on USB power, expect about 9 extra seconds on sleep while CrossPoint calibrates the panel. SSD1677, SSD2677, and SSD1683 skip that delay.
 
 Plugin folder name `inkslate` is within the 23-byte event subscription limit.
 
@@ -336,20 +338,20 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 2. Rasterize or decode source to RGB at that size.
 3. Convert to grayscale.
 4. If `mono1`: threshold to 1-bit, encode BMP, done.
-5. If `gray4`: dither toward `Device.gray_levels` when set, otherwise the perceptual table keyed by `Device.panel_variant`, using ordered dither (UI/text) or Floyd–Steinberg (art/photos).
+5. If `gray4`: dither toward `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`, using ordered dither (UI/text) or Floyd–Steinberg (art/photos).
 6. Encode a 2-bit BMP with native levels `0/85/170/255`. If the logical orientation size differs from `sleep_screen_size`, rotate 90° in the direction given by `landscape-cw` or `landscape-ccw`. Confirm the 1 MB cap.
 7. Atomically replace the frame store file (write temp, rename).
 
-Palette table keyed by controller name. These values are reference entries pending Step 0 on an inkslate unit. Other controllers stay on the default spacing until a unit is checked:
+Palette table keyed by `profile_id` and `panel_variant`. The SDK drivers return measured levels per board, so the controller alone is not enough. Any pair not listed uses the default spacing until that panel is measured:
 
-| Controller / Panel variant | Levels |
-| --- | --- |
-| `ssd1677` | 0, 89, 204, 255 |
-| `uc8279` | 0, 43, 125, 255 |
-| `uc8179` | 0, 60, 179, 255 |
-| `uc8279c` | 0, 87, 168, 255 |
-| `se0400nqw47` | 0, 92, 199, 255 |
-| `default` | 0, 85, 170, 255 |
+| `profile_id` | `panel_variant` | Levels |
+| --- | --- | --- |
+| `xteink-x4-pro` | `ssd1677` | 0, 89, 204, 255 |
+| `xteink-x4-pro`, `xteink-x4c` | `uc8279` | 0, 43, 125, 255 |
+| `xteink-x4-pro`, `xteink-x4c` | `uc8179` | 0, 60, 179, 255 |
+| `eego-a4` | `uc8279c` | 0, 87, 168, 255 |
+| `boox-picco` | `ssd2677` | 0, 92, 199, 255 |
+| any other pair | any | 0, 85, 170, 255 |
 
 These defaults are the SDK measured table. The BMP palette stays `0/85/170/255`. The default X4 Pro reference preset is `ssd1677`. A unit that needs its own levels stores a gray-chart measurement on `Device.gray_levels`.
 

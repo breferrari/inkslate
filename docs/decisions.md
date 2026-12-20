@@ -35,7 +35,7 @@ Phase 2 keeps that Funnel pull. The current `dessen` ABI has no Tailnet client, 
 
 A `DeviceProfile` describes a hardware model. A registered `Device` is one reader: `device_id`, `profile_id`, `panel_variant`, optional `gray_levels` override, `orientation`, `is_primary`, pull token, and frame slot. Exactly one registered device is primary. Tools accept an optional `device_id` and default to that primary device.
 
-Layouts, the renderer, and the HTTP/MCP APIs resolve the target device. They do not hardcode a single board or a single pixel size. The Xteink X4 Pro is one reference profile. X4 Pro units may probe `SSD1677`, `UC8179`, or `UC8279`. The default reference preset is `SSD1677`. Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served BMP uses the native palette `0/85/170/255`.
+Layouts, the renderer, and the HTTP/MCP APIs resolve the target device. They do not hardcode a single board or a single pixel size. The Xteink X4 Pro is one reference profile. X4 Pro units may probe `SSD1677`, `UC8179`, or `UC8279`. The default reference preset is `SSD1677`. Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. The served BMP uses the native palette `0/85/170/255`.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Field notes can still say a value needs confirmation.
 
@@ -59,7 +59,7 @@ Three Phase 2 questions stay open:
 
 Plugin downloads go through `src/util/PluginHttp.cpp`. That client calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull stays read-only, scoped to one device, and revocable. Frames stay free of secrets.
 
-Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integrity verification, for example HMAC-SHA256 of the frame payload with a shared secret, using `dessen` crypto APIs.
+Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integrity verification, for example HMAC-SHA256 of the frame payload with a shared secret, using `dessen` crypto APIs. That check is required on any page that offers actions, as described under the action channel below.
 
 ## Control surface
 
@@ -69,17 +69,17 @@ A playlist advances when the daemon’s host-side scheduler tick renders the nex
 
 ## Gray levels and cover filter
 
-CrossPoint 2.1.0 `SleepActivity.cpp` draws `/sleep.bmp` directly only when the BMP matches the sleep screen size and `Bitmap.cpp` reports a native palette. A 1-bit or 2-bit BMP is always native. An indexed BMP is native only when every palette entry is within ±21 of `0/85/170/255`. Driver levels such as `0/89/204/255` fail that test, so the firmware scales and re-dithers into a `/.crosspoint/` cache file.
+CrossPoint 2.1.0 `SleepActivity.cpp` draws `/sleep.bmp` directly only when the BMP matches the sleep screen size and `Bitmap.cpp` reports a native palette. A 1-bit or 2-bit BMP is always native, whatever its palette says, and each pixel maps to a panel level by palette luminance divided by 64. A 4-bit or 8-bit indexed BMP is native only when every palette entry is within ±21 of `0/85/170/255`. Driver levels such as `0/89/204/255` are wrong in both cases. In a 2-bit file, 204 lands on the white level, so light gray is lost. In a 4-bit or 8-bit file they fail the tolerance test, so the firmware scales and re-dithers into a `/.crosspoint/` cache file. Palette order matters too: index 0 is `0`, 1 is `85`, 2 is `170`, and 3 is `255`. The firmware’s direct row copy applies only to that identity order.
 
 The wire contract is therefore a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. A 480×800 2-bit frame is about 96 KB. Default dithering levels come from the Free-Ink SDK table, which records each measured controller’s hardcoded `display.imageGrayLevels()` values. A per-unit `Device.gray_levels` override comes from photographing the four-band gray chart and running `tools/gray-levels/gray_levels.py`, as described in `freeink-sdk` `docs/measuring-gray-levels.md`. The host uses those levels while dithering. It does not emit them as the BMP palette.
 
 Each profile records `sleep_screen_size`. `Device.orientation` is `portrait`, `landscape-cw`, or `landscape-ccw`. The host rotates 90° only when that logical orientation differs from `sleep_screen_size`, and the direction follows the orientation enum. Step 0 checks that path on natively landscape boards such as Sticky, Picco, and Waveshare.
 
-Device setup sets **Sleep Screen Cover Filter** to **None**. A photo of the panel confirms visual quality. It does not measure numeric RGB values.
+Device setup sets **Sleep Screen Cover Filter** to **None**.
 
 ## Host stack and simulators
 
-The host stack is Rust. One static binary covers macOS, Linux, and Raspberry Pi, and it matches the Rust tooling already used by `Free-Ink/dessen-apps` and `dessen-cli`. The daemon, CLI (`clap`), dual-listener HTTP server (`axum` / `tokio`), MCP server, and 2-bit BMP renderer (`image`, `tiny-skia`, `fontdue` or `ab_glyph`, plus a dedicated 2-bit BMP encoder) live in one Cargo workspace. `T010` scaffolds that workspace before the device CLI and M2.
+The host stack is Rust. One self-contained binary covers macOS, Linux, Raspberry Pi, and Windows, and it matches the Rust tooling already used by `Free-Ink/dessen-apps` and `dessen-cli`. The daemon, CLI (`clap`), dual-listener HTTP server (`axum` / `tokio`), MCP server, and 2-bit BMP renderer (`image`, `tiny-skia`, `fontdue` or `ab_glyph`, plus a dedicated 2-bit BMP encoder) live in one Cargo workspace. `T010` scaffolds that workspace before the device CLI and M2.
 
 Step 0 uses the SDK palette table for the probed controller, and a gray-chart photo measured with `gray_levels.py` when a unit needs its own `Device.gray_levels` override. It also tests a 2-bit BMP on hardware to confirm the fast path.
 
@@ -100,7 +100,9 @@ Phase 1 stays a set of host-rendered snapshots. The layouts already specified co
 
 **Declarative Macropad (Phase 2B).** The host renders one grid of labeled, stateful keys. That grid is the interactive surface for Agent Approvals, media control, task triage, home or lab toggles, meeting replies, and habit check-ins. Agent Approvals is the first page to ship: a pending decision with Approve, Show Diff, and Reject.
 
-**Hardened action channel.** The frame GET stays read-only and keeps the pull token. Presses use a separate `action_token` on `POST /d/{device_id}/{action_token}/action`. The host honors only action ids declared on the active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature and a monotonic counter so a captured POST cannot be replayed. The reader inverts the pressed tile immediately, then draws the host’s updated frame.
+**Hardened action channel.** The frame GET stays read-only and keeps the pull token. Presses use a separate `action_token` on `POST /d/{device_id}/{action_token}/action`. The host honors only action ids declared on the active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature and a monotonic counter so a captured POST cannot be replayed. The signing key is a per-device `action_secret`. It is provisioned on the SD card, is distinct from both tokens, and is never sent over the network. The `action_token` in the path only routes and rate-limits; it is not the signing key.
+
+A signed press is only as trustworthy as the prompt the reader showed. Frames arrive over unverified HTTPS, so an on-path attacker could swap the picture and leave the action ids intact. Every interactive frame and its action map therefore carry an HMAC-SHA256 tag under the same `action_secret`. The app verifies that tag before it draws the page or enables a key. A frame that fails the check is not shown as interactive. The reader inverts the pressed tile immediately, then draws the host’s updated frame.
 
 The honest limits stay in the design. A press takes about 0.5–3 seconds to settle on e-ink over Wi-Fi. That fits approvals and toggles. It does not fit push-to-talk. `dessen` is not a USB or Bluetooth keyboard, so workstation keystrokes need a small optional tailnet helper. Signed frames stop tampering. They do not stop an observer on untrusted Wi-Fi from reading the image, so private previews belong on trusted networks.
 
