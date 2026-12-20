@@ -442,9 +442,10 @@
       if (state.snapshot) {
         if (landscape) {
           const colW = Math.round(w * 0.40);
-          text(c, "COMMAND", pad, top + Math.round(48 * s), "700 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-          text(c, "SLEEP SNAPSHOT", pad, top + Math.round(78 * s), "600 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-          wrap(c, "Payload age is stamped at the bottom. No live clock.", pad, top + Math.round(116 * s), colW - pad, Math.round(24 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "SUN 20 DEC", pad, top + Math.round(52 * s), "700 " + Math.round(28 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "UPDATED", pad, top + Math.round(92 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "Dec 20 · 14:32", pad, top + Math.round(122 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          wrap(c, "Release review at 22:00. CI 18/18 on main.", pad, top + Math.round(168 * s), colW - pad, Math.round(24 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
 
           const rightX = colW + Math.round(8 * s);
           const rightW = w - rightX - pad;
@@ -472,7 +473,6 @@
             text(c, feed.detail, rightX + Math.round(10 * s), rowY + Math.round(46 * s), "500 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
             rowY += rowH;
           });
-          stamp(c, w, h, s);
           return;
         }
         const cardY = top + Math.round(24 * s);
@@ -663,9 +663,13 @@
       const task = "Draft dither notes";
 
       if (state.snapshot) {
-        text(c, "FOCUS SESSION 2 / 4", pad, top + Math.round(48 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-        text(c, task, pad, top + Math.round(110 * s), "700 " + Math.round(26 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-        text(c, "2 of 4 sessions", pad, top + Math.round(156 * s), "500 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "FOCUS", pad, top + Math.round(56 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, task, pad, top + Math.round(120 * s), "700 " + Math.round(30 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        const cardY = top + Math.round(168 * s);
+        strokeCard(c, pad, cardY, w - pad * 2, Math.round(168 * s), mid(), 2.5);
+        text(c, "SESSION", pad + Math.round(18 * s), cardY + Math.round(40 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "2 of 4", pad + Math.round(18 * s), cardY + Math.round(84 * s), "700 " + Math.round(28 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+        text(c, "Next: panel calibration notes", pad + Math.round(18 * s), cardY + Math.round(128 * s), "500 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
         stamp(c, w, h, s);
         return;
       }
@@ -779,7 +783,7 @@
     }
 
     function drawMedia(c, w, h, s) {
-      const top = statusBar(c, w, s, "NOW PLAYING");
+      const top = statusBar(c, w, s, state.snapshot ? "LAST PLAYED" : "NOW PLAYING");
       const bottom = hintBar(c, w, h, s);
       const pad = Math.round(18 * s);
       const track = TRACKS[state.mediaIndex % TRACKS.length];
@@ -805,14 +809,16 @@
       text(c, track.artist, w / 2, badgeY + Math.round(88 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
       text(c, track.album, w / 2, badgeY + Math.round(114 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
 
-      const barY = badgeY + Math.round(136 * s);
-      const barW = w - pad * 2;
-      c.strokeStyle = ink();
-      c.lineWidth = 2.5;
-      c.strokeRect(pad, barY, barW, Math.round(16 * s));
-      c.fillStyle = ink();
-      c.fillRect(pad, barY, barW * track.progress, Math.round(16 * s));
-      text(c, state.mediaPlaying ? "PLAYING" : "PAUSED", pad, barY + Math.round(40 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      if (!state.snapshot) {
+        const barY = badgeY + Math.round(136 * s);
+        const barW = w - pad * 2;
+        c.strokeStyle = ink();
+        c.lineWidth = 2.5;
+        c.strokeRect(pad, barY, barW, Math.round(16 * s));
+        c.fillStyle = ink();
+        c.fillRect(pad, barY, barW * track.progress, Math.round(16 * s));
+        text(c, state.mediaPlaying ? "PLAYING" : "PAUSED", pad, barY + Math.round(40 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+      }
 
       if (!state.snapshot) {
         const stripY = bottom - Math.round(78 * s);

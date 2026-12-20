@@ -72,12 +72,14 @@ Host dithering uses `Device.gray_levels` when that override is set. Otherwise it
 
 | Controller | Gray levels (black → white) | Notes |
 | --- | --- | --- |
-| SSD1677 | 0 / 89 / 204 / 255 | Reference entry; confirm on the unit in Step 0 |
-| UC8279 | 0 / 43 / 125 / 255 | Reference entry; inverse ghosting reported in CrossPoint [#4154](https://github.com/crosspoint-reader/crosspoint-reader/issues/4154) |
-| UC8179 | 0 / 60 / 179 / 255 | Reference entry; confirm on the unit in Step 0 |
-| Default / uncalibrated | 0 / 85 / 170 / 255 | Use until Step 0 records levels for that unit |
+| SSD1677 | 0 / 89 / 204 / 255 | Xteink X4 Pro; SDK measured table |
+| UC8279 | 0 / 43 / 125 / 255 | X4 Classic and X4 Pro; inverse ghosting reported in CrossPoint [#4154](https://github.com/crosspoint-reader/crosspoint-reader/issues/4154) |
+| UC8179 | 0 / 60 / 179 / 255 | X4 Pro and X4 Classic; SDK measured table |
+| UC8279C | 0 / 87 / 168 / 255 | EEGO A4; SDK measured table |
+| SE0400NQW47 | 0 / 92 / 199 / 255 | Onyx Picco; SDK measured table |
+| Default / uncalibrated | 0 / 85 / 170 / 255 | Use until a panel is measured |
 
-SSD1683 (Paper Mono), SSD2677 (Picco), UC8279C (EEGO A4), and unmeasured SSD1677 boards MUST be marked uncalibrated until Step 0 reads `display.imageGrayLevels()` on that panel. Those values are the host-side perceptual model. The served BMP still uses the native palette `0/85/170/255`.
+These defaults are the Free-Ink SDK driver’s hardcoded `display.imageGrayLevels()` values for each measured controller, listed in `docs/measuring-gray-levels.md`. A per-unit `Device.gray_levels` override comes from photographing the four-band gray chart and running `tools/gray-levels/gray_levels.py`. SSD1683 (Paper Mono) and other unmeasured panels stay on even spacing until that measurement. Those values are the host-side perceptual model. The served BMP still uses the native palette `0/85/170/255`.
 
 ## Xteink X4 Pro — reference profile
 
@@ -110,9 +112,9 @@ CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. L
 
 `Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
 
-CrossPoint 2.1.0 `Bitmap.cpp` treats a BMP as native when it is 1-bit or 2-bit, or when every indexed palette entry is within ±21 of `0/85/170/255`. `SleepActivity.cpp` draws that BMP directly only when it also matches the sleep-screen size. Emitting driver levels such as `0/89/204/255` fails the native-palette test and takes the slow path. Step 0 reads the driver’s levels from `display.imageGrayLevels()` and stores them on `Device.gray_levels` as the host dithering model. A photo confirms visual quality, not numeric RGB values. Device setup sets **Sleep Screen Cover Filter** to **None**.
+CrossPoint 2.1.0 `Bitmap.cpp` treats a BMP as native when it is 1-bit or 2-bit, or when every indexed palette entry is within ±21 of `0/85/170/255`. `SleepActivity.cpp` draws that BMP directly only when it also matches the sleep-screen size. Emitting driver levels such as `0/89/204/255` fails the native-palette test and takes the slow path. The default dithering levels for a probed controller come from the SDK table above. A unit that needs its own override is measured by showing the four-band gray chart, photographing it, and running `gray_levels.py`. Device setup sets **Sleep Screen Cover Filter** to **None**.
 
-Docked readers often stay on USB power. CrossPoint 2.1.0 `SleepActivity.cpp` calls `display.refreshVcom()` only when USB is connected, and that calibration adds about 9 seconds to every sleep. Setup notes MUST mention that delay.
+Docked readers often stay on USB power. CrossPoint 2.1.0 `SleepActivity.cpp` calls `display.refreshVcom()` when USB is connected. `PanelDriver::refreshVcom()` adds about 9 seconds only on UC8179, UC8279, and UC8279C. It is a no-op on SSD1677, SSD2677, and SSD1683. Setup notes mention the delay only for those UC panels.
 
 ### Controls and I/O
 
@@ -195,7 +197,7 @@ Phase 0 uses an events-only `device.json`:
 - Plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy path token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
 - Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
 - Sleep images take the fast path only as a native-palette BMP at the exact sleep-screen size. Setup uses **Sleep Screen Cover Filter: None**.
-- USB power adds about 9 seconds on sleep for panel calibration.
+- On UC8179, UC8279, and UC8279C, USB power adds about 9 seconds on sleep for panel calibration. SSD1677, SSD2677, and SSD1683 skip that delay.
 
 The same plugin contract applies to every CrossPoint board that ships the SD plugin surfaces in the latest stable release. Confirm plugin availability on each new profile during verification. A board that appears only in a newer CrossPoint build gets a profile after that target is usable.
 
@@ -221,7 +223,7 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
 2. Drive raster size from `DeviceProfile`. Dither with `Device.gray_levels` or the perceptual table keyed by `panel_variant`, then encode a native-palette 2-bit BMP.
-3. Record perceptual gray levels per unit from `display.imageGrayLevels()`; do not reuse one X4 Pro unit’s Step 0 result on another controller. Rotate landscape frames into the portrait sleep size before serving.
+3. Use the SDK palette table for the probed controller. Store a per-unit override only after a gray-chart measurement with `gray_levels.py`. Rotate 90° only when `Device.orientation` differs from `sleep_screen_size`.
 4. Treat the Phase 1 plugin pull as unverified HTTPS plus a high-entropy path token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame.
 5. Prefer a `dessen` `/plugins/` app for the Phase 2 live dock. Confirm timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing before depending on them.
 6. Do not maintain a CrossPoint firmware fork for Phases 0–1. A Phase 2 fork fallback requires an ADR.

@@ -82,7 +82,7 @@ Every feature starts as a numbered spec directory before implementation.
 - `plan.md` records the technical approach, contracts, and constitution check.
 - `tasks.md` is an ordered, checkable implementation list.
 - Implementation MUST NOT start until those three files exist and the constitution check in `plan.md` passes.
-- The host stack Decision Gate MUST be locked before Phase 0 renderer work (`T010`), and before M1 kickoff.
+- The host stack is locked to Rust before Phase 0 renderer work (`T010`), and before M1 kickoff.
 - Hardware facts that are still unverified on a given profile MUST be listed as open questions and closed during hardware verification for that profile.
 
 **Rationale:** The product spans host software, Tailscale, SD plugins, many boards, and a later device app. Specs keep those surfaces aligned.

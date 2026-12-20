@@ -12,7 +12,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 **Goal:** Complete the three Step 0 hardware checks before renderer work depends on them. Use a reference CrossPoint stable unit, X4 Pro first.
 
 - [ ] T000a Serve a static BMP on the local network and confirm on hardware that `sleep.enter` shows the newly downloaded `/sleep.bmp` on that same sleep. Upstream `docs/plugin-events.md` and `src/main.cpp` already document that the sleep-entry drain runs before the sleep screen renders
-- [ ] T000b Read the panel driver’s four gray levels from `display.imageGrayLevels()`, store them as `Device.gray_levels` for host dithering, and sleep with a 2-bit BMP whose palette is `0/85/170/255` at the exact sleep-screen size. Confirm the fast path draws it without a `/.crosspoint/` sleep cache. A photo confirms visual quality, not numeric RGB values. Set **Sleep Screen Cover Filter** to **None**. When a Sticky, Picco, or Waveshare unit is available, confirm a landscape layout rotated into the portrait sleep BMP draws full-screen
+- [ ] T000b Use the SDK palette table for the probed controller as the default dithering model. When a unit needs its own levels, show the four-band gray chart, photograph it, and run `tools/gray-levels/gray_levels.py`, then store the result as `Device.gray_levels`. Sleep with a 2-bit BMP whose palette is `0/85/170/255` at `sleep_screen_size`. Confirm the fast path draws it without a `/.crosspoint/` sleep cache. Set **Sleep Screen Cover Filter** to **None**. When a Sticky, Picco, or Waveshare unit is available, confirm rotation is applied only when orientation differs from `sleep_screen_size`
 - [ ] T000c Confirm the plugin download uses Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships
 
 **Checkpoint:** Same-sleep display, perceptual gray levels, fast-path BMP behavior, and the Funnel 443 pull are written down. Quantizer tables stay unlocked until T000b is done.
@@ -24,12 +24,12 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 **Goal:** Close the open questions in `spec.md` on a reference CrossPoint stable unit (X4 Pro first), and record profile and device fields needed by the renderer.
 
 - [ ] T001 Record CrossPoint stable version / git describe from the device or `/api/status`
-- [ ] T002 Record panel controller probed at boot as `Device.panel_variant` and store the T000b `display.imageGrayLevels()` values as `Device.gray_levels` when they differ from the perceptual table. Default X4 Pro reference preset is `ssd1677`
-- [ ] T003 Photograph or note a stock sleep image in the intended dock orientation; confirm the 90° landscape-to-portrait rotation presents upright on the panel
+- [ ] T002 Record panel controller probed at boot as `Device.panel_variant`. Use the SDK palette table for that controller. Store a T000b gray-chart measurement as `Device.gray_levels` only when the unit differs from the table. Default X4 Pro reference preset is `ssd1677`
+- [ ] T003 Record `sleep_screen_size` and set `Device.orientation` to `portrait`, `landscape-cw`, or `landscape-ccw`. Confirm a rotated sleep BMP presents upright only when that orientation differs from `sleep_screen_size`
 - [ ] T004 If the profile has `power_detect`, observe charge behavior while charging, at full charge, and after unplug
 - [ ] T005 Enable **Settings → Connectivity → Plugins** and confirm plugin roots are scanned
 - [ ] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, and confirm `/sleep.bmp` is the image source
-- [ ] T007 Record whether this M0 unit was on USB power during the sleep pull, and note the extra ~9 s panel calibration when it was
+- [ ] T007 Record whether this M0 unit was on USB power during the sleep pull. If the panel is UC8179, UC8279, or UC8279C, note the extra ~9 s `refreshVcom()` delay. SSD1677, SSD2677, and SSD1683 do not add that delay
 - [ ] T008 Write Step 0 and M0 notes into `specs/001-smart-dock-mvp/` or `docs/hardware-and-firmware.md` where facts changed. Mark the tested profile `hardware-verified` only after this physical-device pass
 - [ ] T009 [P] Scaffold all 11 starter `DeviceProfile` files (`xteink-x4`, `xteink-x3`, `xteink-x4-pro`, `xteink-x4c`, `seeed-sticky`, `m5-papermono`, `metalio-eink4`, `eego-a4`, `boox-picco`, `waveshare-397`, `onepage`), each marked `upstream-documented`, plus a `Device` record with `panel_variant`, optional `gray_levels`, and `is_primary`
 
@@ -37,19 +37,19 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 ---
 
-## Device registry — before plugin install
+## Host workspace
 
-- [ ] T032 Implement `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token`. `device list` does not print pull tokens. Register the reference reader and write its pull token before M2 plugin install
+- [ ] T010 Scaffold the Rust Cargo workspace (`Cargo.toml`, `crates/inkslate-cli`, `crates/inkslate-server`, `crates/inkslate-render`) before the device CLI and M2
 
-**Checkpoint:** The reference device is registered and has a pull token.
+**Checkpoint:** The locked Rust workspace builds. Device CLI and renderer work may start.
 
 ---
 
-## Decision Gate — host stack
+## Device registry — before plugin install
 
-- [ ] T010 Choose the host stack (see `plan.md`) and record the selection in `plan.md` before M1 kickoff and before any renderer implementation
+- [ ] T032 Implement `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token` in the Rust CLI. `device list` does not print pull tokens. Register the reference reader and write its pull token before M2 plugin install
 
-**Checkpoint:** The stack is recorded. M1 renderer work may start.
+**Checkpoint:** The reference device is registered and has a pull token.
 
 ---
 
@@ -57,13 +57,13 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Produce a valid profile-sized BMP on the host without involving the device.
 
-- [ ] T011 Create host project skeleton (`host/` or equivalent) with a frame store directory and profile registry
+- [ ] T011 Extend the Rust workspace with a frame store directory and profile registry
 - [ ] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
 - [ ] T013 Implement raster/decode to the active profile width and height
 - [ ] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
 - [ ] T015 Implement ordered dither and Floyd–Steinberg for `gray4`
 - [ ] T016 Implement optional `mono1` fast mode
-- [ ] T017 Encode the uncompressed native-palette BMP, rotate landscape frames 90° into the portrait sleep size, and reject outputs over 1 MB
+- [ ] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
 - [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp)
 - [ ] T019 [P] Add unit tests for two profile sizes, palette mapping, unknown profile rejection, and the 1 MB cap
 - [ ] T020 Render a calibration chart BMP for the reference profile and keep it as testdata
@@ -99,7 +99,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 - [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device
 - [ ] T033 Implement MCP streamable HTTP server with tools `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, using the schemas in `spec.md`. Do not expose device or token mutation tools
-- [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as either `file_path` or `image_base64` with `media_type`, capped at 10 MB. Do not fetch external URLs or run a generative backend inside the daemon
+- [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon
 - [ ] T033b Implement the host-side playlist scheduler tick. On the configured interval, render the next entry into that device’s frame slot. Reader frame GET does not advance the playlist
 - [ ] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443
 - [ ] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET
@@ -119,7 +119,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T039a Stamp Phase 0–1 widget and status frames with `MMM DD · HH:MM` from `data_updated_at` in the host timezone. A playlist re-render must keep that stamp. Omit the stamp for `dock_set_image` when `show_stamp` is false or omitted
 - [ ] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
 - [ ] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image
-- [ ] T041a Implement snapshot `Now Playing` (`media`): dithered artwork, title, artist, album, source badge, progress bar, and the payload-age stamp. The payload is pushed by a host script or agent on track change
+- [ ] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
 - [ ] T042 Render all five layouts for the reference profile and a second profile with different dimensions
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
 - [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability
@@ -135,8 +135,8 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 ## Dependencies
 
 - M0 depends on the three Step 0 checks.
-- The host stack Decision Gate (`T010`) happens before M1 kickoff and before M1 renderer work.
-- M1 depends on M0 profile fields, panel variant, driver gray levels, orientation, and the recorded stack.
+- The Rust Cargo workspace (`T010`) is scaffolded before the device CLI (`T032`) and before M2 (`T025`).
+- M1 depends on M0 profile fields, panel variant, SDK gray levels, orientation, and the Rust workspace.
 - Device registration (`T032`) happens before M2 plugin install (`T025`).
 - M2 depends on M1 BMP output, M0 plugin/sleep settings, and a registered device token from `T032`.
 - M3 depends on M1 frame store and the device registry from `T032`; Funnel pull from M2 should already work.

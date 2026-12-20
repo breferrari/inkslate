@@ -8,8 +8,8 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 
 ## Technical context
 
-**Language/Version**: Host TBD at implementation start; candidates below. Firmware side is declarative JSON on the SD card.  
-**Primary Dependencies**: Tailscale (`serve`, `funnel`); HTTP server; HTML/SVG rasterizer or equivalent; image dither/BMP encoder; MCP streamable HTTP.  
+**Language/Version**: Rust, one static binary for macOS, Linux, and Raspberry Pi. Firmware side is declarative JSON on the SD card.  
+**Primary Dependencies**: Tailscale (`serve`, `funnel`); `clap` CLI; `axum` / `tokio` dual-listener HTTP; MCP streamable HTTP; `image`, `tiny-skia`, and `fontdue` or `ab_glyph`; dedicated 2-bit BMP encoder.  
 **Storage**: Host filesystem frame store with one slot per registered `Device`, a `DeviceProfile` registry, and a `Device` registry. Device SD: `/sleep.bmp` and `/plugins/inkslate/`.  
 **Testing**: Host unit tests for profile dimensions, dither/BMP, and token gate; contract tests for Funnel GET; on-device sleep pull.  
 **Target Platform**: Linux host on a tailnet; any CrossPoint Reader stable device, with X4 Pro as the first bring-up profile.  
@@ -18,32 +18,31 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 **Constraints**: BMP ≤ 1 MB; size from `DeviceProfile`; dither with `Device.gray_levels` or the perceptual table keyed by `panel_variant`; serve a 2-bit native-palette BMP; calibrated grayscale default; Funnel on HTTPS 443, separate from MCP `serve` on HTTPS 8443; MCP private; no firmware fork for the MVP; no hardcoded 480×800.  
 **Scale/Scope**: One frame slot per registered reader, including two units of the same model; profiles for the CrossPoint matrix; five layouts; orientations declared by each profile.
 
-### Host server stack options
+### Host stack
 
-Pick one stack before M1 kickoff and record the choice in this plan. All three can satisfy the contracts.
+**Selected stack:** Rust. One static binary for macOS, Linux, and Raspberry Pi. The choice aligns with `Free-Ink/dessen-apps` and `dessen-cli`.
 
-| Option | Fit | Trade-off |
-| --- | --- | --- |
-| Python (FastAPI) + Playwright or Cairo/Pillow | Fast to stand up HTML layouts and dither | Extra browser runtime if Playwright is used |
-| Node.js (Fastify) + Playwright + sharp | Strong HTML/CSS layout fidelity | Node toolchain on the host |
-| Go (`net/http`) + headless Chrome + image libs | Single binary, easy Tailscale sidecar | Heavier layout work unless HTML is pre-rasterized |
+| Surface | Crate |
+| --- | --- |
+| CLI | `clap` |
+| Dual-listener HTTP server and MCP | `axum` / `tokio` |
+| Raster, fonts, and image decode | `image`, `tiny-skia`, `fontdue` or `ab_glyph` |
+| Frame encoding | Dedicated 2-bit BMP encoder with native palette `0/85/170/255` |
 
-**Decision rule:** prefer the stack that can (1) rasterize HTML/SVG to the active profile’s pixel size, (2) apply palette dither, (3) serve two HTTP listeners on two local ports (private MCP, public frame GET), and (4) ship a CLI. Record the selected option here before M1 kickoff.
-
-**Selected stack:** _pending Decision Gate, before Phase 0 renderer work (`T010`), and before M1 kickoff_
+`T010` scaffolds the Cargo workspace before the device CLI (`T032`) and M2 (`T025`).
 
 ## Constitution check
 
 | Principle | MVP compliance |
 | --- | --- |
-| I. E-ink physics | Still snapshot frames with one payload-age stamp on widget and status layouts; artwork may omit the stamp; dither with perceptual `gray_levels`; serve a 2-bit native-palette BMP at the sleep-screen size; rotate landscape frames into portrait; 1-bit optional |
+| I. E-ink physics | Still snapshot frames with one payload-age stamp on widget and status layouts; artwork may omit the stamp; dither with perceptual `gray_levels`; serve a 2-bit native-palette BMP at `sleep_screen_size`; rotate only when orientation differs from that size; 1-bit optional |
 | II. Thin device, smart host | Full layout composition stays on the host; device downloads BMP; C3 boards included |
 | III. Remote-first | Funnel path-token GET on HTTPS 443; tailnet MCP/CLI on serve port 8443; separate local listeners; device and token management are CLI-only; Phase 1 uses unverified HTTPS plus a high-entropy token |
 | IV. Upstream hygiene | SD plugin on CrossPoint stable; no firmware fork in the MVP. Phase 2 prefers a `dessen` `/plugins/` app, with a documented fork fallback only through an ADR |
-| V. Spec-driven | This directory contains spec, plan, tasks. Stack Decision Gate is locked before `T010` and before M1 kickoff |
+| V. Spec-driven | This directory contains spec, plan, tasks. The host stack is locked to Rust before `T010` and before M1 kickoff |
 | VI. Device profiles and devices | Renderer, layouts, CLI, and MCP resolve optional `device_id` to a registered `Device` and its `DeviceProfile`, defaulting to the single `is_primary` device |
 
-**Gate:** Pass. No constitution violations. Re-check after stack selection if a dependency would push rendering onto the device or hardcode one panel size.
+**Gate:** Pass. No constitution violations. The Rust stack keeps rendering on the host and does not hardcode one panel size.
 
 ## Project structure
 
@@ -58,13 +57,14 @@ specs/001-smart-dock-mvp/tasks.md
 Proposed source layout (created during implementation, not in the docs-only init):
 
 ```text
-host/cli/                 operator CLI
-host/server/              frame GET and MCP
-host/profiles/            DeviceProfile registry
-host/devices/             registered Device records
-host/render/              layouts, raster, dither, BMP
-host/store/               per-device frame and playlist state
-host/testdata/            palettes and golden BMPs
+Cargo.toml                Rust workspace
+crates/inkslate-cli/      operator CLI (`clap`)
+crates/inkslate-server/   frame GET, MCP, axum/tokio listeners
+crates/inkslate-render/   layouts, raster, dither, 2-bit BMP
+profiles/                 DeviceProfile registry
+devices/                  registered Device records
+store/                    per-device frame and playlist state
+testdata/                 palettes and golden BMPs
 plugins/inkslate/         SD plugin copied to the reader
 plugins/inkslate/manifest.json
 plugins/inkslate/device.json
@@ -84,6 +84,7 @@ plugins/inkslate/README.md
   "has_psram": true,
   "width": 480,
   "height": 800,
+  "sleep_screen_size": { "width": 480, "height": 800 },
   "orientations": {
     "portrait": { "width": 480, "height": 800 },
     "landscape": { "width": 800, "height": 480 }
@@ -115,21 +116,23 @@ plugins/inkslate/README.md
 }
 ```
 
+`Device.orientation` is one of `portrait`, `landscape-cw`, or `landscape-ccw`.
+
 Optional `gray_levels` on `Device` overrides the palette table for that unit. Omit it to use the table keyed by `panel_variant`.
 
 `width` and `height` are the default orientation. Render calls may override orientation; the engine then uses `orientations`. Unknown `device_id` values fail closed. A missing `device_id` uses the primary registered device.
 
-Seed all 11 starter profiles from `docs/hardware-and-firmware.md`, each marked `upstream-documented`. X4 Pro supports `ssd1677`, `uc8179`, and `uc8279`; the default reference preset is `ssd1677`. Store the probed controller on `Device.panel_variant`. Palette-table values stay unconfirmed until Step 0 reads the panel driver’s four gray levels from `display.imageGrayLevels()`. Those values are the host dithering model. The served BMP uses native palette `0/85/170/255`.
+Seed all 11 starter profiles from `docs/hardware-and-firmware.md`, each marked `upstream-documented`. X4 Pro supports `ssd1677`, `uc8179`, and `uc8279`; the default reference preset is `ssd1677`. Store the probed controller on `Device.panel_variant`. Default palette-table values are the SDK driver’s hardcoded `display.imageGrayLevels()` levels for that controller. A per-unit override comes from the gray-chart measurement in `freeink-sdk` `docs/measuring-gray-levels.md`. Those values are the host dithering model. The served BMP uses native palette `0/85/170/255`.
 
 ### Step 0 checks
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
 
 - Confirm the same-sleep display on a unit.
-- Read the driver’s four gray levels from `display.imageGrayLevels()`, dither with that model, and confirm a 2-bit BMP takes the fast path. Set **Sleep Screen Cover Filter** to **None**. Check landscape-to-portrait rotation on Sticky, Picco, or Waveshare when a unit is available.
+- Use the SDK palette table for the probed controller. For a per-unit override, photograph the four-band gray chart and run `gray_levels.py`. Confirm a 2-bit BMP takes the fast path. Set **Sleep Screen Cover Filter** to **None**. Check rotation on Sticky, Picco, or Waveshare when a unit is available.
 - Confirm the plugin pull over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
 
-Landscape layouts are composed at the swapped size, then rotated 90° into the portrait sleep BMP.
+Compose at the logical orientation size. Rotate 90° into `sleep_screen_size` only when `Device.orientation` differs from that size. `landscape-cw` and `landscape-ccw` set the rotation direction.
 
 ## HTTP / BMP contract
 
@@ -253,7 +256,7 @@ Events-only manifest (no `browse.url`):
 5. Set sleep screen mode to CUSTOM so `/sleep.bmp` is shown.
 6. Set **Sleep Screen Cover Filter** to **None**.
 7. Sleep once on the target Wi-Fi and confirm the frame appears on that same sleep.
-8. If the reader stays on USB power, expect about 9 extra seconds on sleep while CrossPoint calibrates the panel.
+8. If the probed panel is UC8179, UC8279, or UC8279C and the reader stays on USB power, expect about 9 extra seconds on sleep while CrossPoint calibrates the panel. SSD1677, SSD2677, and SSD1683 skip that delay.
 
 Plugin folder name `inkslate` is within the 23-byte event subscription limit.
 
@@ -261,7 +264,7 @@ Plugin folder name `inkslate` is within the 23-byte event subscription limit.
 
 Transport: streamable HTTP on the tailnet, published with `tailscale serve` on HTTPS 8443. Every tool accepts optional `device_id` and defaults to the primary registered device. Full schemas and per-layout payloads are in [`spec.md`](./spec.md#mcp-tool-schemas).
 
-MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`. `dock_set_layout` sets `command`, `focus`, `agent_feed`, and `media`. `dock_set_image` is one atomic image call: either `file_path` or `image_base64` plus `media_type`, with presentation, caption, title, and `show_stamp`. Inline images are capped at 10 MB. The daemon does not fetch URLs or generate images.
+MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`. `dock_set_layout` sets `command`, `focus`, `agent_feed`, and `media`. `dock_set_image` is one atomic image call: exactly one of `file_path` or `image_base64`, expressed with JSON Schema `oneOf`, plus presentation, caption, title, and `show_stamp`. `file_path` and `artwork_path` must resolve inside one configured host media directory after canonicalization. Paths with `..` or symlinks that escape that root are rejected. Inline images and `artwork_base64` are capped at 10 MB. `dock_playlist` layout entries use the same layout enum. Playlist image entries accept `image_base64`, `presentation`, `caption`, and `title` the same way `dock_set_image` does. The daemon does not fetch URLs or generate images.
 
 Device and token management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, `inkslate device rotate-token`. Exactly one device has `is_primary: true`. `dock_list_devices` is read-only and returns no pull tokens.
 
@@ -290,7 +293,7 @@ Device and token management is CLI-only: `inkslate device add`, `inkslate device
 - `command`: `{ "up_next": { "title", "detail" }, "feeds": [{ "name", "detail", "badge" }] }` with at most three feeds. The renderer draws the stamp once.
 - `focus`: `{ "session", "target", "progress" }`.
 - `agent_feed`: `{ "items": [{ "sender", "timestamp", "summary" }] }`.
-- `media`: `{ "title", "artist", "album", "source", "artwork_base64"?, "artwork_path"?, "progress_sec", "duration_sec", "is_playing" }`. A host script pushes this on track change.
+- `media`: `{ "title", "artist", "album", "source", "artwork_base64"?, "artwork_path"?, "progress_sec", "duration_sec", "is_playing" }`. A host script pushes this on track change. The Phase 1 snapshot shows `LAST PLAYED` without a progress bar. The reader displays that frame on its next `sleep.enter`.
 
 ### `dock_set_layout`
 
@@ -334,7 +337,7 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 3. Convert to grayscale.
 4. If `mono1`: threshold to 1-bit, encode BMP, done.
 5. If `gray4`: dither toward `Device.gray_levels` when set, otherwise the perceptual table keyed by `Device.panel_variant`, using ordered dither (UI/text) or Floyd–Steinberg (art/photos).
-6. Encode a 2-bit BMP with native levels `0/85/170/255`. If the layout was composed landscape and the sleep screen draws portrait, rotate 90° into that portrait size. Confirm the 1 MB cap.
+6. Encode a 2-bit BMP with native levels `0/85/170/255`. If the logical orientation size differs from `sleep_screen_size`, rotate 90° in the direction given by `landscape-cw` or `landscape-ccw`. Confirm the 1 MB cap.
 7. Atomically replace the frame store file (write temp, rename).
 
 Palette table keyed by controller name. These values are reference entries pending Step 0 on an inkslate unit. Other controllers stay on the default spacing until a unit is checked:
@@ -344,9 +347,11 @@ Palette table keyed by controller name. These values are reference entries pendi
 | `ssd1677` | 0, 89, 204, 255 |
 | `uc8279` | 0, 43, 125, 255 |
 | `uc8179` | 0, 60, 179, 255 |
+| `uc8279c` | 0, 87, 168, 255 |
+| `se0400nqw47` | 0, 92, 199, 255 |
 | `default` | 0, 85, 170, 255 |
 
-Step 0 reads the reference unit’s driver levels from `display.imageGrayLevels()` and stores them as the perceptual dithering model. The BMP palette stays `0/85/170/255`. The default X4 Pro reference preset is `ssd1677`. A unit whose panel differs from the table stores the override on `Device.gray_levels`.
+These defaults are the SDK measured table. The BMP palette stays `0/85/170/255`. The default X4 Pro reference preset is `ssd1677`. A unit that needs its own levels stores a gray-chart measurement on `Device.gray_levels`.
 
 [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verify C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. Simulator success does not mark a profile `hardware-verified`.
 

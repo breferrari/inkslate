@@ -10,7 +10,7 @@ The full rationale is in [`docs/decisions.md`](docs/decisions.md). Phases 0–1 
 
 ## Current status
 
-The repository is at the spec-and-architecture baseline. The host runtime and language choice is an explicit Decision Gate to lock before Phase 0 renderer work (`T010`), ahead of M1.
+The repository is at the spec-and-architecture baseline. The host stack is locked to Rust: one static binary for macOS, Linux, and Raspberry Pi, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
@@ -28,16 +28,14 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 ## Phase 0 — Zero-Firmware Prototype (SD Plugin + Renderer)
 
-**Decision Gate — host stack (before T010):**
-
-Lock the host language and renderer stack in `specs/001-smart-dock-mvp/plan.md` before Phase 0 renderer work. This gate sits ahead of M1, not before Phase 1.
+**Host stack:** Rust. `T010` scaffolds the Cargo workspace before the device CLI and M2. The daemon, CLI (`clap`), dual-listener HTTP server (`axum` / `tokio`), MCP server, and 2-bit BMP renderer (`image`, `tiny-skia`, `fontdue` or `ab_glyph`, plus a dedicated 2-bit BMP encoder) live in that workspace.
 
 **Step 0 — hardware spike (do this first):**
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so a fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms three hardware facts:
 
 1. Confirm on a unit that the newly downloaded `/sleep.bmp` appears on that same sleep.
-2. Read the panel driver’s four gray levels from `display.imageGrayLevels()` and use them only as the host dithering model. Serve a 2-bit BMP with palette `0/85/170/255` and confirm the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Check landscape-to-portrait rotation on Sticky, Picco, or Waveshare when a unit is available.
+2. Use the Free-Ink SDK palette table as the default dithering model for the probed controller. For a per-unit override, photograph the four-band gray chart and run `tools/gray-levels/gray_levels.py`. Serve a 2-bit BMP with palette `0/85/170/255` and confirm the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Rotate only when the device orientation differs from `sleep_screen_size`. Check that path on Sticky, Picco, or Waveshare when a unit is available.
 3. Confirm the real plugin pull path over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
 
 **Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile with default panel preset SSD1677; the renderer and plugin contract are device-driven from the start. Phases 0–1 deliver sleep-screen snapshots. Widget and status frames stamp `MMM DD · HH:MM`.
@@ -80,7 +78,7 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 - `Now Playing` is a Phase 1 sleep snapshot. A host script or agent pushes the track payload on change, for example from macOS Now Playing, the Spotify Web API, or Linux `playerctl`. The daemon does not call those APIs.
 - A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader frame GET stays read-only.
 - Layouts render at the profile’s portrait and landscape sizes.
-- Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served frame is a 2-bit native-palette BMP. Landscape layouts are rotated into the portrait sleep size.
+- Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served frame is a 2-bit native-palette BMP at `DeviceProfile.sleep_screen_size`. Rotate 90° only when `Device.orientation` differs from that sleep-screen size, using `landscape-cw` or `landscape-ccw`.
 - Funnel remains the device pull path from Phase 0.
 - Phase 1 remains available on every CrossPoint device, including non-PSRAM C3 boards.
 

@@ -71,24 +71,24 @@ A playlist advances when the daemon’s host-side scheduler tick renders the nex
 
 CrossPoint 2.1.0 `SleepActivity.cpp` draws `/sleep.bmp` directly only when the BMP matches the sleep screen size and `Bitmap.cpp` reports a native palette. A 1-bit or 2-bit BMP is always native. An indexed BMP is native only when every palette entry is within ±21 of `0/85/170/255`. Driver levels such as `0/89/204/255` fail that test, so the firmware scales and re-dithers into a `/.crosspoint/` cache file.
 
-The wire contract is therefore a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. A 480×800 2-bit frame is about 96 KB. `Device.gray_levels` is a host-side perceptual model of how the panel displays those four levels, read from `display.imageGrayLevels()`. The host uses that model while dithering. It does not emit those driver values as the BMP palette.
+The wire contract is therefore a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. A 480×800 2-bit frame is about 96 KB. Default dithering levels come from the Free-Ink SDK table, which records each measured controller’s hardcoded `display.imageGrayLevels()` values. A per-unit `Device.gray_levels` override comes from photographing the four-band gray chart and running `tools/gray-levels/gray_levels.py`, as described in `freeink-sdk` `docs/measuring-gray-levels.md`. The host uses those levels while dithering. It does not emit them as the BMP palette.
 
-Sleeping from a book resets the renderer to portrait before the sleep screen draws. A landscape layout is composed at the swapped size, then rotated 90° into the portrait BMP so the fast path can draw it full-screen. Step 0 checks that rotation on natively landscape boards such as Sticky, Picco, and Waveshare.
+Each profile records `sleep_screen_size`. `Device.orientation` is `portrait`, `landscape-cw`, or `landscape-ccw`. The host rotates 90° only when that logical orientation differs from `sleep_screen_size`, and the direction follows the orientation enum. Step 0 checks that path on natively landscape boards such as Sticky, Picco, and Waveshare.
 
 Device setup sets **Sleep Screen Cover Filter** to **None**. A photo of the panel confirms visual quality. It does not measure numeric RGB values.
 
-## Stack gate and simulators
+## Host stack and simulators
 
-The repository is at the spec-and-architecture baseline. The host language and renderer stack is an explicit Decision Gate. Lock it in [`../specs/001-smart-dock-mvp/plan.md`](../specs/001-smart-dock-mvp/plan.md) before Phase 0 renderer work (`T010`), ahead of M1.
+The host stack is Rust. One static binary covers macOS, Linux, and Raspberry Pi, and it matches the Rust tooling already used by `Free-Ink/dessen-apps` and `dessen-cli`. The daemon, CLI (`clap`), dual-listener HTTP server (`axum` / `tokio`), MCP server, and 2-bit BMP renderer (`image`, `tiny-skia`, `fontdue` or `ab_glyph`, plus a dedicated 2-bit BMP encoder) live in one Cargo workspace. `T010` scaffolds that workspace before the device CLI and M2.
 
-Step 0 reads the panel driver’s four gray levels from `display.imageGrayLevels()` and tests a 2-bit BMP on hardware to confirm the fast path. A photo confirms visual quality, not numeric RGB values.
+Step 0 uses the SDK palette table for the probed controller, and a gray-chart photo measured with `gray_levels.py` when a unit needs its own `Device.gray_levels` override. It also tests a 2-bit BMP on hardware to confirm the fast path.
 
 [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verify C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. A simulator run does not mark a profile `hardware-verified`.
 
 ## Target firmware and host
 
 - Firmware: [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) (latest stable release forward) on [Free-Ink SDK](https://github.com/Free-Ink/freeink-sdk).
-- Phase 2 device runtime: preferred `Free-Ink/dessen`, with a recorded fallback if that runtime stalls, as described above.
+- Phase 2 device runtime: preferred `Free-Ink/dessen`. A firmware-fork fallback is allowed only through an ADR in `docs/adr/NNNN-<slug>.md` with Context, Decision, and Consequences.
 - Host networking: Tailscale Funnel on HTTPS 443 for the public BMP pull, and `serve` on HTTPS 8443 for private MCP/CLI.
 - Reference profile for early bring-up: Xteink X4 Pro, default panel preset SSD1677. Details are in [`hardware-and-firmware.md`](hardware-and-firmware.md).
 

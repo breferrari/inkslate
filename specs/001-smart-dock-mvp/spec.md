@@ -11,7 +11,7 @@ See [`docs/decisions.md`](../../docs/decisions.md) and [`ROADMAP.md`](../../ROAD
 
 ## Current status
 
-The repository is at the spec-and-architecture baseline. The host runtime and language choice is locked at the Decision Gate before Phase 0 renderer work (`T010`), and before M1 kickoff.
+The repository is at the spec-and-architecture baseline. The host stack is locked to Rust before Phase 0 renderer work (`T010`), and before M1 kickoff.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after physical-device testing in Step 0.
 
@@ -25,14 +25,14 @@ Stock CrossPoint will not grow a dashboard or a new network protocol (`SCOPE.md`
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first, so the fetched image appears on that same sleep. Step 0 confirms that on hardware.
 
-Phases 0–1 deliver sleep-screen snapshots. Widget and status frames stamp `MMM DD · HH:MM` (for example `Dec 20 · 14:32`) from `data_updated_at` in the host timezone. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. Snapshot `Now Playing` shows the current track plus that stamp. `dock_set_image` with `show_stamp` false (the default) omits the stamp. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
+Phases 0–1 deliver sleep-screen snapshots. Widget and status frames stamp `MMM DD · HH:MM` (for example `Dec 20 · 14:32`) from `data_updated_at` in the host timezone. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. Snapshot `Now Playing` is a `LAST PLAYED` card with the track and that stamp. The reader pulls only on `sleep.enter`, so it shows the track from its last sleep. `dock_set_image` with `show_stamp` false (the default) omits the stamp. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
 
 The served frame is a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. `Device.gray_levels` is only the host dithering model.
 
 Step 0, before renderer lock-in, has three hardware checks:
 
 1. Confirm on a unit that the newly downloaded `/sleep.bmp` appears on that same sleep.
-2. Read the driver’s four gray levels from `display.imageGrayLevels()`, dither with that model, and confirm a 2-bit native-palette BMP takes the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Also check landscape-to-portrait rotation on a natively landscape board when a unit is available.
+2. Use the SDK palette table for the probed controller, and measure a per-unit override from the four-band gray chart with `gray_levels.py` when needed. Confirm a 2-bit native-palette BMP takes the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Rotate only when orientation differs from `sleep_screen_size`. Check that path on a natively landscape board when a unit is available.
 3. Confirm the plugin pull over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
 
 ## User scenarios and testing
@@ -100,12 +100,12 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 **Acceptance Scenarios**:
 
 1. **Given** a registered `xteink-x4-pro` device whose `panel_variant` is `uc8279` and no `gray_levels` override, **When** `AI Art` is rendered in portrait, **Then** the host dithers with the `uc8279` perceptual levels 0/43/125/255 and serves a 2-bit BMP at that profile’s portrait sleep size with native palette `0/85/170/255`. A default X4 Pro reference device dithers with `ssd1677` perceptual levels 0/89/204/255 unless Step 0 stores a `Device.gray_levels` override.
-2. **Given** a landscape dock orientation on a board whose sleep screen draws portrait, **When** `Command` is rendered, **Then** the layout is composed at 800×480 and the served BMP is rotated 90° into 480×800 so the fast path draws it full-screen.
+2. **Given** `Device.orientation` is `landscape-cw` or `landscape-ccw` and `sleep_screen_size` is 480×800, **When** `Command` is rendered, **Then** the layout is composed at 800×480 and the served BMP is rotated 90° in that direction into 480×800. If the logical size already matches `sleep_screen_size`, the host does not rotate.
 3. **Given** profile `xteink-x3`, **When** `Focus` is rendered, **Then** the BMP is 528×792 in portrait.
 4. **Given** 1-bit fast mode, **When** `Focus` is rendered, **Then** the BMP is 1-bit and still profile-sized.
 5. **Given** a buttons-only profile, **When** a layout is composed, **Then** it does not depend on touch targets.
 6. **Given** `dock_set_image` with `presentation` `gallery` and `show_stamp` omitted or false, **When** the frame is rendered, **Then** the image has no freshness stamp.
-7. **Given** a `media` payload with title, artist, album, source, progress, and duration, **When** `Now Playing` is rendered, **Then** the snapshot shows dithered artwork, those fields, a progress bar, and the payload-age stamp.
+7. **Given** a `media` payload with title, artist, album, and source, **When** the Phase 1 `Now Playing` snapshot is rendered, **Then** the frame is a `LAST PLAYED` card with dithered artwork, those fields, and the payload-age stamp, and it has no progress bar.
 
 ---
 
@@ -130,7 +130,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 
 ### Functional requirements
 
-- **FR-001**: Host MUST resolve a `Device`, load its `DeviceProfile`, and rasterize dock content to that profile’s width and height for the device orientation. When the sleep screen draws portrait, a landscape composition MUST be rotated 90° into the portrait sleep size. The host MUST then encode an uncompressed BMP under 1 MB.
+- **FR-001**: Host MUST resolve a `Device`, load its `DeviceProfile`, and rasterize dock content to the logical size for `Device.orientation` (`portrait`, `landscape-cw`, or `landscape-ccw`). The served BMP MUST match `DeviceProfile.sleep_screen_size`. The host MUST rotate 90° only when the logical size differs from `sleep_screen_size`, using the direction named by the orientation. The host MUST then encode an uncompressed BMP under 1 MB.
 - **FR-002**: Host MUST dither using `Device.gray_levels` when that override is set; otherwise it MUST use the perceptual table keyed by `Device.panel_variant`. Those levels model how the panel displays the four native grays. The served BMP MUST be 2-bit, or indexed with palette `0/85/170/255`, at the exact sleep-screen size. Driver levels MUST NOT be written into the BMP palette.
 - **FR-003**: Host MUST offer optional 1-bit fast mode.
 - **FR-004**: Host MUST store each device’s current frame and metadata (device id, profile id, layout, orientation, panel variant, hash, timestamps).
@@ -142,7 +142,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - **FR-010**: Plugin config MUST hold the Funnel base URL, that device’s `device_id`, and that device’s pull token without committing secrets.
 - **FR-011**: CLI MUST support set-layout, set-image, playlist, status, and list-devices, each scoped by `device_id` and defaulting to the primary registered device. CLI MUST also support `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token`.
 - **FR-012**: MCP server MUST implement streamable HTTP and only these tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Each tool MUST publish the input and output schema in this spec. Device add, remove, set-primary, and token rotation MUST NOT be MCP tools.
-- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing` using the snapshot-mode structure in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md). Snapshot `Command` MUST show the freshness stamp once. Snapshot `Focus` MUST show the focus target and session summary. Snapshot `Now Playing` MUST show title, artist, album, source, and progress.
+- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing` using the snapshot-mode structure in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md). Snapshot `Command` MUST show the freshness stamp once. Snapshot `Focus` MUST show the focus target and session summary. Snapshot `Now Playing` MUST show a `LAST PLAYED` card with title, artist, album, and source, and MUST NOT show a progress bar.
 - **FR-014**: Phase 0–1 widget and status frames MUST render a freshness stamp in the form `MMM DD · HH:MM`. The stamp MUST show `data_updated_at`, the time the payload was last set, in the host’s configured timezone. A re-render or playlist tick MUST NOT replace that stamp with the render time. Snapshot layouts MUST NOT present a live ticking clock or a live Pomodoro countdown. `dock_set_image` when `show_stamp` is false or omitted MUST omit the stamp.
 - **FR-015**: Each core layout MUST render for the orientations declared by the active profile.
 - **FR-016**: Failed device downloads MUST leave the previous `/sleep.bmp` in place (firmware stages the transfer; host MUST NOT publish partial files).
@@ -169,8 +169,8 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 
 ### Key entities
 
-- **DeviceProfile**: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect`, `verification_status`.
-- **Device**: `device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, `pull_token`, and a per-device frame slot.
+- **DeviceProfile**: `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `sleep_screen_size`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect`, `verification_status`.
+- **Device**: `device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation` (`portrait`, `landscape-cw`, or `landscape-ccw`), `is_primary`, `pull_token`, and a per-device frame slot.
 - **Frame**: Current BMP bytes plus metadata (device id, profile id, layout id, orientation, panel variant, mode, hash, rendered_at, show_stamp).
 - **Playlist**: Ordered entries (layout payload or image), current index, interval, scoped to a device. Advance is a host scheduler action.
 - **Plugin config**: Funnel base URL, that device’s `device_id`, and that device’s pull token, optional orientation hint.
@@ -257,7 +257,7 @@ Shared render result:
 }
 ```
 
-`source` is a caller-supplied label such as `Apple Music` or `Spotify`. Artwork is optional and uses either `artwork_base64` or `artwork_path`. A host script or agent pushes this payload on track change. The daemon does not call Apple Music, Spotify, or `playerctl`.
+`source` is a caller-supplied label such as `Apple Music` or `Spotify`. Artwork is optional and uses either `artwork_base64` or `artwork_path`. `artwork_base64` MUST be rejected above 10 MB decoded. `artwork_path` MUST resolve inside the configured host media directory after canonicalization. A host script or agent pushes this payload on track change. The daemon does not call Apple Music, Spotify, or `playerctl`. In Phase 1 the reader pulls only on `sleep.enter`, so the snapshot is the last played track from that sleep. Progress and playing state are stored for Phase 2 and are not drawn on the Phase 1 snapshot.
 
 ### `dock_set_layout`
 
@@ -269,7 +269,7 @@ Input:
   "properties": {
     "device_id": { "type": "string" },
     "layout": { "type": "string", "enum": ["command", "focus", "agent_feed", "media"] },
-    "orientation": { "type": "string" },
+    "orientation": { "type": "string", "enum": ["portrait", "landscape-cw", "landscape-ccw"] },
     "mode": { "type": "string", "enum": ["gray4", "mono1"], "default": "gray4" },
     "payload": { "type": "object" }
   },
@@ -288,21 +288,25 @@ Input:
   "type": "object",
   "properties": {
     "device_id": { "type": "string" },
-    "file_path": { "type": "string", "description": "Host filesystem path of an image the caller already prepared" },
+    "file_path": { "type": "string", "description": "Path inside the configured host media directory" },
     "image_base64": { "type": "string", "description": "Inline image bytes for a remote tailnet caller" },
     "media_type": { "type": "string", "enum": ["image/png", "image/jpeg", "image/bmp", "image/webp"] },
-    "orientation": { "type": "string" },
+    "orientation": { "type": "string", "enum": ["portrait", "landscape-cw", "landscape-ccw"] },
     "mode": { "type": "string", "enum": ["gray4", "mono1"], "default": "gray4" },
     "fit": { "type": "string", "enum": ["contain", "cover"], "default": "cover" },
     "presentation": { "type": "string", "enum": ["gallery", "framed", "captioned"], "default": "gallery" },
     "title": { "type": "string" },
     "caption": { "type": "string" },
     "show_stamp": { "type": "boolean", "default": false }
-  }
+  },
+  "oneOf": [
+    { "required": ["file_path"] },
+    { "required": ["image_base64", "media_type"] }
+  ]
 }
 ```
 
-The caller supplies exactly one of `file_path` or `image_base64`. Inline bytes require `media_type` and MUST be rejected above 10 MB decoded. The daemon does not download a remote URL. Presentation, caption, title, and stamp are part of this one call. Output: the shared render result, with `layout` set to `image`.
+The caller supplies exactly one of `file_path` or `image_base64`. `file_path` MUST canonicalize inside one configured host media directory. The host MUST reject `..` traversal and any symlink that escapes that root. Inline bytes require `media_type` and MUST be rejected above 10 MB decoded. The daemon does not download a remote URL. Presentation, caption, title, and stamp are part of this one call. Output: the shared render result, with `layout` set to `image`.
 
 ### `dock_playlist`
 
@@ -320,9 +324,14 @@ Input:
       "items": {
         "type": "object",
         "properties": {
-          "layout": { "type": "string" },
+          "layout": { "type": "string", "enum": ["command", "focus", "agent_feed", "media", "image"] },
           "payload": { "type": "object" },
-          "image_path": { "type": "string" },
+          "file_path": { "type": "string" },
+          "image_base64": { "type": "string" },
+          "media_type": { "type": "string", "enum": ["image/png", "image/jpeg", "image/bmp", "image/webp"] },
+          "presentation": { "type": "string", "enum": ["gallery", "framed", "captioned"] },
+          "title": { "type": "string" },
+          "caption": { "type": "string" },
           "show_stamp": { "type": "boolean" }
         }
       }
@@ -332,7 +341,7 @@ Input:
 }
 ```
 
-`set` replaces the ordered entries and the interval. The daemon scheduler tick, on that interval, renders the next entry into the device frame slot. `advance` does the same immediately for an operator or agent. Neither action is triggered by the reader GET.
+`set` replaces the ordered entries and the interval. A layout entry uses the layout enum above. An `image` entry accepts exactly one of `file_path` or `image_base64`, plus `presentation`, `caption`, and `title`, with the same media-directory sandbox and 10 MB cap as `dock_set_image`. The daemon scheduler tick, on that interval, renders the next entry into the device frame slot. `advance` does the same immediately for an operator or agent. Neither action is triggered by the reader GET.
 
 Output:
 
@@ -413,8 +422,8 @@ Output: an array of `{ "device_id", "profile_id", "panel_variant", "orientation"
 Record answers in milestone M0 notes before declaring Phase 0 complete. Start with the X4 Pro reference profile; repeat the geometry and sleep-image checks for each additional profile as units become available.
 
 1. Exact CrossPoint stable version / git describe on the unit.
-2. Panel controller probed at boot, stored as `Device.panel_variant`, and the driver’s four gray levels from `display.imageGrayLevels()`. Those levels are the host dithering model. Step 0 also confirms a 2-bit BMP takes the fast path and that **Sleep Screen Cover Filter** is **None**.
-3. Intended dock orientation, the 90° landscape-to-portrait rotation, and how that BMP presents on natively landscape boards such as Sticky, Picco, and Waveshare.
+2. Panel controller probed at boot, stored as `Device.panel_variant`, and the SDK palette levels for that controller. A per-unit override comes from the gray-chart measurement. Those levels are the host dithering model. Step 0 also confirms a 2-bit BMP takes the fast path and that **Sleep Screen Cover Filter** is **None**.
+3. `sleep_screen_size`, `Device.orientation` (`portrait`, `landscape-cw`, or `landscape-ccw`), and whether a 90° rotation is required on natively landscape boards such as Sticky, Picco, and Waveshare.
 4. `power_detect` behavior at full charge, where the profile has a charge line (X4 Pro GPIO21 STAT).
 5. Hardware confirmation that CUSTOM sleep plus the plugin download shows the new BMP on that same sleep, as upstream `docs/plugin-events.md` and `src/main.cpp` document.
 6. Hardware confirmation that the plugin pull succeeds over Tailscale Funnel HTTPS 443. Upstream plugin downloads use `src/util/PluginHttp.cpp` and `setInsecure()`.

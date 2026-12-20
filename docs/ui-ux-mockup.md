@@ -8,7 +8,7 @@ Related documents: [architecture](architecture.md), [decisions](decisions.md), [
 
 Layouts are composed on the host at the registered device’s profile size, then dithered with that unit’s perceptual gray levels. The served BMP uses the native palette. The device displays a finished BMP. Frames stay still.
 
-Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame on the same sleep that fetched it. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`, from payload age `data_updated_at`. Snapshot `Command` shows that stamp once, not a live clock and not a second last-rendered time. Snapshot `Focus` shows the focus target and session summary plus that stamp, not a live Pomodoro countdown. Snapshot `Now Playing` shows the track plus that stamp. Gallery image frames omit the stamp. Those snapshots do not present an interactive button hint bar. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. Live clocks and countdowns wait on the Phase 2 timer-wake, stay-awake, and grayscale checks.
+Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame on the same sleep that fetched it. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`, from payload age `data_updated_at`. Snapshot `Command` shows that stamp once, not a live clock and not a second last-rendered time. Snapshot `Focus` shows the focus target and session summary plus that stamp, not a live Pomodoro countdown. Snapshot `Now Playing` is a `LAST PLAYED` card with the track plus that stamp. The reader pulls only on `sleep.enter`, so the panel shows the track from its last sleep. Gallery image frames omit the stamp. Those snapshots do not present an interactive button hint bar. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. Live clocks and countdowns wait on the Phase 2 timer-wake, stay-awake, and grayscale checks.
 
 The simulator can preview the live layout language, including a clock and a countdown. Phase 0–1 device delivery is snapshot mode: stamp `MMM DD · HH:MM`, no live seconds, and no live countdown. Use the simulator’s **Phase 1 snapshot** toggle to preview that delivery.
 
@@ -21,7 +21,7 @@ Captured from the simulator in Phase 1 snapshot mode at panel resolution with th
 | Command | AI Art | Focus | Agent Feed | Now Playing |
 | --- | --- | --- | --- | --- |
 | <img src="mockup/previews/command-portrait.png" width="140" alt="Command snapshot, 480×800 portrait"> | <img src="mockup/previews/art-alps.png" width="140" alt="AI Art alpine ridge, 480×800 portrait"> | <img src="mockup/previews/focus-portrait.png" width="140" alt="Focus snapshot, 480×800 portrait"> | <img src="mockup/previews/agent-feed-portrait.png" width="140" alt="Agent Feed snapshot, 480×800 portrait"> | <img src="mockup/previews/media-snapshot.png" width="140" alt="Now Playing snapshot, 480×800 portrait"> |
-| Phase 1 snapshot: `UP NEXT`, status feeds, and one `MMM DD · HH:MM` stamp. No live seconds | Full-bleed alpine ridge with caption | Phase 1 snapshot: focus target, session summary, and `MMM DD · HH:MM`. No live countdown | Newest push card highlighted, with the payload-age stamp | Phase 1 snapshot: album art, title, artist, album, source badge, progress bar, and `MMM DD · HH:MM` |
+| Phase 1 snapshot: `UP NEXT`, status feeds, and one `MMM DD · HH:MM` stamp. No live seconds | Full-bleed alpine ridge with caption | Phase 1 snapshot: focus target, session summary, and `MMM DD · HH:MM`. No live countdown | Newest push card highlighted, with the payload-age stamp | Phase 1 snapshot: `LAST PLAYED`, album art, title, artist, album, source badge, and `MMM DD · HH:MM`. No progress bar |
 
 **Command, landscape snapshot**
 
@@ -98,11 +98,11 @@ On 480×800 portrait: session label 16 px uppercase, task 24–28 px, hints 16 p
 
 ### Now Playing
 
-Phase 1 sleep snapshot for the current track. A host script or agent pushes the payload on track change.
+Phase 1 sleep snapshot for the last played track. A host script or agent pushes the payload on track change. The reader pulls only on `sleep.enter` and shows that frame on the next sleep.
 
-Phase 0–1 snapshot stack: status bar → dithered album art → title → artist → album → source badge (`Apple Music` or `Spotify`) → progress bar → `MMM DD · HH:MM`.
+Phase 0–1 snapshot stack: status bar `LAST PLAYED` → dithered album art → title → artist → album → source badge (`Apple Music` or `Spotify`) → `MMM DD · HH:MM`. The snapshot has no progress bar and no `PLAYING` badge.
 
-Phase 2 interactive preview adds a transport strip (`⏮`, play/pause, `⏭`, like) with physical-key or touch hints. Those controls are not part of the sleep snapshot.
+Phase 2 interactive preview keeps the progress bar and `PLAYING` state, and adds a transport strip (`⏮`, play/pause, `⏭`, like) with physical-key or touch hints.
 
 ### Agent Approvals
 
@@ -170,12 +170,14 @@ BAYER_4X4 = [
 
 | Palette | Gray levels | Notes |
 | --- | --- | --- |
-| `SSD1677` | `[0, 89, 204, 255]` | Reference palette entry pending Step 0 on an inkslate unit |
+| `SSD1677` | `[0, 89, 204, 255]` | X4 Pro; SDK measured table |
 | `UC8179` | `[0, 60, 179, 255]` | Darker than SSD1677 |
 | `UC8279` | `[0, 43, 125, 255]` | Darker mid-tones. Schedule periodic full refresh for ghosting mitigation |
+| `UC8279C` | `[0, 87, 168, 255]` | EEGO A4; SDK measured table |
+| `SE0400NQW47` | `[0, 92, 199, 255]` | Onyx Picco; SDK measured table |
 | `1-bit fast` | `[0, 255]` | Optional high-contrast path for `Command` and `Focus` |
 
-Unmeasured boards stay marked uncalibrated until a gray chart is photographed on that panel. Do not reuse one board’s levels as a silent default for another controller.
+Defaults come from the Free-Ink SDK table. A per-unit override comes from photographing the four-band gray chart and running `gray_levels.py`. Unmeasured boards stay on even spacing until that measurement. Do not reuse one board’s levels as a silent default for another controller.
 
 Frontlight preview (`paperTint`) is a host-side viewing aid only:
 
