@@ -37,7 +37,7 @@ Lock the host language and renderer stack in `specs/001-smart-dock-mvp/plan.md` 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so a fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms three hardware facts:
 
 1. Confirm on a unit that the newly downloaded `/sleep.bmp` appears on that same sleep.
-2. Confirm the panel driver’s exact four gray levels. The host emits those levels so firmware re-dithering is a no-op. Set **Sleep Screen Cover Filter** to **None**. Lock the quantizer table only after that result.
+2. Read the panel driver’s four gray levels from `display.imageGrayLevels()` and use them only as the host dithering model. Serve a 2-bit BMP with palette `0/85/170/255` and confirm the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Check landscape-to-portrait rotation on Sticky, Picco, or Waveshare when a unit is available.
 3. Confirm the real plugin pull path over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
 
 **Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile with default panel preset SSD1677; the renderer and plugin contract are device-driven from the start. Phases 0–1 deliver sleep-screen snapshots. Widget and status frames stamp `MMM DD · HH:MM`.
@@ -76,10 +76,11 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 - MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Tools take a `device_id` and default to the primary registered device. Callers do not need to know `profile_id` or the panel chip. Device and token management is CLI-only: `inkslate device add|list|set-primary|remove|rotate-token`.
 - Layout content comes from caller-supplied structured payloads passed to `dock_set_layout` or the matching CLI command and persisted in the local state store. Images are prepared by the caller and pushed with `dock_set_image`. The daemon does not fetch or generate those sources.
 - Private MCP/CLI use `tailscale serve` on HTTPS 8443. The public BMP pull uses `tailscale funnel` on HTTPS 443, backed by a BMP-only local listener.
-- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`. Phase 0–1 widget and status snapshots stamp `MMM DD · HH:MM` once. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary. `AI Art` gallery frames and default `dock_set_image` frames omit the stamp.
+- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing`. Phase 0–1 widget and status snapshots stamp `MMM DD · HH:MM` from payload age. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary. Snapshot `Now Playing` shows the current track. Default `dock_set_image` frames omit the stamp.
+- `Now Playing` is a Phase 1 sleep snapshot. A host script or agent pushes the track payload on change, for example from macOS Now Playing, the Spotify Web API, or Linux `playerctl`. The daemon does not call those APIs.
 - A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader frame GET stays read-only.
 - Layouts render at the profile’s portrait and landscape sizes.
-- Dithering uses `Device.gray_levels` when set, otherwise the palette table keyed by `panel_variant`.
+- Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served frame is a 2-bit native-palette BMP. Landscape layouts are rotated into the portrait sleep size.
 - Funnel remains the device pull path from Phase 0.
 - Phase 1 remains available on every CrossPoint device, including non-PSRAM C3 boards.
 
@@ -94,7 +95,13 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 **What `dessen` is:** [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader and the FreeInk SDK. The name is the Free-Ink project name. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is currently pre-release v0.2.0. A `dessen` app compiles to a `.bin` in `/plugins/` and runs inside the reader firmware. inkslate does not fork CrossPoint to ship the live dock.
 
-**Goal:** A reader can sit as a live glanceable display, with a documented path back to reading. The preferred device runtime is a `dessen` app built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. If `dessen` stalls or PR #4559 remains unmerged, a recorded fallback runtime may be chosen. Full layout composition stays on the host. The Phase 2 app may draw only lightweight live tick overlays (clock digits or an active countdown) on top of the host-rendered frame. Phases 0–1 stay sleep-screen snapshots on stock CrossPoint stable. Phase 2 needs a CrossPoint build that includes the chosen runtime. Until PR #4559 lands in a stable release, that build may be newer than the Phase 0–1 baseline.
+**Goal:** A reader can sit as a live glanceable display, with a documented path back to reading. The preferred device runtime is a `dessen` app built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. If `dessen` stalls, PR #4559 remains unmerged, or the runtime cannot expose the required syscalls, a documented firmware-fork fallback may be chosen through an ADR. Full layout composition stays on the host. The Phase 2 app may draw only lightweight live tick overlays (clock digits or an active countdown) on top of the host-rendered frame. Phases 0–1 stay sleep-screen snapshots on stock CrossPoint stable. Phase 2 needs a CrossPoint build that includes the chosen runtime. Until PR #4559 lands in a stable release, that build may be newer than the Phase 0–1 baseline.
+
+**Interactive Action Card:**
+
+- The host still renders the full e-ink layout and returns a small declarative action map from physical keys or touch regions to action ids such as `prev`, `play_pause`, `next`, `like`, `vol_down`, and `vol_up`.
+- When a control is pressed, the `dessen` `/plugins/` app sends `POST /d/{device_id}/{token}/action` with `action_id` and device context.
+- The host routes the action to a pluggable adapter. Apple Music and Spotify media control are the flagship example. The same model covers Focus timer start, pause, and reset, smart-home scenes, and custom CLI or MCP webhooks.
 
 **App shape:**
 

@@ -1,6 +1,6 @@
 # inkslate Constitution
 
-**Version**: 1.3.0  
+**Version**: 1.4.0  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-20  
 **Status**: Binding
@@ -14,6 +14,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.1.0** (2026-12-20): Scope expanded from a single X4 Pro product to all CrossPoint devices. Renderer, layout engine, and HTTP/MCP APIs MUST be driven by `DeviceProfile`. Phase 0–1 target CrossPoint Reader latest stable release forward.
 - **1.2.0** (2026-12-20): Split shared model specs (`DeviceProfile`) from per-unit records (`Device`). A `Device` carries `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, pull token, and frame slot. APIs accept optional `device_id` and default to the primary registered device. Profile `verification_status` is `upstream-documented` until a physical unit is tested, then `hardware-verified`.
 - **1.3.0** (2026-12-20): Keep durable principles here. Move ports, the frame URL path, Command layout fields, and Phase 2 runtime exclusivity into decisions, architecture, and the plan. Full layout composition stays on the host. Device and token management stay on the operator CLI. Phase 2 prefers `Free-Ink/dessen` and may use a recorded fallback if that runtime stalls.
+- **1.4.0** (2026-12-20): The sleep-frame contract is a native-palette BMP at the sleep screen’s exact size, so CrossPoint can draw it on the fast path. `Device.gray_levels` is a host-side perceptual model used while dithering, not the BMP palette. Phase 2 still prefers `Free-Ink/dessen`, and a documented firmware-fork fallback is allowed through an ADR if that runtime stalls or cannot expose the required syscalls.
 
 ## Core Principles
 
@@ -23,11 +24,12 @@ Every supported panel is e-ink. Updates are glanceable and measured in minutes. 
 
 - Dock frames MUST be designed for still, high-contrast layouts that remain readable after a full refresh.
 - The host and any later device runtime MUST schedule periodic full refreshes to clear ghosting. UC8279-class panels are especially sensitive (see CrossPoint issue #4154).
-- Default output MUST be panel-calibrated grayscale with ordered or Floyd–Steinberg dithering. Use the registered `Device.gray_levels` override when present; otherwise use the palette table keyed by `Device.panel_variant`. The host MUST emit the panel driver’s own gray levels so firmware re-dithering does not remap them.
+- Default output MUST be panel-calibrated grayscale with ordered or Floyd–Steinberg dithering. Use the registered `Device.gray_levels` override when present; otherwise use the palette table keyed by `Device.panel_variant`. Those levels are a host-side perceptual model of how the panel shows the four native grays. They MUST NOT be written into the BMP palette.
+- The served sleep frame MUST be a 2-bit BMP, or an indexed BMP whose palette is `0/85/170/255`, at the exact size the sleep screen draws. That native palette is what lets CrossPoint take the direct-draw fast path.
 - A 1-bit fast mode MAY be offered for text-heavy frames. It MUST remain optional and MUST NOT replace the calibrated grayscale path as the default for art and mixed layouts.
 - Partial or fast updates, when used later, MUST still yield to a full refresh on a documented cadence.
-- Frame dimensions MUST come from the active profile (`width` × `height` for the chosen orientation). Layouts MUST reflow; they MUST NOT assume 480×800.
-- Phase 0–1 frames are sleep-screen snapshots. Widget and status frames MUST show one freshness stamp with a short date and time. Pure artwork frames MAY omit that stamp. Snapshots MUST NOT present a live ticking clock or a live countdown.
+- Frame dimensions MUST come from the active profile (`width` × `height` for the chosen orientation). Layouts MUST reflow; they MUST NOT assume 480×800. When the sleep screen draws in a fixed orientation, the host MUST rotate the composed frame into that exact size before serving it.
+- Phase 0–1 frames are sleep-screen snapshots. Widget and status frames MUST show one freshness stamp with a short date and time. That stamp MUST show when the payload was last set, in the host’s configured timezone, not the time of a later re-render. Pure artwork frames MAY omit that stamp. Snapshots MUST NOT present a live ticking clock or a live countdown.
 
 **Rationale:** E-ink retains charge. Ignoring refresh physics produces ghosting, crushed midtones, and unreadable dock frames. Boards in the CrossPoint matrix do not share one resolution.
 
@@ -50,7 +52,7 @@ Full layout composition and rendering always stay on the host. The reader displa
 The dock MUST work on any Wi-Fi network. Placement of the device and the home server MUST NOT matter.
 
 - The control plane stays private on the operator’s tailnet. The device pulls the latest frame from a public, token-gated, read-only HTTPS endpoint.
-- The public pull surface MUST NOT expose MCP, CLI, or write APIs.
+- The public pull surface MUST NOT expose MCP, CLI, or general write APIs. Phase 1 frame GET stays read-only. Phase 2 MAY add one token-gated action route for reader button presses.
 - Pull credentials MUST be treated as bearer secrets, rotated per device, and kept out of logs, agent context, and public READMEs.
 - Device registration, primary-device selection, removal, and token rotation MUST stay on the operator CLI. They MUST NOT be MCP tools.
 - Phase 1 relies on unverified HTTPS plus a high-entropy path token. Frames MUST NOT carry sensitive secrets. Phase 2 MAY add frame-integrity verification with a shared secret. Verified TLS is not assumed to appear automatically.
@@ -60,11 +62,11 @@ The dock MUST work on any Wi-Fi network. Placement of the device and the home se
 
 ### IV. Upstream CrossPoint hygiene (NON-NEGOTIABLE)
 
-inkslate prefers stock CrossPoint Reader (latest stable release forward) plus SD-card plugins. inkslate does not maintain a CrossPoint firmware fork.
+inkslate prefers stock CrossPoint Reader (latest stable release forward) plus SD-card plugins. Phase 0–1 do not require a CrossPoint firmware fork. A Phase 2 firmware-fork fallback is allowed only when an ADR records that the preferred runtime cannot ship the live dock.
 
 - Phase 0–1 MUST use the existing SD plugin surfaces (`/plugins/<name>/device.json`, `sleep.enter` download to `/sleep.bmp`) on the latest stable CrossPoint release and later stable releases. They MUST NOT require a custom firmware build or a nightly-only channel.
 - SD-card plugins, CUSTOM sleep screens, the on-device HTTP server, and grayscale BMP display are stable CrossPoint features. Specs MUST treat them as available on stable.
-- Phase 2 prefers a sandboxed `/plugins/` app on an upstream CrossPoint runtime. [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is the preferred runtime. If `dessen` stalls, or its CrossPoint integration remains unmerged, a recorded fallback runtime MAY be chosen. That choice MUST still avoid an inkslate firmware fork unless a later amendment says otherwise.
+- Phase 2 prefers a sandboxed `/plugins/` app on an upstream CrossPoint runtime. [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is the preferred runtime. If `dessen` stalls, its CrossPoint integration remains unmerged, or it cannot expose the syscalls the live dock needs, a documented firmware-fork fallback MAY be chosen. That fallback MUST be recorded in an ADR before implementation.
 - Newer or nightly CrossPoint builds MAY be required only for a specific upcoming feature, such as a Phase 2 runtime that has not yet reached stable, or a newly added device target.
 - Upstream `SCOPE.md` rejects dashboards, active connectivity, and new core network protocols. inkslate MUST treat those features as downstream work and MUST NOT depend on them landing in stock CrossPoint.
 - Device support MUST track CrossPoint’s supported board list. A new CrossPoint target becomes an inkslate profile, not a one-off renderer fork.
@@ -113,7 +115,7 @@ A registered `Device` MUST include per-unit fields:
 | `device_id` | Stable id for one reader |
 | `profile_id` | Model this unit belongs to |
 | `panel_variant` | Controller probed on this unit |
-| `gray_levels` | Optional palette override; otherwise the table keyed by `panel_variant` |
+| `gray_levels` | Optional host-side perceptual levels; otherwise the table keyed by `panel_variant`. Not the BMP palette |
 | `orientation` | Dock orientation for this unit’s frame |
 | `is_primary` | True for exactly one registered device |
 | `pull_token` | Per-device pull secret |

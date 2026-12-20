@@ -14,7 +14,7 @@ The reader stays a thin display client. Rendering, dithering, playlists, and con
 
 Stock CrossPoint stable can download `/sleep.bmp` at `sleep.enter` and show it as the CUSTOM sleep screen. That path works on every current CrossPoint target without a new firmware activity.
 
-Those frames are snapshots. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. `AI Art` gallery presentation and a default `dock_set_image` frame omit the stamp so the artwork stays uncaptioned. They do not tick a clock or run a live countdown. Layout rules are in [`ui-ux-mockup.md`](ui-ux-mockup.md).
+Those frames are snapshots. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`. The stamp is the payload age, `data_updated_at`, in the host’s configured timezone. A playlist tick that re-renders the same payload keeps that stamp. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. `Now Playing` shows track metadata plus that stamp. `AI Art` gallery presentation and a default `dock_set_image` frame omit the stamp so the artwork stays uncaptioned. They do not tick a clock or run a live countdown. Layout rules are in [`ui-ux-mockup.md`](ui-ux-mockup.md).
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware.
 
@@ -35,13 +35,13 @@ Phase 2 keeps that Funnel pull. The current `dessen` ABI has no Tailnet client, 
 
 A `DeviceProfile` describes a hardware model. A registered `Device` is one reader: `device_id`, `profile_id`, `panel_variant`, optional `gray_levels` override, `orientation`, `is_primary`, pull token, and frame slot. Exactly one registered device is primary. Tools accept an optional `device_id` and default to that primary device.
 
-Layouts, the renderer, and the HTTP/MCP APIs resolve the target device. They do not hardcode a single board or a single pixel size. The Xteink X4 Pro is one reference profile. X4 Pro units may probe `SSD1677`, `UC8179`, or `UC8279`. The default reference preset is `SSD1677`. Dithering uses `Device.gray_levels` when set, otherwise the palette table keyed by `panel_variant`.
+Layouts, the renderer, and the HTTP/MCP APIs resolve the target device. They do not hardcode a single board or a single pixel size. The Xteink X4 Pro is one reference profile. X4 Pro units may probe `SSD1677`, `UC8179`, or `UC8279`. The default reference preset is `SSD1677`. Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served BMP uses the native palette `0/85/170/255`.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Field notes can still say a value needs confirmation.
 
 ## Why Phase 2 uses Free-Ink/dessen
 
-Phase 2 upgrades delivery from sleep-screen snapshots to a live dock. [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is the preferred Free-Ink sandboxed RISC-V app runtime for CrossPoint Reader. The name is the project name. If `dessen` stalls, or PR #4559 remains unmerged, a recorded fallback runtime may be chosen. Phase 2 cannot close without a working live dock. An upstream proposal is a milestone, not a substitute for that dock.
+Phase 2 upgrades delivery from sleep-screen snapshots to a live dock. [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is the preferred Free-Ink sandboxed RISC-V app runtime for CrossPoint Reader. The name is the project name. If `dessen` stalls, PR #4559 remains unmerged, or the runtime cannot expose the required syscalls, a documented firmware-fork fallback may be chosen through an ADR. Phase 2 cannot close without a working live dock. An upstream proposal is a milestone, not a substitute for that dock.
 
 Apps compile to `.bin` files in `/plugins/` and run without an inkslate firmware fork. They can be written in Rust with [XPUI](https://github.com/XPUI-Framework/xpui-framework), in C, or in Zig. Build and install them with [`dsn`](https://github.com/Free-Ink/dessen-cli). Reference apps live in [Free-Ink/dessen-apps](https://github.com/Free-Ink/dessen-apps).
 
@@ -69,13 +69,19 @@ A playlist advances when the daemon’s host-side scheduler tick renders the nex
 
 ## Gray levels and cover filter
 
-Upstream `SleepActivity.cpp` dithers sleep images to the panel driver’s own four gray levels unless a cover filter is set. Step 0 records those driver levels. The host emits the same levels so firmware re-dithering is a no-op. Device setup sets **Sleep Screen Cover Filter** to **None**.
+CrossPoint 2.1.0 `SleepActivity.cpp` draws `/sleep.bmp` directly only when the BMP matches the sleep screen size and `Bitmap.cpp` reports a native palette. A 1-bit or 2-bit BMP is always native. An indexed BMP is native only when every palette entry is within ±21 of `0/85/170/255`. Driver levels such as `0/89/204/255` fail that test, so the firmware scales and re-dithers into a `/.crosspoint/` cache file.
+
+The wire contract is therefore a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. A 480×800 2-bit frame is about 96 KB. `Device.gray_levels` is a host-side perceptual model of how the panel displays those four levels, read from `display.imageGrayLevels()`. The host uses that model while dithering. It does not emit those driver values as the BMP palette.
+
+Sleeping from a book resets the renderer to portrait before the sleep screen draws. A landscape layout is composed at the swapped size, then rotated 90° into the portrait BMP so the fast path can draw it full-screen. Step 0 checks that rotation on natively landscape boards such as Sticky, Picco, and Waveshare.
+
+Device setup sets **Sleep Screen Cover Filter** to **None**. A photo of the panel confirms visual quality. It does not measure numeric RGB values.
 
 ## Stack gate and simulators
 
 The repository is at the spec-and-architecture baseline. The host language and renderer stack is an explicit Decision Gate. Lock it in [`../specs/001-smart-dock-mvp/plan.md`](../specs/001-smart-dock-mvp/plan.md) before Phase 0 renderer work (`T010`), ahead of M1.
 
-Step 0 records the panel driver’s four gray levels before the quantizer is locked.
+Step 0 reads the panel driver’s four gray levels from `display.imageGrayLevels()` and tests a 2-bit BMP on hardware to confirm the fast path. A photo confirms visual quality, not numeric RGB values.
 
 [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verify C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. A simulator run does not mark a profile `hardware-verified`.
 
@@ -85,6 +91,10 @@ Step 0 records the panel driver’s four gray levels before the quantizer is loc
 - Phase 2 device runtime: preferred `Free-Ink/dessen`, with a recorded fallback if that runtime stalls, as described above.
 - Host networking: Tailscale Funnel on HTTPS 443 for the public BMP pull, and `serve` on HTTPS 8443 for private MCP/CLI.
 - Reference profile for early bring-up: Xteink X4 Pro, default panel preset SSD1677. Details are in [`hardware-and-firmware.md`](hardware-and-firmware.md).
+
+## Interactive actions
+
+Phase 2 keeps full layout rendering on the host. The host also returns a small action map from physical keys or touch regions to action ids such as `prev`, `play_pause`, `next`, `like`, `vol_down`, and `vol_up`. The `dessen` app sends `POST /d/{device_id}/{token}/action` with that `action_id`. The host routes the action to an adapter. Apple Music and Spotify media control are the flagship example. The same model covers Focus timer start, pause, and reset, smart-home scenes, and custom CLI or MCP webhooks.
 
 ## Adding a profile or layout
 

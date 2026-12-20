@@ -151,6 +151,7 @@
           <button type="button" data-mode="art">AI Art</button>
           <button type="button" data-mode="focus">Focus</button>
           <button type="button" data-mode="feed">Agent Feed</button>
+          <button type="button" data-mode="media">Now Playing</button>
         </div>
       </fieldset>
 
@@ -242,7 +243,7 @@
     };
 
     const FEEDS = [
-      { name: "inkslate-host", badge: "OK", detail: "Frame store healthy · last BMP 384 KB" },
+      { name: "inkslate-host", badge: "OK", detail: "Frame store healthy · last BMP ~96 KB" },
       { name: "ci-runner", badge: "SYNC", detail: "Job 1842 packing firmware artifacts" },
       { name: "release-watch", badge: "LIVE", detail: "Stable tag v0.4.1 published" }
     ];
@@ -261,6 +262,9 @@
       art: "alps",
       gallery: false,
       snapshot: false,
+      mediaIndex: 0,
+      mediaPlaying: true,
+      mediaLiked: false,
       panel: "SSD1677",
       tint: "off",
       input: "touch",
@@ -271,7 +275,7 @@
       const allowed = {
         profile: ["standard", "eego"],
         orientation: ["portrait", "landscape"],
-        mode: ["command", "art", "focus", "feed"],
+        mode: ["command", "art", "focus", "feed", "media"],
         art: ["alps", "bauhaus", "topo"],
         panel: ["SSD1677", "UC8279", "UC8179", "FAST"],
         tint: ["off", "warm", "cool"],
@@ -422,6 +426,41 @@
       const landscape = w > h;
 
       if (state.snapshot) {
+        if (landscape) {
+          const colW = Math.round(w * 0.40);
+          text(c, "COMMAND", pad, top + Math.round(48 * s), "700 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "SLEEP SNAPSHOT", pad, top + Math.round(78 * s), "600 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          wrap(c, "Payload age is stamped at the bottom. No live clock.", pad, top + Math.round(116 * s), colW - pad, Math.round(24 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+          const rightX = colW + Math.round(8 * s);
+          const rightW = w - rightX - pad;
+          strokeCard(c, rightX, top + Math.round(16 * s), rightW, Math.round(100 * s), mid(), 2.5);
+          text(c, "UP NEXT", rightX + Math.round(12 * s), top + Math.round(42 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "Release review", rightX + Math.round(12 * s), top + Math.round(72 * s), "700 " + Math.round(24 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          text(c, "22:00 · 25 min", rightX + Math.round(12 * s), top + Math.round(98 * s), "500 " + Math.round(15 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+          text(c, "STATUS & FEEDS", rightX, top + Math.round(142 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+          let rowY = top + Math.round(154 * s);
+          const rowH = Math.round((h - Math.round(48 * s) - rowY) / 3);
+          FEEDS.forEach((feed) => {
+            strokeCard(c, rightX, rowY, rightW, rowH - Math.round(8 * s), paper(), 1.5);
+            text(c, feed.name, rightX + Math.round(10 * s), rowY + Math.round(24 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+            const badgeW = Math.round(48 * s);
+            const badgeH = Math.round(20 * s);
+            const bx = rightX + rightW - badgeW - Math.round(10 * s);
+            const by = rowY + Math.round(10 * s);
+            c.fillStyle = ink();
+            c.fillRect(bx, by, badgeW, badgeH);
+            c.fillStyle = paper();
+            c.font = "700 " + Math.round(11 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+            c.textAlign = "center";
+            c.fillText(feed.badge, bx + badgeW / 2, by + Math.round(14 * s));
+            text(c, feed.detail, rightX + Math.round(10 * s), rowY + Math.round(46 * s), "500 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+            rowY += rowH;
+          });
+          stamp(c, w, h, s);
+          return;
+        }
         const cardY = top + Math.round(24 * s);
         const cardH = Math.round(118 * s);
         strokeCard(c, pad, cardY, w - pad * 2, cardH, mid(), 2.5);
@@ -597,7 +636,7 @@
         c.fillRect(0, h - capH, w, 3);
         const names = { alps: "ALPINE RIDGE", bauhaus: "BAUHAUS STUDY", topo: "TOPOGRAPHIC CONTOURS" };
         text(c, names[state.art], Math.round(16 * s), h - Math.round(30 * s), "700 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-        text(c, state.snapshot ? "Dec 20 · 14:32" : "GENERATED SCENE", w - Math.round(16 * s), h - Math.round(30 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
+        text(c, "HOST RENDER", w - Math.round(16 * s), h - Math.round(30 * s), "600 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "right");
       }
     }
 
@@ -652,7 +691,7 @@
 
     function drawFeed(c, w, h, s) {
       const top = statusBar(c, w, s, "AGENT FEED");
-      const bottom = hintBar(c, w, h, s);
+      const bottom = state.snapshot ? h - Math.round(42 * s) : hintBar(c, w, h, s);
       const pad = Math.round(14 * s);
       const landscape = w > h;
       text(c, "LATEST PUSH", pad, top + Math.round(28 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
@@ -691,6 +730,91 @@
       if (state.snapshot) stamp(c, w, h, s);
     }
 
+    const TRACKS = [
+      { title: "Night Ferry", artist: "Harbor Line", album: "Low Tide", source: "Apple Music", progress: 0.39 },
+      { title: "Paper Radio", artist: "North Desk", album: "Static Garden", source: "Spotify", progress: 0.62 }
+    ];
+
+    function drawAlbum(c, x, y, size) {
+      const sky = c.createLinearGradient(x, y, x, y + size);
+      sky.addColorStop(0, "#d9d6cc");
+      sky.addColorStop(0.55, "#9a978c");
+      sky.addColorStop(1, "#4e4c46");
+      c.fillStyle = sky;
+      c.fillRect(x, y, size, size);
+      c.fillStyle = "#c8c6be";
+      c.beginPath();
+      c.arc(x + size * 0.72, y + size * 0.28, size * 0.12, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#2a2c2a";
+      c.beginPath();
+      c.moveTo(x, y + size * 0.62);
+      c.lineTo(x + size * 0.34, y + size * 0.38);
+      c.lineTo(x + size * 0.58, y + size * 0.58);
+      c.lineTo(x + size * 0.78, y + size * 0.42);
+      c.lineTo(x + size, y + size * 0.64);
+      c.lineTo(x + size, y + size);
+      c.lineTo(x, y + size);
+      c.closePath();
+      c.fill();
+      c.fillStyle = ink();
+      c.fillRect(x, y, size, 3);
+      c.fillRect(x, y + size - 3, size, 3);
+      c.fillRect(x, y, 3, size);
+      c.fillRect(x + size - 3, y, 3, size);
+    }
+
+    function drawMedia(c, w, h, s) {
+      const top = statusBar(c, w, s, "NOW PLAYING");
+      const bottom = hintBar(c, w, h, s);
+      const pad = Math.round(18 * s);
+      const track = TRACKS[state.mediaIndex % TRACKS.length];
+      const art = Math.round(Math.min(w - pad * 2, h * 0.42));
+      const artX = Math.round((w - art) / 2);
+      const artY = top + Math.round(18 * s);
+      drawAlbum(c, artX, artY, art);
+
+      const badge = track.source.toUpperCase();
+      const badgeFont = "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif";
+      c.font = badgeFont;
+      const badgeW = Math.ceil(c.measureText(badge).width) + Math.round(16 * s);
+      const badgeH = Math.round(24 * s);
+      const badgeX = Math.round((w - badgeW) / 2);
+      const badgeY = artY + art + Math.round(16 * s);
+      c.fillStyle = ink();
+      c.fillRect(badgeX, badgeY, badgeW, badgeH);
+      c.fillStyle = paper();
+      c.textAlign = "center";
+      c.fillText(badge, w / 2, badgeY + Math.round(17 * s));
+
+      text(c, track.title, w / 2, badgeY + Math.round(58 * s), "700 " + Math.round(28 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+      text(c, track.artist, w / 2, badgeY + Math.round(88 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+      text(c, track.album, w / 2, badgeY + Math.round(114 * s), "500 " + Math.round(16 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+
+      const barY = badgeY + Math.round(136 * s);
+      const barW = w - pad * 2;
+      c.strokeStyle = ink();
+      c.lineWidth = 2.5;
+      c.strokeRect(pad, barY, barW, Math.round(16 * s));
+      c.fillStyle = ink();
+      c.fillRect(pad, barY, barW * track.progress, Math.round(16 * s));
+      text(c, state.mediaPlaying ? "PLAYING" : "PAUSED", pad, barY + Math.round(40 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
+
+      if (!state.snapshot) {
+        const stripY = bottom - Math.round(78 * s);
+        c.fillStyle = ink();
+        c.fillRect(0, stripY, w, 3);
+        const labels = ["PREV", state.mediaPlaying ? "PAUSE" : "PLAY", "NEXT", state.mediaLiked ? "LIKED" : "LIKE"];
+        labels.forEach((label, i) => {
+          const x = (w / 4) * i + w / 8;
+          text(c, label, x, stripY + Math.round(36 * s), "700 " + Math.round(14 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+        });
+        text(c, state.input === "buttons" ? "KEYS  ◀  OK  ▶" : "TAP A CONTROL", w / 2, stripY + Math.round(62 * s), "600 " + Math.round(12 * s) + "px 'Noto Sans', Ubuntu, sans-serif", "center");
+      } else {
+        stamp(c, w, h, s);
+      }
+    }
+
     function drawScene() {
       const [w, h] = size();
       work.width = w;
@@ -703,6 +827,7 @@
       if (state.mode === "art") drawArt(ctx, w, h, s);
       else if (state.mode === "focus") drawFocus(ctx, w, h, s);
       else if (state.mode === "feed") drawFeed(ctx, w, h, s);
+      else if (state.mode === "media") drawMedia(ctx, w, h, s);
       else drawCommand(ctx, w, h, s);
     }
 
@@ -772,7 +897,7 @@
 
     function updateMeta() {
       const [w, h] = size();
-      const modeName = { command: "Command", art: "AI Art", focus: "Focus", feed: "Agent Feed" }[state.mode];
+      const modeName = { command: "Command", art: "AI Art", focus: "Focus", feed: "Agent Feed", media: "Now Playing" }[state.mode];
       document.getElementById("meta").textContent =
         modeName + " · " + w + "×" + h + " · " + (state.panel === "FAST" ? "1-Bit Fast" : state.panel);
     }
@@ -838,6 +963,21 @@
     });
     document.querySelectorAll("[data-input]").forEach((el) => {
       el.addEventListener("click", () => { state.input = el.getAttribute("data-input"); render(); });
+    });
+    canvas.addEventListener("click", (event) => {
+      if (state.mode !== "media" || state.snapshot) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (event.clientY - rect.top) * (canvas.height / rect.height);
+      const s = scaleFor(canvas.width, canvas.height);
+      const stripTop = canvas.height - Math.round(46 * s) - Math.round(78 * s);
+      if (y < stripTop) return;
+      const slot = Math.min(3, Math.floor(x / (canvas.width / 4)));
+      if (slot === 0) state.mediaIndex = (state.mediaIndex + TRACKS.length - 1) % TRACKS.length;
+      if (slot === 1) state.mediaPlaying = !state.mediaPlaying;
+      if (slot === 2) state.mediaIndex = (state.mediaIndex + 1) % TRACKS.length;
+      if (slot === 3) state.mediaLiked = !state.mediaLiked;
+      render();
     });
     window.addEventListener("resize", fitCanvas);
 

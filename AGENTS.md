@@ -49,7 +49,7 @@ These rules come from the constitution. A change that violates a principle needs
 
 - Drive the renderer, layout engine, frame store, CLI, and MCP/HTTP APIs from a registered `Device` and its `DeviceProfile`. Tools target optional `device_id` and default to the single primary device. Do not hardcode device dimensions, panel controllers, or a single board such as 480×800 or the X4 Pro.
 - Keep Phase 0 and Phase 1 working on every CrossPoint device, including ESP32-C3 readers without PSRAM. Host-side rendering is what makes that possible.
-- Mark profiles `upstream-documented` until physical-device testing in Step 0. Do not treat unverified gray levels, controllers, or power-detect behavior as confirmed. Use `Device.gray_levels` when set, otherwise the palette keyed by `panel_variant`.
+- Mark profiles `upstream-documented` until physical-device testing in Step 0. Do not treat unverified gray levels, controllers, or power-detect behavior as confirmed. Use `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. Serve a 2-bit BMP with native palette `0/85/170/255`.
 - Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app, with a recorded fallback if that runtime stalls. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
 - Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`.
 - Publish the public frame pull with Tailscale Funnel on HTTPS 443. Publish tailnet MCP/CLI with `tailscale serve` on HTTPS 8443.

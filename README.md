@@ -6,9 +6,11 @@
 
 These frames are 1:1 captures from the e-ink simulator. Open the [layout notes](docs/ui-ux-mockup.md) or the [interactive simulator](docs/mockup/index.html).
 
-| [Command](docs/ui-ux-mockup.md#modes) | [AI Art](docs/ui-ux-mockup.md#modes) | [Focus](docs/ui-ux-mockup.md#modes) | [Agent Feed](docs/ui-ux-mockup.md#modes) |
-| --- | --- | --- | --- |
-| <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/command-portrait.png" width="150" alt="Command mode on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/art-alps.png" width="150" alt="AI Art alpine ridge on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/focus-portrait.png" width="150" alt="Focus mode on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/agent-feed-portrait.png" width="150" alt="Agent Feed mode on a 480×800 e-ink panel"></a> |
+| [Command](docs/ui-ux-mockup.md#modes) | [AI Art](docs/ui-ux-mockup.md#modes) | [Focus](docs/ui-ux-mockup.md#modes) | [Agent Feed](docs/ui-ux-mockup.md#modes) | [Now Playing](docs/ui-ux-mockup.md#modes) |
+| --- | --- | --- | --- | --- |
+| <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/command-portrait.png" width="120" alt="Command snapshot on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/art-alps.png" width="120" alt="AI Art alpine ridge on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/focus-portrait.png" width="120" alt="Focus snapshot on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/agent-feed-portrait.png" width="120" alt="Agent Feed snapshot on a 480×800 e-ink panel"></a> | <a href="docs/ui-ux-mockup.md"><img src="docs/mockup/previews/media-snapshot.png" width="120" alt="Now Playing snapshot on a 480×800 e-ink panel"></a> |
+
+These previews are Phase 1 sleep snapshots, stamped `MMM DD · HH:MM`.
 
 ## How it works
 

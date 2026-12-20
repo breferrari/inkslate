@@ -8,9 +8,11 @@ Phase 0 and Phase 1 run on CrossPoint Reader (latest stable release forward). SD
 
 ## Step 0 checks
 
-Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware, records the panel driver’s four gray levels, and confirms the plugin pull over Tailscale Funnel HTTPS 443.
+Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware, reads the panel driver’s four gray levels from `display.imageGrayLevels()`, tests that a 2-bit BMP takes the sleep-screen fast path, and confirms the plugin pull over Tailscale Funnel HTTPS 443.
 
-Sleep images dither to those driver levels unless **Sleep Screen Cover Filter** is set. The host emits the driver levels so firmware re-dithering is a no-op. Setup sets the cover filter to **None**.
+CrossPoint 2.1.0 draws `/sleep.bmp` directly only when the BMP is the exact sleep-screen size and has a native palette: 1-bit, 2-bit, or indexed with every entry within ±21 of `0/85/170/255`. The host serves a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`. `Device.gray_levels` stays a host-side perceptual model used while dithering. Setup sets **Sleep Screen Cover Filter** to **None**.
+
+Sleeping from a book resets orientation to portrait. A landscape layout is composed at the swapped size, then rotated 90° into the portrait BMP so the fast path draws it full-screen. Step 0 checks that path on natively landscape boards such as Sticky, Picco, and Waveshare.
 
 ## DeviceProfile and Device
 
@@ -55,7 +57,7 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 | `device_id` | Stable id for one registered reader |
 | `profile_id` | Hardware model this unit belongs to |
 | `panel_variant` | Controller probed on this unit, for example `ssd1677`, `uc8179`, or `uc8279` |
-| `gray_levels` | Optional palette override; otherwise the table keyed by `panel_variant` |
+| `gray_levels` | Optional host-side perceptual levels used while dithering; otherwise the table keyed by `panel_variant`. Not written into the BMP palette |
 | `orientation` | Dock orientation used when rendering this unit’s frame |
 | `is_primary` | True for exactly one registered device; the default tool target |
 | `pull_token` | Per-device Funnel secret; maps the pull to this `Device` |
@@ -67,7 +69,7 @@ Device management is CLI-only: `inkslate device add`, `inkslate device list`, `i
 
 Layouts reflow to the profile size, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices omit touch targets. Missing frontlight or RTC omits those controls.
 
-Phase 0–1 frames are sleep-screen snapshots. Widget and status frames show one stamp, `MMM DD · HH:MM`. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. `AI Art` gallery frames and default raw-image frames omit the stamp. They do not tick a clock, run a live countdown, or present an interactive hint bar. Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
+Phase 0–1 frames are sleep-screen snapshots. Widget and status frames show one stamp, `MMM DD · HH:MM`, from `data_updated_at` in the host timezone. Snapshot `Command` shows that stamp once. Snapshot `Focus` shows the focus target and session summary plus that stamp. Snapshot `Now Playing` shows track, artist, album, source, and a progress bar plus that stamp. `AI Art` gallery frames and default raw-image frames omit the stamp. They do not tick a clock, run a live countdown, or present an interactive hint bar. Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
 
 ## Components
 
@@ -98,8 +100,8 @@ flowchart TB
 | DeviceProfile registry | Model geometry, supported controllers, inputs, and capability flags |
 | Device registry | Registered units, `panel_variant`, optional `gray_levels`, orientation, `is_primary`, pull token, and frame slot |
 | Layout state | Caller-supplied structured payloads from `dock_set_layout` or the CLI, persisted locally; the daemon does not fetch or generate external sources |
-| Layout engine | Compose snapshot `Command`, `AI Art`, `Focus`, `Agent Feed` at the profile size. Widget and status frames stamp `MMM DD · HH:MM` once |
-| Dither pipeline | Resize, grayscale, `Device.gray_levels` or `panel_variant` palette, ordered or Floyd–Steinberg, BMP encode |
+| Layout engine | Compose snapshot `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing` at the profile size. Widget and status frames stamp `MMM DD · HH:MM` from `data_updated_at` |
+| Dither pipeline | Resize, grayscale, dither with `Device.gray_levels` or the `panel_variant` perceptual table, encode a 2-bit BMP with native levels `0/85/170/255`, rotate landscape frames into the portrait sleep size |
 | Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
 | CLI | Local and tailnet operator commands, including CLI-only device and token management |
 | MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices` |
@@ -202,6 +204,8 @@ sequenceDiagram
 
 The app uses `dessen` drawing, unified input, Wi-Fi, HTTP/HTTPS with headers, and SD downloads. `dsn test` checks screens at `480×800`, `800×480`, and `1448×1072`. `dsn report` checks the memory and board budget. `dsn run --board x4pro` runs the app in `eink-qemu`. `dsn install` copies the `.bin` to the card.
 
+Phase 2 interactive actions stay host-rendered. The host returns a declarative action map from keys or touch regions to ids such as `prev`, `play_pause`, `next`, `like`, `vol_down`, and `vol_up`. The reader app posts `POST /d/{device_id}/{token}/action` with `action_id` and device context. The host routes that action to an adapter. Apple Music and Spotify are the flagship media example. The same card model covers Focus timer controls, smart-home scenes, and custom webhooks.
+
 Open items:
 
 1. Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall. Current `abi/freeink.api` has `wait_event`, `time`, and `clock`. If a periodic wake is missing, propose it upstream in `abi/freeink.api`.
@@ -234,7 +238,7 @@ flowchart TD
   Raster["Rasterize to profile width x height"]
   Gray["Convert to grayscale"]
   Mode{"Output mode"}
-  Pal["Quantize to Device gray_levels or panel_variant palette"]
+  Pal["Dither with perceptual gray_levels, encode native 0/85/170/255"]
   Dither["Ordered or Floyd-Steinberg"]
   OneBit["1-bit threshold"]
   BMP["Uncompressed BMP at most 1 MB"]
@@ -250,9 +254,10 @@ flowchart TD
 **Pipeline rules:**
 
 - Compose at the registered device’s orientation and the profile’s pixel size.
-- Default mode is calibrated grayscale with dithering. Use `Device.gray_levels` when set; otherwise use the palette table keyed by `panel_variant`.
+- Default mode is calibrated grayscale with dithering. Use `Device.gray_levels` when set; otherwise use the perceptual table keyed by `panel_variant`. Encode the result as a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size.
+- Compose landscape layouts at the swapped size, then rotate 90° into the portrait sleep BMP.
 - 1-bit fast mode is optional, intended for high-contrast text (`Command`, `Focus`).
-- Encode uncompressed BMP. Keep the file under the 1 MB plugin download cap. Size scales with pixel count; a 480×800 8-bit BMP is about 384 KB plus headers and fits. Larger panels such as EEGO A4 still need a size check against the 1 MB cap.
+- Encode an uncompressed 2-bit BMP. Keep the file under the 1 MB plugin download cap. A 480×800 2-bit BMP is about 96 KB plus headers. Larger panels such as EEGO A4 still need a size check against the 1 MB cap.
 - Keep a content hash so identical frames can skip unnecessary panel refreshes once an always-on path exists. Phase 0 still downloads on each `sleep.enter`; the firmware replaces `/sleep.bmp` only after a complete transfer.
 
 TRMNL BYOS is a useful contract analogy: the device wakes, requests a display image, and draws a BMP. inkslate differs in three ways: the CrossPoint pull is a plugin sleep download rather than a TRMNL firmware client; frames use the active profile’s size and calibrated palette; control stays on Tailscale MCP/CLI.
@@ -263,16 +268,17 @@ TRMNL BYOS is a useful contract analogy: the device wakes, requests a display im
 
 | Layout | Purpose | Typical cadence |
 | --- | --- | --- |
-| `Command` | Snapshot: host health, playlist position, short notices, and one `MMM DD · HH:MM` stamp. Not a live clock | On change, or every sleep |
+| `Command` | Snapshot: host health, playlist position, short notices, and one `MMM DD · HH:MM` stamp from payload age. Not a live clock | On change, or every sleep |
 | `AI Art` | Full-bleed caller-supplied artwork. Gallery presentation omits the stamp | Hours, or on request |
 | `Focus` | Snapshot: focus target and session summary, `MMM DD · HH:MM`. Not a live countdown | Tens of minutes |
 | `Agent Feed` | Short list of recent agent or job events, large type, `MMM DD · HH:MM` | On new events, bounded rate |
+| `Now Playing` | Snapshot: dithered album art, title, artist, album, source badge, progress bar, `MMM DD · HH:MM` | On track change |
 
-All four layouts render for every supported orientation of the active profile. Lyra metrics (header band, 3 px underline, row heights, 6 px radius, Noto Sans / Ubuntu) scale to the panel.
+All five layouts render for every supported orientation of the active profile. Lyra metrics (header band, 3 px underline, row heights, 6 px radius, Noto Sans / Ubuntu) scale to the panel.
 
 ### Orientation
 
-The physical dock may hold the reader in portrait or landscape. Hardware verification records the intended dock orientation on the registered `Device`. The host stores `orientation` in that device’s frame metadata and rasterizes to the matching pixel size from `DeviceProfile.orientations`. Sleep-image presentation is confirmed on device before a new orientation is declared done.
+The physical dock may hold the reader in portrait or landscape. Hardware verification records the intended dock orientation on the registered `Device`. The host stores `orientation` in that device’s frame metadata. A landscape layout is composed at the swapped profile size, then rotated 90° into the portrait sleep BMP when the sleep screen draws portrait. Sleep-image presentation is confirmed on device before a new orientation is declared done.
 
 ### Inputs (always-on dock, Phase 2)
 

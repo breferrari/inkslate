@@ -6,9 +6,9 @@ Agent-readable design specification for inkslate dock frames. GitHub shows these
 
 Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md).
 
-Layouts are composed on the host at the registered device’s profile size, then dithered to that unit’s `panel_variant` palette. The device displays a finished BMP. Frames stay still.
+Layouts are composed on the host at the registered device’s profile size, then dithered with that unit’s perceptual gray levels. The served BMP uses the native palette. The device displays a finished BMP. Frames stay still.
 
-Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame on the same sleep that fetched it. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`. Snapshot `Command` shows that stamp once, not a live clock and not a second last-rendered time. Snapshot `Focus` shows the focus target and session summary plus that stamp, not a live Pomodoro countdown. `AI Art` gallery presentation omits the stamp. Those snapshots do not present an interactive button hint bar. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. Live clocks and countdowns wait on the Phase 2 timer-wake, stay-awake, and grayscale checks.
+Phases 0–1 render sleep-screen snapshots. Stock CrossPoint stable shows the latest frame on the same sleep that fetched it. Widget and status frames stamp `MMM DD · HH:MM`, for example `Dec 20 · 14:32`, from payload age `data_updated_at`. Snapshot `Command` shows that stamp once, not a live clock and not a second last-rendered time. Snapshot `Focus` shows the focus target and session summary plus that stamp, not a live Pomodoro countdown. Snapshot `Now Playing` shows the track plus that stamp. Gallery image frames omit the stamp. Those snapshots do not present an interactive button hint bar. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. Live clocks and countdowns wait on the Phase 2 timer-wake, stay-awake, and grayscale checks.
 
 The simulator can preview the live layout language, including a clock and a countdown. Phase 0–1 device delivery is snapshot mode: stamp `MMM DD · HH:MM`, no live seconds, and no live countdown. Use the simulator’s **Phase 1 snapshot** toggle to preview that delivery.
 
@@ -16,18 +16,24 @@ The simulator can preview the live layout language, including a clock and a coun
 
 ## Visual Previews
 
-Captured from the simulator at panel resolution with the SSD1677 palette and warm matte paper tint.
+Captured from the simulator in Phase 1 snapshot mode at panel resolution with the SSD1677 palette and warm matte paper tint.
 
-| Command | AI Art | Focus | Agent Feed |
-| --- | --- | --- | --- |
-| <img src="mockup/previews/command-portrait.png" width="160" alt="Command mode, 480×800 portrait"> | <img src="mockup/previews/art-alps.png" width="160" alt="AI Art alpine ridge, 480×800 portrait"> | <img src="mockup/previews/focus-portrait.png" width="160" alt="Focus mode, 480×800 portrait"> | <img src="mockup/previews/agent-feed-portrait.png" width="160" alt="Agent Feed mode, 480×800 portrait"> |
-| Layout-language preview: clock area, `UP NEXT`, and status feeds. Phase 1 snapshot mode shows `MMM DD · HH:MM` once and no live seconds | Full-bleed alpine ridge with caption. Gallery presentation has no caption and no stamp | Layout-language preview: timer and task. Phase 1 snapshot mode shows the focus target, session summary, and `MMM DD · HH:MM`, with no live countdown | Newest MCP push card highlighted |
+| Command | AI Art | Focus | Agent Feed | Now Playing |
+| --- | --- | --- | --- | --- |
+| <img src="mockup/previews/command-portrait.png" width="140" alt="Command snapshot, 480×800 portrait"> | <img src="mockup/previews/art-alps.png" width="140" alt="AI Art alpine ridge, 480×800 portrait"> | <img src="mockup/previews/focus-portrait.png" width="140" alt="Focus snapshot, 480×800 portrait"> | <img src="mockup/previews/agent-feed-portrait.png" width="140" alt="Agent Feed snapshot, 480×800 portrait"> | <img src="mockup/previews/media-snapshot.png" width="140" alt="Now Playing snapshot, 480×800 portrait"> |
+| Phase 1 snapshot: `UP NEXT`, status feeds, and one `MMM DD · HH:MM` stamp. No live seconds | Full-bleed alpine ridge with caption | Phase 1 snapshot: focus target, session summary, and `MMM DD · HH:MM`. No live countdown | Newest push card highlighted, with the payload-age stamp | Phase 1 snapshot: album art, title, artist, album, source badge, progress bar, and `MMM DD · HH:MM` |
 
-**Command, landscape (800×480)**
+**Command, landscape snapshot**
 
-<img src="mockup/previews/command-landscape.png" width="420" alt="Command mode, 800×480 landscape">
+<img src="mockup/previews/command-landscape.png" width="420" alt="Command snapshot, landscape composition">
 
-Clock and date sit on the left. `UP NEXT` and the feed rows sit on the right.
+Phase 1 landscape snapshot. The host composes this layout at the landscape size, then rotates it into the portrait sleep BMP.
+
+**Now Playing, Phase 2 interactive preview**
+
+<img src="mockup/previews/media-interactive.png" width="160" alt="Now Playing interactive preview with transport controls">
+
+Phase 2 preview: the same track frame plus a transport strip. The sleep snapshot omits those controls.
 
 <a id="modes"></a>
 
@@ -51,7 +57,7 @@ Landscape snapshot: `UP NEXT` and the three feed rows occupy the frame. The stat
 <details>
 <summary>Command typography and structure</summary>
 
-Typography scale on 480×800 portrait: status 16–18 px, clock 72–88 px, date 18–20 px, card title 14 px uppercase, card body 20–22 px, feed rows 18 px, badges 12–13 px. Scale by `min(width, height) / 480`.
+Typography scale on 480×800 portrait: status 16–18 px, card title 14 px uppercase, card body 20–22 px, feed rows 18 px, badges 12–13 px. Scale by `min(width, height) / 480`. The 72–88 px clock and 18–20 px date are Phase 2 live overlays, not Phase 1 snapshot type.
 
 </details>
 
@@ -77,9 +83,17 @@ Landscape snapshot: session summary and focus target on the left, task title and
 <details>
 <summary>Focus typography</summary>
 
-On 480×800 portrait: session label 16 px uppercase, timer 96–120 px, task 24–28 px, hints 16 px.
+On 480×800 portrait: session label 16 px uppercase, task 24–28 px, hints 16 px. The 96–120 px timer is a Phase 2 live overlay, not Phase 1 snapshot type.
 
 </details>
+
+### Now Playing
+
+Phase 1 sleep snapshot for the current track. A host script or agent pushes the payload on track change.
+
+Phase 0–1 snapshot stack: status bar → dithered album art → title → artist → album → source badge (`Apple Music` or `Spotify`) → progress bar → `MMM DD · HH:MM`.
+
+Phase 2 interactive preview adds a transport strip (`⏮`, play/pause, `⏭`, like) with physical-key or touch hints. Those controls are not part of the sleep snapshot.
 
 ### Agent Feed
 
@@ -116,7 +130,7 @@ CrossPoint Lyra-inspired, high-contrast e-ink:
 
 ## Dithering & Panels
 
-UI and text frames use `BAYER_4X4` ordered dithering, quantized to `Device.gray_levels` when set, otherwise the palette table keyed by `panel_variant`. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
+UI and text frames use `BAYER_4X4` ordered dithering, quantized to `Device.gray_levels` when set, otherwise the perceptual table keyed by `panel_variant`. The served BMP still uses native levels `0/85/170/255`. Art may use the same ordered path in the simulator so every mode can be previewed on one pipeline.
 
 ```text
 BAYER_4X4 = [
@@ -175,9 +189,9 @@ Missing RTC omits the large clock source label and falls back to host time. Miss
 
 | Tool | Modes | Role |
 | --- | --- | --- |
-| `dock_set_layout` | `Command`, `AI Art`, `Focus`, `Agent Feed` | Persist a caller-supplied layout payload, dither, and store that device’s BMP |
-| `dock_set_image` | `AI Art` and raw images | Accept a prepared local image, fit it to the device profile size, dither, store. `show_stamp` defaults to false |
-| `dock_playlist` | All four modes, plus stored images | Ordered rotation for that device. A host scheduler tick renders the next item into the frame slot |
+| `dock_set_layout` | `Command`, `Focus`, `Agent Feed`, `Now Playing` | Persist a caller-supplied layout payload, dither, and store that device’s BMP |
+| `dock_set_image` | `AI Art` and raw images | Accept `file_path` or `image_base64`, plus presentation, caption, title, and `show_stamp` in one call. `show_stamp` defaults to false |
+| `dock_playlist` | Layout modes, plus stored images | Ordered rotation for that device. A host scheduler tick renders the next item into the frame slot |
 | `dock_status` | All | Report device id, profile id, layout, orientation, panel variant, hash, last render, last device pull |
 | `dock_list_devices` | All | Read-only device list. No pull tokens |
 
@@ -194,7 +208,7 @@ Every tool takes an optional `device_id` and defaults to the primary registered 
 
 - Device profile and resolution: 480×800 standard CrossPoint, 552×768 EEGO A4
 - Orientation: Portrait / Landscape
-- Mode tabs: Command, AI Art, Focus, Agent Feed
+- Mode tabs: Command, AI Art, Focus, Agent Feed, Now Playing
 - Phase 1 snapshot toggle: stamp `MMM DD · HH:MM`, no live seconds or countdown
 - Art scene: Alps, Bauhaus, Topo
 - Panel: SSD1677, UC8279, UC8179, 1-Bit Fast
