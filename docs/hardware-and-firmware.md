@@ -112,7 +112,7 @@ CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. L
 
 `Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
 
-CrossPoint 2.1.0 `Bitmap.cpp` treats every 1-bit or 2-bit BMP as native, and a 4-bit or 8-bit indexed BMP as native only when every palette entry is within ±21 of `0/85/170/255`. `SleepActivity.cpp` draws that BMP directly only when it also matches the sleep-screen size. Driver levels such as `0/89/204/255` do not belong in the palette: in a 2-bit file 204 renders as white, and in a 4-bit or 8-bit file they fail the tolerance test and take the slow path. The palette order is index 0 = `0`, 1 = `85`, 2 = `170`, 3 = `255`. The default dithering levels for a probed controller come from the SDK table above. A unit that needs its own override is measured by showing the four-band gray chart, photographing it, and running `gray_levels.py`. Device setup sets **Sleep Screen Cover Filter** to **None**.
+The served frame must be a native-palette BMP at the exact sleep-screen size, with **Sleep Screen Cover Filter** set to **None**. The upstream rules behind that are in [decisions](decisions.md#gray-levels-and-cover-filter). Dithering levels come from the [gray-level table](#gray-levels).
 
 Docked readers often stay on USB power. CrossPoint 2.1.0 `SleepActivity.cpp` calls `display.refreshVcom()` when USB is connected. `PanelDriver::refreshVcom()` adds about 9 seconds only on UC8179, UC8279, and UC8279C. It is a no-op on SSD1677, SSD2677, and SSD1683. Setup notes mention the delay only for those UC panels.
 
@@ -194,7 +194,7 @@ Phase 0 uses an events-only `device.json`:
 - Battery must be at least 20%.
 - Wi-Fi join deadline: 10 seconds.
 - Sleep drain budget: 15 seconds cooperative window, four HTTP operations shared across plugins.
-- Plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP.
+- Plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](decisions.md#tls-trade-off).
 - Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
 - Sleep images take the fast path only as a native-palette BMP at the exact sleep-screen size. Setup uses **Sleep Screen Cover Filter: None** and **Quick Resume on Auto-Sleep: off**.
 - The plugin subscription table is rebuilt only at boot. Restart the reader after installing the plugin.
@@ -227,6 +227,6 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
 2. Drive raster size from `DeviceProfile`. Dither with `Device.gray_levels` or the perceptual table keyed by `profile_id` and `panel_variant`, then encode a native-palette 2-bit BMP.
 3. Use the SDK palette table for the probed controller. Store a per-unit override only after a gray-chart measurement with `gray_levels.py`. Rotate 90° only when `Device.orientation` differs from `sleep_screen_size`.
-4. Treat the Phase 1 plugin pull as unverified HTTPS plus a high-entropy bearer token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame.
+4. Keep the pull endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame. See [the TLS trade-off](decisions.md#tls-trade-off).
 5. Prefer a `dessen` `/plugins/` app for the Phase 2 live dock. Confirm timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing before depending on them.
 6. Do not maintain a CrossPoint firmware fork for Phases 0–1. A Phase 2 fork fallback requires an ADR.

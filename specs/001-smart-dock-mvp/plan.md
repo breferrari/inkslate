@@ -126,11 +126,7 @@ Seed all 11 starter profiles from `docs/hardware-and-firmware.md`, each marked `
 
 ### Step 0 checks
 
-Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
-
-- Confirm the same-sleep display on a unit.
-- Use the SDK palette table for the probed controller. For a per-unit override, photograph the four-band gray chart and run `gray_levels.py`. Confirm a 2-bit BMP takes the fast path. Set **Sleep Screen Cover Filter** to **None**. Check rotation on Sticky, Picco, or Waveshare when a unit is available.
-- Confirm the plugin pull over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
+Step 0 confirms same-sleep display, the 2-bit fast path, and the Funnel pull on hardware. The steps are `T000a`–`T000c` in [`tasks.md`](./tasks.md#step-0--hardware-spike).
 
 Compose at the logical orientation size. Rotate 90° into `sleep_screen_size` only when `Device.orientation` differs from that size. `landscape-cw` and `landscape-ccw` set the rotation direction.
 
@@ -331,7 +327,7 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 - Never log the `Authorization` header. Request paths carry no secret.
 - Funnel listener serves only frame GET/HEAD and optional status GET.
 - MCP bind address is localhost; `tailscale serve --https=8443` publishes it to the tailnet. Publish the BMP listener with `tailscale funnel --https=443`. Do not funnel the MCP port.
-- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device. Frames stay free of secrets. Phase 2 may add HMAC-SHA256 verification of the frame payload with a shared secret. Verified TLS is not assumed.
+- The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](../../docs/decisions.md#tls-trade-off). Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device.
 - Reject BMP responses that exceed 1 MB at publish time.
 - Example configs and docs use placeholders only.
 
@@ -345,18 +341,7 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 6. Encode a 2-bit BMP with native levels `0/85/170/255`. If the logical orientation size differs from `sleep_screen_size`, rotate 90° in the direction given by `landscape-cw` or `landscape-ccw`. Confirm the 1 MB cap.
 7. Atomically replace the frame store file (write temp, rename).
 
-Palette table keyed by `profile_id` and `panel_variant`. The SDK drivers return measured levels per board, so the controller alone is not enough. Any pair not listed uses the default spacing until that panel is measured:
-
-| `profile_id` | `panel_variant` | Levels |
-| --- | --- | --- |
-| `xteink-x4-pro` | `ssd1677` | 0, 89, 204, 255 |
-| `xteink-x4-pro`, `xteink-x4c` | `uc8279` | 0, 43, 125, 255 |
-| `xteink-x4-pro`, `xteink-x4c` | `uc8179` | 0, 60, 179, 255 |
-| `eego-a4` | `uc8279c` | 0, 87, 168, 255 |
-| `boox-picco` | `ssd2677` | 0, 92, 199, 255 |
-| any other pair | any | 0, 85, 170, 255 |
-
-These defaults are the SDK measured table. The BMP palette stays `0/85/170/255`. The default X4 Pro reference preset is `ssd1677`. A unit that needs its own levels stores a gray-chart measurement on `Device.gray_levels`.
+The palette table is keyed by `profile_id` and `panel_variant`. Its one copy lives in [`docs/hardware-and-firmware.md`](../../docs/hardware-and-firmware.md#gray-levels), and the renderer’s built-in table must match it. The BMP palette stays `0/85/170/255`. A unit that needs its own levels stores a gray-chart measurement on `Device.gray_levels`.
 
 [`crosspoint-reader/crosspoint-simulator`](https://github.com/crosspoint-reader/crosspoint-simulator) and [`serialx/eink-qemu`](https://github.com/serialx/eink-qemu) verify C3 rendering, layout, and BMP compatibility locally. Wi-Fi pull is verified on real hardware, or in QEMU only when host networking is enabled. Simulator success does not mark a profile `hardware-verified`.
 

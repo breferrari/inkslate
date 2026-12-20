@@ -79,7 +79,7 @@ Device setup sets **Sleep Screen Cover Filter** to **None**.
 
 ## Host stack and simulators
 
-The host stack is Rust. One self-contained binary covers macOS, Linux, Raspberry Pi, and Windows, and it matches the Rust tooling already used by `Free-Ink/dessen-apps` and `dessen-cli`. The daemon, CLI (`clap`), dual-listener HTTP server (`axum` / `tokio`), MCP server, and 2-bit BMP renderer (`image`, `tiny-skia`, `fontdue` or `ab_glyph`, plus a dedicated 2-bit BMP encoder) live in one Cargo workspace. `T010` scaffolds that workspace before the device CLI and M2.
+The host stack is Rust. One self-contained binary covers macOS, Linux, Raspberry Pi, and Windows, and it matches the Rust tooling already used by `Free-Ink/dessen-apps` and `dessen-cli`. The crate choices are in the [plan](../specs/001-smart-dock-mvp/plan.md#host-stack). `T010` scaffolds the workspace before the device CLI and M2.
 
 Step 0 uses the SDK palette table for the probed controller, and a gray-chart photo measured with `gray_levels.py` when a unit needs its own `Device.gray_levels` override. It also tests a 2-bit BMP on hardware to confirm the fast path.
 

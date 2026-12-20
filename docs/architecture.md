@@ -8,11 +8,11 @@ Phase 0 and Phase 1 run on CrossPoint Reader (latest stable release forward). SD
 
 ## Step 0 checks
 
-Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware, uses the SDK palette table for the probed controller, measures a per-unit override from the gray chart with `gray_levels.py` when needed, tests that a 2-bit BMP takes the sleep-screen fast path, and confirms the plugin pull over Tailscale Funnel HTTPS 443. The host implementation is one Rust binary.
+Step 0 confirms three things on hardware before renderer work: same-sleep display, the 2-bit fast path, and the Funnel pull. The checks are `T000a`–`T000c` in [`tasks.md`](../specs/001-smart-dock-mvp/tasks.md#step-0--hardware-spike).
 
-CrossPoint 2.1.0 draws `/sleep.bmp` directly only when the BMP is the exact sleep-screen size and has a native palette: 1-bit, 2-bit, or indexed with every entry within ±21 of `0/85/170/255`. The host serves a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`. `Device.gray_levels` stays a host-side perceptual model used while dithering. Setup sets **Sleep Screen Cover Filter** to **None**.
+The served frame is a native-palette BMP at the exact sleep-screen size. Why that format, and how gray levels are modelled, is in [decisions](decisions.md#gray-levels-and-cover-filter).
 
-Each profile records `sleep_screen_size`. The host rotates 90° only when `Device.orientation` differs from that size. `landscape-cw` and `landscape-ccw` choose the rotation direction. Step 0 checks that path on natively landscape boards such as Sticky, Picco, and Waveshare.
+Each profile records `sleep_screen_size`. The host rotates 90° only when `Device.orientation` differs from that size. `landscape-cw` and `landscape-ccw` choose the rotation direction.
 
 ## DeviceProfile and Device
 
@@ -173,7 +173,7 @@ flowchart LR
 - Zero firmware changes on CrossPoint stable.
 - MCP and CLI never leave the tailnet.
 - One public read-only URL per deployment, gated by a per-device bearer token.
-- Plugin downloads use `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. A frame GET does not advance a playlist. Frames stay free of secrets.
+- The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](decisions.md#tls-trade-off). A frame GET does not advance a playlist.
 - Available on every CrossPoint device, including ESP32-C3 readers without PSRAM.
 
 **Host commands (illustrative):**
@@ -324,7 +324,7 @@ X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns t
 | Frame GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
 | Plugin config | SD card `config.json` | Holds Funnel base URL and that device’s pull token |
 
-Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. Treat the token and the returned BMP as interceptable on untrusted Wi-Fi. Keep frames free of secrets. Revoke or rotate a leaked token for that device only, from the operator CLI.
+Treat the token and the returned BMP as interceptable on untrusted Wi-Fi; see [the TLS trade-off](decisions.md#tls-trade-off). Revoke or rotate a leaked token for that device only, from the operator CLI.
 
 Funnel responses for a bad or missing token return 401 with an empty body. The plugin keeps the previous `/sleep.bmp` when the download fails.
 

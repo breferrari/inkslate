@@ -31,9 +31,11 @@ The served frame is a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, 
 
 Step 0, before renderer lock-in, has three hardware checks:
 
-1. Confirm on a unit that the newly downloaded `/sleep.bmp` appears on that same sleep.
-2. Use the SDK palette table for the probed controller, and measure a per-unit override from the four-band gray chart with `gray_levels.py` when needed. Confirm a 2-bit native-palette BMP takes the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Rotate only when orientation differs from `sleep_screen_size`. Check that path on a natively landscape board when a unit is available.
-3. Confirm the plugin pull over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
+1. Same-sleep display of a newly downloaded `/sleep.bmp`.
+2. The 2-bit native-palette fast path, with the gray-level model for the probed panel.
+3. The plugin pull over Tailscale Funnel HTTPS 443.
+
+The full steps are `T000a`–`T000c` in [`tasks.md`](./tasks.md#step-0--hardware-spike).
 
 ## User scenarios and testing
 
@@ -121,7 +123,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - Plugin copied without a restart: the subscription table is rebuilt only at boot, so `sleep.enter` does not fire. Setup docs MUST require a restart after install.
 - **Quick Resume on Auto-Sleep** enabled: an inactivity sleep keeps the last screen and skips `/sleep.bmp`. Setup docs MUST require it off.
 - Token leaking through logs: the pull token travels in the `Authorization` header, never in the path or query string. Host logs MUST NOT record that header.
-- Sleep-pull TLS: plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. Phase 1 relies on that unverified HTTPS plus a high-entropy bearer token. The endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.
+- Sleep-pull TLS: the plugin pull is unverified HTTPS plus a bearer token; see [the TLS trade-off](../../docs/decisions.md#tls-trade-off). The endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.
 - UC8279-class ghosting: frames MUST remain readable after a full refresh.
 - Sleep-image rotation differs from host raster orientation: record the actual panel result per profile and adjust the pipeline.
 - Unknown `device_id`: CLI and MCP MUST reject the request rather than falling back to a hardcoded X4 Pro size.

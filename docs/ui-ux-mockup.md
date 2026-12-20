@@ -168,16 +168,9 @@ BAYER_4X4 = [
 ]
 ```
 
-| Palette | Gray levels | Notes |
-| --- | --- | --- |
-| `SSD1677` on X4 Pro | `[0, 89, 204, 255]` | SDK measured table. Other SSD1677 boards use even spacing |
-| `UC8179` on X4 Pro and X4 Classic | `[0, 60, 179, 255]` | Darker than SSD1677 |
-| `UC8279` on X4 Pro and X4 Classic | `[0, 43, 125, 255]` | Darker mid-tones. Schedule periodic full refresh for ghosting mitigation |
-| `UC8279C` on EEGO A4 | `[0, 87, 168, 255]` | SDK measured table |
-| `SSD2677` on Onyx Picco | `[0, 92, 199, 255]` | SDK measured table, panel SE0400NQW47 |
-| `1-bit fast` | `[0, 255]` | Optional high-contrast path for `Command` and `Focus` |
+Per-panel gray levels are listed once, in [hardware and firmware](hardware-and-firmware.md#gray-levels). The optional `1-bit fast` path uses `[0, 255]` for `Command` and `Focus`.
 
-Defaults come from the Free-Ink SDK table. A per-unit override comes from photographing the four-band gray chart and running `gray_levels.py`. Unmeasured boards stay on even spacing until that measurement. Do not reuse one board’s levels as a silent default for another controller.
+Unmeasured boards stay on even spacing. Do not reuse one board’s levels as a silent default for another controller.
 
 Frontlight preview (`paperTint`) is a host-side viewing aid only:
 

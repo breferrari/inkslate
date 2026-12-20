@@ -28,15 +28,11 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 ## Phase 0 — Zero-Firmware Prototype (SD Plugin + Renderer)
 
-**Host stack:** Rust. `T010` scaffolds the Cargo workspace before the device CLI and M2. The daemon, CLI (`clap`), dual-listener HTTP server (`axum` / `tokio`), MCP server, and 2-bit BMP renderer (`image`, `tiny-skia`, `fontdue` or `ab_glyph`, plus a dedicated 2-bit BMP encoder) live in that workspace.
+**Host stack:** Rust, in one Cargo workspace. The crates are listed in the [plan](specs/001-smart-dock-mvp/plan.md#host-stack). `T010` scaffolds the workspace before the device CLI and M2.
 
 **Step 0 — hardware spike (do this first):**
 
-Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so a fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms three hardware facts:
-
-1. Confirm on a unit that the newly downloaded `/sleep.bmp` appears on that same sleep.
-2. Use the Free-Ink SDK palette table as the default dithering model for the probed controller. For a per-unit override, photograph the four-band gray chart and run `tools/gray-levels/gray_levels.py`. Serve a 2-bit BMP with palette `0/85/170/255` and confirm the sleep-screen fast path. Set **Sleep Screen Cover Filter** to **None**. Rotate only when the device orientation differs from `sleep_screen_size`. Check that path on Sticky, Picco, or Waveshare when a unit is available.
-3. Confirm the real plugin pull path over Tailscale Funnel HTTPS 443. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships.
+Three hardware checks come before renderer work: same-sleep display of a newly downloaded `/sleep.bmp`, the 2-bit fast path with the gray-level model, and the plugin pull over Tailscale Funnel on HTTPS 443. The checks are tasks `T000a`–`T000c` in [`tasks.md`](specs/001-smart-dock-mvp/tasks.md#step-0--hardware-spike).
 
 **Goal:** An unmodified CrossPoint Reader (latest stable release forward) shows a host-rendered dock frame after sleep, from any Wi-Fi network. Bring-up may start on the X4 Pro reference profile with default panel preset SSD1677; the renderer and plugin contract are device-driven from the start. Phases 0–1 deliver sleep-screen snapshots. Widget and status frames stamp `MMM DD · HH:MM`.
 
@@ -54,7 +50,7 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 - Download cap 1 MB, streamed to SD.
 - Sleep drain requires battery ≥ 20%, a saved network in range, 10 s Wi-Fi join, 15 s cooperative budget.
-- Plugin downloads use `src/util/PluginHttp.cpp` and `setInsecure()`. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull endpoint stays strictly read-only, scoped to a single device’s latest frame, and revocable per device. Frames stay free of secrets.
+- The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](docs/decisions.md#tls-trade-off).
 
 **Exit criteria:**
 
@@ -103,13 +99,11 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 
 **Hardened action channel:**
 
-- `GET /d/{device_id}/frame.bmp` stays strictly read-only. The pull token is an `Authorization: Bearer` header.
-- A separate per-device `action_token`, also a bearer header, gates `POST /d/{device_id}/action`.
-- The host accepts only an `action_id` declared on that device’s active page. Any other id is rejected with `403`.
-- Each press is signed with HMAC-SHA256 and a strictly increasing counter, so a captured request cannot be replayed. The key is a per-device `action_secret` that is distinct from both tokens and never sent over the network.
-- Every interactive frame and its action map carry an HMAC-SHA256 tag under that secret. The app verifies it before drawing the page or enabling a key, so a swapped frame cannot collect a real press.
-- The device app inverts the pressed tile immediately, then draws the host’s re-rendered state frame when it arrives.
-- Wi-Fi plus e-ink latency is about 0.5–3 seconds. That is right for approvals, deploys, toggles, and media, and wrong for push-to-talk or rhythmic input. `dessen` has no USB or Bluetooth HID keyboard mode; workstation keystrokes go through a tiny optional tailnet helper. Frame integrity stops tampering, not reading, so personal calendar or message previews belong on trusted networks.
+- The frame GET stays read-only. Presses go to a separate `POST /d/{device_id}/action`, limited to action ids on the active page and signed with a per-device secret that never travels.
+- Interactive frames are integrity-checked before the app enables a key.
+- A press settles in about 0.5–3 seconds over Wi-Fi and e-ink: right for approvals and toggles, wrong for push-to-talk.
+
+The full contract is in [architecture](docs/architecture.md#phase-2-device-runtime--dessen-app), and the reasoning is in [decisions](docs/decisions.md#interactive-dock-primitives).
 
 **App shape:**
 
@@ -118,7 +112,7 @@ Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entr
 - Use unified input events: taps, long presses, swipes, and physical keys, on touch and button-only boards.
 - Join Wi-Fi, make HTTP/HTTPS requests with custom headers, and download the current frame to the SD card.
 - Use SD storage and cache for the app’s own settings. The app may replace the home launcher and may hook firmware events, including sleep, book opened or finished, and reading stats.
-- Crypto in the runtime (hashes, RSA, secure random, key store) is available. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. A Phase 2 `dessen` app can add frame integrity verification, for example HMAC-SHA256 of the frame payload with a shared secret, using those crypto APIs. Verified TLS is not assumed to appear automatically.
+- Crypto in the runtime (hashes, RSA, secure random, key store) is available, so the app can verify frame integrity with a shared secret. Verified TLS is not assumed.
 - Input map from the profile: page keys or swipes for previous/next frame; a documented escape key, Back, or long-press returns to the reader; frontlight only when the profile has it and the runtime exposes the control.
 - Periodic full refresh stays part of the dock policy, with extra care on UC8279-class panels.
 
