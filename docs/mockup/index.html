@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23e8e6de'/><rect x='2' y='2' width='12' height='12' fill='none' stroke='%231a1c1a' stroke-width='2'/></svg>">
   <title>inkslate e-ink simulator</title>
   <style>
     :root {
@@ -305,14 +306,14 @@
       document.getElementById("frontlight").checked = state.frontlight;
       setPressed("[data-orient]", "data-orient", state.orientation);
       setPressed("[data-mode]", "data-mode", state.mode);
-      setPressed("[data-art]", "data-art", state.art);
+      setPressed("[data-art]", "data-art", state.mode === "art" ? state.art : "");
       setPressed("[data-tint]", "data-tint", state.tint);
       setPressed("[data-input]", "data-input", state.input);
     }
 
     function ink() { return "#1a1c1a"; }
     function paper() { return "#e8e6de"; }
-    function mid() { return "#c8c6be"; }
+    function mid() { return state.panel === "FAST" ? paper() : "#c8c6be"; }
 
     function roundRect(c, x, y, w, h, r) {
       const radius = Math.min(r, w / 2, h / 2);
@@ -440,7 +441,6 @@
         text(c, "21:42", pad, top + Math.round(100 * s), "700 " + Math.round(78 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
         wrap(c, "SUN 20 DEC", pad, top + Math.round(136 * s), colW - pad, Math.round(24 * s), "600 " + Math.round(20 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
         text(c, "4°C CLEAR", pad, top + Math.round(168 * s), "600 " + Math.round(18 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
-        text(c, "HOST TIME", pad, top + Math.round(210 * s), "700 " + Math.round(13 * s) + "px 'Noto Sans', Ubuntu, sans-serif");
 
         const rightX = colW + Math.round(8 * s);
         const rightW = w - rightX - pad;
@@ -682,7 +682,9 @@
           const threshold = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
           let level;
           if (palette.length === 2) {
-            level = gray / 255 > threshold ? 255 : 0;
+            if (gray >= 210) level = 255;
+            else if (gray <= 48) level = 0;
+            else level = gray / 255 > threshold ? 255 : 0;
           } else {
             const scaled = (gray / 255) * (palette.length - 1);
             const lo = Math.min(palette.length - 2, Math.floor(scaled));
