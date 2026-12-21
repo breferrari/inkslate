@@ -1,10 +1,23 @@
 # Rust build output
 /target/
+**/*.rs.bk
+*.pdb
+/mutants.out*/
 
-# Device config with a pull token
+# Secrets and local runtime state
 /plugins/inkslate/config.json
-
-# Local runtime state, if a data directory is pointed inside the checkout
 /data/
 /step0-out/
+.env
+.env.*
+
+# Python tooling
 __pycache__/
+*.pyc
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
