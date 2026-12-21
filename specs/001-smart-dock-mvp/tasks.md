@@ -63,7 +63,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T013 Implement raster/decode to the active profile width and height
 - [x] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
 - [x] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
-- [x] T016 Implement optional `mono1` fast mode. `--mode mono1` on the CLI and `mode` in MCP give a 1-bit BMP. Dark gray and light gray rules become ink, and a light gray fill becomes an outline. Not yet shown on a reader
+- [x] T016 Implement optional `mono1` fast mode. `--mode mono1` on the CLI and `mode` in MCP give a 1-bit BMP. Dark gray and light gray rules become ink, and a light gray fill becomes an outline. An X4 Pro drew a 1-bit Focus frame on 2026-12-21
 - [x] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
 - [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp) **Status:** the frame and its metadata are each written atomically, one after the other. Playlist fields are not recorded yet.
 - [x] T019 [P] Add unit tests for two profile sizes, palette mapping, unknown profile rejection, and the 1 MB cap
@@ -105,7 +105,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443. Published on 2026-12-21. Port 8443 answers MCP and has no frame route; the frame listener has no MCP route
 - [x] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET Only authenticated pulls are recorded, so an outside caller cannot make the host write.
 - [x] T036 [P] Add contract tests for MCP tool schemas, `device_id` defaulting, read-only frame GET, and CLI device commands
-- [ ] T037 Invoke each MCP tool from a tailnet client and confirm the frame store changes as specified **Status:** `dock_list_devices` and `dock_status` were called through the tailnet address from the host itself. A second tailnet device has not called the tools yet.
+- [ ] T037 Invoke each MCP tool from a tailnet client and confirm the frame store changes as specified **Status:** all five tools were called from an MCP client on the host on 2026-12-21, and the reader then showed the frames they set. A second tailnet device has not called them yet.
 
 **Checkpoint:** Layout, image, playlist, status, and read-only device listing work on the tailnet. Device and token management work only on the CLI. Exactly one device is primary. Funnel remains read-only frame pull.
 
@@ -123,9 +123,9 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
 - [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md` **Status:** all five are rendered at every profile size in tests. The check against the composition rules was by eye at 480×800 and 800×480 only.
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
-- [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability **Status:** rendered at 480×800 and readable in a preview. Not yet shown on a reader.
+- [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability **Status:** a 1-bit Focus frame was shown on the X4 Pro and reads well. Command in 1-bit was checked in a preview only.
 - [x] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`. Ordered dithering stays the default because its pattern is stable from frame to frame; `--dither floyd-steinberg` on the CLI and `dither` in MCP select error diffusion
-- [ ] T046 Sleep-test each layout on the reference device at least once in the dock orientation from M0 **Status:** Command and a captioned image have been shown on the X4 Pro in portrait. Focus, Agent Feed, and Now Playing have not.
+- [x] T046 Sleep-test each layout on the reference device at least once in the dock orientation from M0. All five were shown on the X4 Pro in portrait by 2026-12-21, each pulled over Funnel on a single sleep
 - [ ] T047 On UC8279-class panels, check ghosting after successive sleep frames and note refresh guidance
 - [x] T048 Update README setup steps with the verified plugin install and Tailscale commands. The steps are in `plugins/inkslate/README.md`, linked from the README
 
