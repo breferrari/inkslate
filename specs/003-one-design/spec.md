@@ -194,6 +194,21 @@ What it shows:
 
 That was the app as tasks T082 to T090 left it. Section D1b of the tasks then rebuilt it on the same toolkit in 50,816 bytes, and a throwaway build of that structure with a signed press asked for 56,240. So the toolkit stays, and signed presses fit on every board. The numbers are in [the plan](./plan.md#what-is-measured-and-what-is-assumed).
 
+## On the reader (2026-12-21)
+
+Checked on an Xteink X4 Pro running the `feat/dessen-apps` firmware, in dark mode, with the app of tasks T118 to T121 and the host of tasks T091 to T097. The owner sent a video and three photographs.
+
+| Check | Result |
+|---|---|
+| The four layouts | Focus, Command, Agent Feed, and Now Playing each drew as its reference screen does: the band from edge to edge, the labelled card, the squares, the large digits, the pills, and the rules |
+| The corner | `Asking...` while the host is asked, for three to four seconds, then `as of HH:MM` |
+| A tap with nothing new (SC-003) | Only the corner changed. The owner saw no flicker in the rest of the panel |
+| A tap with the host stopped (SC-004) | The screen stayed and the corner said `No host`. A tap after the host came back returned it to `as of HH:MM` |
+| The sleep pull on this firmware | Works. The host recorded the pull of a frame set a minute earlier, and the reader showed it. With the host stopped, the reader showed the frame it had saved before |
+| Ghosting | The app's first frame showed the plugin list faintly behind it for about a second. One photograph, three screens after Focus, shows a faint patch where the large digits had been |
+
+Not checked: light mode, five taps in a row counted for ghosting, and a Focus screen left untouched past its end time (SC-002).
+
 ## Open questions
 
 1. **What is cut if the design does not fit?** See the measurements above. The owner decides.
