@@ -6,3 +6,4 @@
 
 # Local runtime state, if a data directory is pointed inside the checkout
 /data/
+/step0-out/

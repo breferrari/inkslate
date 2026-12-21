@@ -1,0 +1,5 @@
+{
+  "title": "inkslate",
+  "description": "Download the current dock frame to /sleep.bmp at sleep",
+  "version": "0.1.0"
+}

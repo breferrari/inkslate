@@ -1,0 +1,14 @@
+{
+  "title": "inkslate",
+  "description": "Download the current dock frame to /sleep.bmp at sleep",
+  "config": { "file": "config.json" },
+  "events": {
+    "sleep.enter": {
+      "download": {
+        "url": "{cfg.server}/d/{cfg.device_id}/frame.bmp",
+        "headers": { "Authorization": "Bearer {cfg.token}" },
+        "dest": "/sleep.bmp"
+      }
+    }
+  }
+}
