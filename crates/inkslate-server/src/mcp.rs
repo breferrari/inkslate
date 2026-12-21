@@ -41,6 +41,9 @@ const INVALID_PARAMS: i64 = -32602;
 const HEADER_MISMATCH: i64 = -32020;
 const UNSUPPORTED_VERSION: i64 = -32022;
 
+/// This machine, as the host part of a browser origin.
+const LOCAL_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
+
 const SERVER_NAME: &str = "inkslate";
 const INSTRUCTIONS: &str = "Controls what e-ink readers show after their next sleep. \
     A frame set here appears when the reader next sleeps, not at once.";
@@ -137,12 +140,15 @@ fn origin_allowed(headers: &HeaderMap, allowed: &[String]) -> bool {
     let Some((_, rest)) = origin.split_once("://") else {
         return false;
     };
-    let host = if let Some(bracketed) = rest.strip_prefix('[') {
-        bracketed.split(']').next().unwrap_or("")
-    } else {
-        rest.split(':').next().unwrap_or("")
-    };
-    matches!(host, "localhost" | "127.0.0.1" | "::1")
+    LOCAL_HOSTS
+        .iter()
+        .any(|host| match rest.strip_prefix(host) {
+            Some("") => true,
+            Some(port) => port
+                .strip_prefix(':')
+                .is_some_and(|port| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())),
+            None => false,
+        })
 }
 
 /// A JSON-RPC failure and the HTTP status it travels with.
@@ -408,6 +414,7 @@ mod tests {
         let allowed = ["https://dock.example.ts.net".to_owned()];
         assert!(origin_allowed(&HeaderMap::new(), &[]));
         for origin in [
+            "http://localhost",
             "http://localhost:8787",
             "http://127.0.0.1:8787",
             "http://[::1]:8787",
@@ -419,6 +426,11 @@ mod tests {
             "https://evil.example",
             "http://localhost.evil.example",
             "http://127.0.0.1.evil.example:8787",
+            "http://localhost:8787@evil.example",
+            "http://localhost@evil.example",
+            "http://localhost:8787/path",
+            "http://localhost:",
+            "http://[::1]evil.example",
             "null",
             "https://other.example.ts.net",
         ] {
