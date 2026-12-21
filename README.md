@@ -126,6 +126,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame |
 | [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) | Its plan |
 | [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) | Its task list |
+| [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) | Agent Approvals: buttons, signed presses, and one page that uses them (draft, with its [plan](specs/004-agent-approvals/plan.md) and [tasks](specs/004-agent-approvals/tasks.md)) |
 | [`specs/003-one-design/contracts/screen-description.md`](specs/003-one-design/contracts/screen-description.md) | The format of a described screen, version 2 |
 | [`apps/dock/README.md`](apps/dock/README.md) | The reader app: settings, tools, checks, and running it without a reader |
 | [`plugins/inkslate/README.md`](plugins/inkslate/README.md) | Setting up a reader for the sleep frame, with the Funnel command |
