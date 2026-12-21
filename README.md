@@ -1,6 +1,6 @@
 # inkslate
 
-**inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
+**inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It decides what every screen shows, and the device pulls it over Tailscale from any Wi-Fi network: a finished frame for the sleep screen, and a short description that a small reader app draws while the reader is awake.
 
 > **Status: early build.** Tested on one reader, an Xteink X4 Pro. **Asleep:** the host registers readers, renders its layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame behind a bearer token. Playlists rotate frames on a timer, and an MCP endpoint lets agents on the tailnet set what a reader shows. This works on stock CrossPoint. **Awake:** a reader app draws the same four layouts from a description the host writes, and asks again on a tap. It ran on the X4 Pro on 2026-12-21, on a firmware build with the dessen runtime, which is not in a CrossPoint release yet. Buttons, approvals, the macropad, and the frame deck are designed and not built. Other readers are untested. See [`ROADMAP.md`](ROADMAP.md).
 
@@ -20,7 +20,7 @@ While the reader sleeps, it shows a frame the host rendered:
 
 Left to right: [Command](docs/ui-ux-mockup.md#command), [AI Art](docs/ui-ux-mockup.md#ai-art), [Focus](docs/ui-ux-mockup.md#focus), [Agent Feed](docs/ui-ux-mockup.md#agent-feed), and [Now Playing](docs/ui-ux-mockup.md#now-playing).
 
-While it is awake, the dock app draws the same design on the reader and takes input:
+While it is awake, the dock app draws the same four layouts on the reader, with a corner that says when the host last answered. The screens below are the designed next step, where the app also takes input:
 
 <p>
 <img src="docs/mockup/previews/media-interactive.png" width="24%" alt="Now Playing in the dock app, with transport buttons">
@@ -70,7 +70,7 @@ sequenceDiagram
 
 inkslate targets all 11 CrossPoint Reader devices in the latest stable release, and later stable releases: Xteink X4, Xteink X3, Xteink X4 Pro, Xteink X4 Classic, Seeed reTerminal Sticky, M5Stack Paper Mono, Metalio E-Ink 4, EEGO Reader A4, Onyx Picco / BOOX Tiles, Waveshare ESP32-S3-ePaper-3.97, and OnePage Reader.
 
-Phase 0 and Phase 1 run on every one of them, including ESP32-C3 readers without PSRAM. Resolutions, panel notes, and simulators are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
+The sleep frame is built for every one of them, including ESP32-C3 readers without PSRAM, because the host does the rendering. The dock app is held to the memory every board gives an app, 61,440 bytes, and asks for 50,816. Only the Xteink X4 Pro has been tested, for either face. Resolutions, panel notes, and simulators are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
 
 ## Design
 
@@ -89,6 +89,8 @@ cargo test --workspace --doc
 
 [`AGENTS.md`](AGENTS.md#rust-standards) has the code standards.
 
+The reader app in [`apps/dock/`](apps/dock) is a separate build for the reader's app runtime, with its own checks. Its [README](apps/dock/README.md) says how to get its tools and how to run it on a reader's real firmware in an emulator, with no reader.
+
 What works today:
 
 ```bash
@@ -97,13 +99,13 @@ inkslate set-layout command --payload command.json # or focus, agent_feed, media
 inkslate set-image art.png --presentation captioned # PNG, JPEG, BMP, or WebP
 inkslate set-layout focus --payload f.json --mode mono1 # 1-bit, for text-heavy frames
 inkslate set-chart                                 # gray calibration bands
-inkslate serve                                     # frame listener on 127.0.0.1:8788
+inkslate serve                                     # pull listener on 127.0.0.1:8788
 inkslate serve --mcp-port 8787                     # also MCP, for tailscale serve
 inkslate playlist set rotation.json                # rotate layouts and images on a timer
 inkslate status                                    # what shows next, and the last pull
 ```
 
-The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-payloads). The listener is reachable from outside only through `tailscale funnel`. Reader setup, with the Funnel command, is in the [plugin README](plugins/inkslate/README.md).
+The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-payloads). Setting a layout stores both the sleep frame and the description the dock app reads. The listener is reachable from outside only through `tailscale funnel`. Reader setup, with the Funnel command, is in the [plugin README](plugins/inkslate/README.md).
 
 ## Documentation
 
@@ -124,6 +126,9 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame |
 | [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) | Its plan |
 | [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) | Its task list |
+| [`specs/003-one-design/contracts/screen-description.md`](specs/003-one-design/contracts/screen-description.md) | The format of a described screen, version 2 |
+| [`apps/dock/README.md`](apps/dock/README.md) | The reader app: settings, tools, checks, and running it without a reader |
+| [`plugins/inkslate/README.md`](plugins/inkslate/README.md) | Setting up a reader for the sleep frame, with the Funnel command |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |
 | [`AGENTS.md`](AGENTS.md) | Contributor workflow and Spec Kit commands |
 
