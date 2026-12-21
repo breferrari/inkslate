@@ -1,6 +1,6 @@
 # Implementation Plan: Agent Approvals
 
-**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-21. The checks of section A0 are done. Nothing else is built.
+**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-21. Built on the host and in the app, and run end to end in the emulator. Not yet run on a reader.
 
 ## Summary
 
@@ -65,6 +65,8 @@ Checked on 2026-12-21 by tasks T122 to T127, before anything was built:
 | Keys move between buttons | Not run. No firmware for a board without touch was at hand, so SC-006 stays open. The toolkit's change log says keys reach every control. It also says a focused control is filled with light gray, which prints as solid ink on the X4 Pro's panel, so the focused button must be looked at on a reader, and the toolkit's ring style is the fallback |
 | A walk can cover a press | Yes. The test runner answers a request from the fixture at its address whatever the method, as the runtime's own network test does with a POST. The answer is fixed for each address, so one walk can press once |
 | The emulator reaches this machine | Yes. With `http://10.0.2.2:8788/d/{device_id}` in the settings file, the app on the real X4 Pro firmware in the emulator fetched and drew the host's page. The app accepts a plain `http` address. The settings file is staged by calling the emulator directly, because `dsn run` rebuilds the app's folder |
+
+Built on 2026-12-21, the app asks for 58,272 of 61,440 bytes: code 48,132, a heap of 5,120 with a peak of 4,064, and a stack of 2,304 with a peak of 1,860. That is 7,456 more than before this feature, and about 1,800 more than the checks estimated, most of it the toolkit's button and focus. 3,168 bytes are left. The stack peak is lower than before, because a page is now read after the request that fetched it has returned.
 
 Nothing failed. Two things stay open and are named in the tasks: keys alone on a board without touch, and how a focused button looks on the panel.
 

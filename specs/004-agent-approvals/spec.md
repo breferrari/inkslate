@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-21  
-**Status**: Draft. The owner approved [the plan](./plan.md) on 2026-12-21. Nothing here is built.  
+**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. Not yet run on a reader: SC-001 and the sleep frame on a panel are open, and so is SC-006 on a board without touch.  
 **Input**: The owner's choice on 2026-12-21 to make the dock something to press, starting with one page: an agent asks, and the owner answers on the reader.
 
 ## Why this spec?

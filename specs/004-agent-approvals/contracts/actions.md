@@ -1,6 +1,6 @@
 # Contract: pages with buttons, and presses
 
-The host builds this. The app does not yet: it reads version 2 until section A5 of [the tasks](../tasks.md) is done.
+The host in `crates/` and the app in `apps/dock/` both build this.
 
 ## Screen description, version 3
 
@@ -17,7 +17,7 @@ The first line is `inkslate 3`. Every version 2 component keeps its meaning.
 
 Rules:
 
-- `page` and `count` appear together, and only in a description that has a `tag`. A description with a `button` and without all three is refused as unreadable.
+- `page` and `count` appear together, and only in a description that has a `tag`. In a description with a `button` and without all three, the app draws the buttons inert.
 - A description holds at most four buttons, and at most one `h` row of buttons.
 - The 1,024-byte limit covers the whole body, the tag included.
 - A stored description of an earlier version is not served. The reader is answered as if nothing were set, until a layout is set again.
@@ -26,7 +26,11 @@ Rules:
 
 ### What the app does with a tag
 
-An app whose settings hold an action secret verifies `tag` before it draws. When the tag is missing or wrong it still draws the page, with every button outlined and inert, and the corner says `Not verified` in ink on paper. An app without a secret ignores `tag` and never enables a button.
+An app whose settings hold an action secret verifies `tag` before it draws. When the tag is missing or wrong it still draws the page, with every button as a square outline that takes no tap, and the corner says `Not verified` in ink on paper. An app without a secret ignores `tag` and never enables a button. A page kept on the card from an earlier run is drawn the same way until the host answers.
+
+### Two taps
+
+A live button is a capsule. The first tap, or Confirm on a reader with keys, arms it: its label reads `Tap again`. A second tap on it sends the press, and the corner says `Sending...`. Any other tap or key disarms it. Next and Prev move between buttons, and the first one holds the focus when a page is drawn.
 
 ## A press
 

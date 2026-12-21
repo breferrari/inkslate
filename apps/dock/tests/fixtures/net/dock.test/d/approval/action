@@ -1,0 +1,8 @@
+inkslate 3
+band APPROVED
+card REQUEST
+ text bold Ship build 412 to production?
+ text small deploy-bot
+text body Approved at 19:11
+now 19:11
+tag edc7027cb855d4e50fe2326db9d57606173abd9a80c5b82750ad7eb8715709b7

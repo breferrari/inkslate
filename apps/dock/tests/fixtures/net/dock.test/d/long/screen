@@ -1,4 +1,4 @@
-inkslate 2
+inkslate 3
 band AGENT FEED
 card LATEST
  h 8
@@ -12,11 +12,5 @@ v 4
   spacer
   text small 13:52
  text body word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word
-rule
-v 4
- h 8
-  text bold inbox
-  spacer
-  text small 13:05
- text body word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word
-now 13:42
+now 19:11
+tag e989b8d103f0569a98773506ae830da3db192cbd7181a5dd634782c7de3cfb2a

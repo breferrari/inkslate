@@ -1,9 +1,10 @@
 //! A screen as the host describes it, read straight into views: one
 //! component a line, a child one space deeper than its parent. The host's
-//! answer time, its last line, is taken off before a description is read.
+//! answer time and tag, its last lines, are taken off before a description is
+//! read.
 //!
 //! ```text
-//! inkslate 2
+//! inkslate 3
 //! band FOCUS
 //! text bold Live dock on dessen
 //! squares 3 4
@@ -16,14 +17,14 @@ use alloc::vec::Vec;
 
 use xpui::prelude::*;
 use xpui::{
-    Alignment, AnyView, Canvas, Divider, Edges, Font, HStack, Ink, Pen, Rect, SegmentDigits, Shape,
-    Size, Spacer, VStack,
+    Alignment, AnyView, Button, ButtonStyle, Canvas, Divider, Edges, Font, HStack, Ink, Pen, Rect,
+    SegmentDigits, Shape, Size, Spacer, VStack,
 };
 
 use crate::screen::Msg;
 
 /// The description version this app reads.
-const VERSION: &str = "inkslate 2";
+const VERSION: &str = "inkslate 3";
 
 /// The most squares one row holds.
 const MAX_SQUARES: u32 = 8;
@@ -34,6 +35,17 @@ const SQUARE_GAP: i32 = 10;
 const DIGIT: i32 = 72;
 /// The side of one dot between hours and minutes.
 const DOT: i32 = 12;
+
+/// How a page's buttons are drawn.
+#[derive(Clone, Copy, Default)]
+pub struct Buttons {
+    /// The page's tag verified, so its buttons may be pressed.
+    pub live: bool,
+    /// The button that waits for its second tap.
+    pub armed: Option<u8>,
+    /// How many buttons have been read so far. A caller leaves it at 0.
+    pub seen: u8,
+}
 
 /// Why a description was not read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -141,11 +153,40 @@ fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<
     .boxed()
 }
 
+/// A button, from its line after the word `button`: live when the page's
+/// tag verified, and else an outline that takes no tap.
+#[inline(never)]
+fn button<'a>(said: &'a str, buttons: &mut Buttons) -> AnyView<'a, Msg> {
+    let place = buttons.seen;
+    buttons.seen += 1;
+    let (style, said) = word(said);
+    let label = if buttons.armed == Some(place) {
+        "Tap again"
+    } else {
+        word(said).1
+    };
+    if !buttons.live {
+        return Text::new(label)
+            .bold()
+            .padding_edges(Edges::HORIZONTAL, 16)
+            .padding_edges(Edges::VERTICAL, 10)
+            .border(2)
+            .boxed();
+    }
+    let look = if style == "fill" {
+        ButtonStyle::Prominent
+    } else {
+        ButtonStyle::Bordered
+    };
+    Button::new(label, Msg::Act(place)).style(look).boxed()
+}
+
 /// The components at `depth`, each with the deeper lines under it.
 fn children<'a>(
     lines: &mut Lines<'a>,
     depth: usize,
     cards: &mut u8,
+    buttons: &mut Buttons,
 ) -> Result<Vec<AnyView<'a, Msg>>, Refused> {
     let mut made = Vec::new();
     while let Some(line) = lines.peek() {
@@ -164,7 +205,7 @@ fn children<'a>(
         made.push(match kind {
             "v" | "h" => {
                 let gap = number(said).ok_or(refused)? as i32;
-                let inside = children(lines, depth + 1, cards)?;
+                let inside = children(lines, depth + 1, cards, buttons)?;
                 if kind == "v" {
                     VStack::new(gap).extend(inside).boxed()
                 } else {
@@ -183,7 +224,7 @@ fn children<'a>(
                     .extend([plate(said, (8, 4), Shape::Rect), Spacer::new().boxed()])
                     .boxed();
                 let inside = VStack::new(8)
-                    .extend(children(lines, depth + 1, cards)?)
+                    .extend(children(lines, depth + 1, cards, buttons)?)
                     .padding(12)
                     .boxed();
                 VStack::new(0).extend([label, inside]).border(3).boxed()
@@ -232,12 +273,47 @@ fn children<'a>(
                     .boxed(),
                 _ => return Err(refused),
             },
+            "button" => button(said, buttons),
             "rule" => Divider::new().boxed(),
             "spacer" => Spacer::new().boxed(),
             _ => return Err(refused),
         });
     }
     Ok(made)
+}
+
+/// Steps over a page's identity and counter, the two lines after the band,
+/// and gives them.
+fn mark<'a>(lines: &mut Lines<'a>) -> Option<(&'a str, &'a str)> {
+    let page = lines.peek()?.strip_prefix("page ")?;
+    lines.step();
+    let count = lines.peek()?.strip_prefix("count ")?;
+    lines.step();
+    Some((page, count))
+}
+
+/// The identity and counter of the page `text` describes, and the action of
+/// its button at `place`.
+pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
+    let mut lines = Lines {
+        text,
+        at: 0,
+        line: 1,
+    };
+    lines.step();
+    lines.step();
+    let (page, count) = mark(&mut lines)?;
+    let mut left = place;
+    while let Some(line) = lines.peek() {
+        lines.step();
+        if let Some(said) = line.trim_start().strip_prefix("button ") {
+            if left == 0 {
+                return Some((page, count, word(word(said).1).0));
+            }
+            left -= 1;
+        }
+    }
+    None
 }
 
 /// The band's name and the views of a description.
@@ -247,7 +323,7 @@ fn children<'a>(
 /// [`Refused::Version`] unless the first line is this app's version, and
 /// [`Refused::Line`] for a missing band, a component it does not know, or a
 /// second card.
-pub fn read(text: &str) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
+pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
     let mut lines = Lines {
         text,
         at: 0,
@@ -262,7 +338,9 @@ pub fn read(text: &str) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
         .and_then(|line| line.strip_prefix("band "))
         .ok_or(Refused::Line(2))?;
     lines.step();
-    let views = children(&mut lines, 0, &mut 0)?;
+    let marked = mark(&mut lines).is_some();
+    buttons.live &= marked;
+    let views = children(&mut lines, 0, &mut 0, &mut buttons)?;
     match lines.peek() {
         Some(_) => Err(Refused::Line(lines.line)),
         None => Ok((band, views)),

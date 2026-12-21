@@ -11,6 +11,8 @@ use xpui_dessen::{Error, files, system};
 const LONGEST: usize = 1024;
 /// Room for the request's own text before the answer.
 const REQUEST: usize = 512;
+/// The length of a page's last line: `tag`, 64 hex digits, and the line end.
+pub const TAG_LINE: usize = 69;
 
 /// What the host answered a request for the screen.
 pub enum Answer {
@@ -22,10 +24,13 @@ pub enum Answer {
 
 /// Where the host is and how to ask it: the `dock` file in the app's folder,
 /// this reader's address on the host on its first line
-/// (`https://host/d/device`) and its pull token on the second.
+/// (`https://host/d/device`), its pull token on the second, and on the third,
+/// when its buttons are on, its action secret.
 pub struct Settings {
     address: Vec<u8>,
     bearer: Vec<u8>,
+    /// The key pages and presses are signed with. Empty without a secret.
+    key: Vec<u8>,
 }
 
 impl Settings {
@@ -41,6 +46,7 @@ impl Settings {
         Some(Settings {
             address: address.strip_suffix(b"/").unwrap_or(address).to_vec(),
             bearer,
+            key: lines.next().unwrap_or_default().to_vec(),
         })
     }
 
@@ -76,6 +82,79 @@ impl Settings {
         }
     }
 
+    /// Whether this reader has a secret to sign with.
+    pub fn signs(&self) -> bool {
+        !self.key.is_empty()
+    }
+
+    /// Whether the last line of a page is its tag under this reader's key.
+    pub fn verified(&self, page: &str) -> bool {
+        let Some((body, tag)) = page.as_bytes().split_last_chunk::<TAG_LINE>() else {
+            return false;
+        };
+        if !self.signs() || !tag.starts_with(b"tag ") {
+            return false;
+        }
+        let ours = sign(&self.key, body);
+        let mut differs = 0;
+        for (ours, theirs) in ours.iter().zip(&tag[4..]) {
+            differs |= ours ^ theirs;
+        }
+        differs == 0
+    }
+
+    /// Sends a press of `action` on the page `page`, whose counter is
+    /// `count`, and gives the page the host answers with. It is empty when
+    /// the host has none to show.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Unavailable`] unless the host took the press or answered
+    /// that the page is no longer the one to press.
+    pub fn press(&self, page: &str, count: &str, action: &str) -> Result<String, Error> {
+        let mut next = count.as_bytes().to_vec();
+        let mut at = next.len();
+        loop {
+            if at == 0 {
+                next.insert(0, b'1');
+                break;
+            }
+            at -= 1;
+            if next[at] == b'9' {
+                next[at] = b'0';
+            } else {
+                next[at] += 1;
+                break;
+            }
+        }
+        let mut body = Vec::with_capacity(160);
+        for (name, value) in [
+            ("press", b"1".as_slice()),
+            ("page", page.as_bytes()),
+            ("action", action.as_bytes()),
+            ("count", &next),
+        ] {
+            body.extend_from_slice(name.as_bytes());
+            body.push(b' ');
+            body.extend_from_slice(value);
+            body.push(b'\n');
+        }
+        let mac = sign(&self.key, &body);
+        body.extend_from_slice(b"mac ");
+        body.extend_from_slice(&mac);
+        body.push(b'\n');
+        let address = self.address(b"/action");
+        let mut room = vec![0u8; REQUEST + LONGEST];
+        let answer = Request::post(&address)
+            .header("Authorization", &self.bearer)
+            .body(&body)
+            .send(&mut room)?;
+        match answer.status {
+            200 | 409 => String::from_utf8(answer.body.to_vec()).map_err(|_| Error::Format),
+            _ => Err(Error::Unavailable),
+        }
+    }
+
     /// Saves the host's frame for this reader to `path` on the card.
     ///
     /// # Errors
@@ -88,6 +167,34 @@ impl Settings {
             .save_to(path)
             .map(drop)
     }
+}
+
+/// The SHA-256 of `data`.
+fn sha(data: &[u8]) -> [u8; 32] {
+    let mut digest = [0u8; 32];
+    system::dsn_hash(2, data, &mut digest);
+    digest
+}
+
+/// The HMAC-SHA256 of `message` under `key`, in lowercase hex. A key is at
+/// most 64 bytes.
+#[inline(never)]
+fn sign(key: &[u8], message: &[u8]) -> Vec<u8> {
+    let mut inner = vec![0x36u8; 64];
+    let mut outer = vec![0x5cu8; 64];
+    for (at, byte) in key.iter().take(64).enumerate() {
+        inner[at] ^= byte;
+        outer[at] ^= byte;
+    }
+    inner.extend_from_slice(message);
+    outer.extend_from_slice(&sha(&inner));
+    drop(inner);
+    let mut hex = Vec::with_capacity(64);
+    for byte in sha(&outer) {
+        hex.push(b"0123456789abcdef"[usize::from(byte >> 4)]);
+        hex.push(b"0123456789abcdef"[usize::from(byte & 15)]);
+    }
+    hex
 }
 
 /// Whether the BMP at `path` holds one bit a pixel: its depth is at 28.

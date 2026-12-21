@@ -14,3 +14,14 @@ again focus waiting
 long long waiting
 long-again long waiting
 gray gray waiting
+signed signed waiting
+forged forged waiting
+approval approval waiting
+approval-armed approval-armed waiting
+approval-disarmed approval-disarmed waiting
+approval-approved approval-approved waiting
+approval-keys approval-approved waiting
+approval-unsent approval-unsent waiting
+approval-stale signed waiting
+approval-forged approval-forged waiting
+approval-no-secret approval-no-secret waiting

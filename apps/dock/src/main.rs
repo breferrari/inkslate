@@ -10,16 +10,16 @@ mod describe;
 mod host;
 mod screen;
 
-use xpui::App;
+use xpui::{App, SelectionStyle};
 
 // Heap and stack for the VM, 10 % to 50 % over what the walks use at most:
 // `dsn test --peaks` measures it, and `dsn check` fails under 10 % over and
 // warns past 50 %.
-xpui_dessen::heap!(6144);
-xpui_dessen::stack!(2560);
+xpui_dessen::heap!(5120);
+xpui_dessen::stack!(2304);
 
 fn app() -> App {
-    App::new(screen::Dock::default())
+    App::new(screen::Dock::default()).selection_style(SelectionStyle::ring())
 }
 
 xpui_dessen::main!(app);

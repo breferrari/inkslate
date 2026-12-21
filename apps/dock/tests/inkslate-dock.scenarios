@@ -24,3 +24,23 @@ walk long sizes=480x800 fs=fixtures/storage/long net=fixtures/net expect="releas
 walk long-again sizes=480x800 fs=fixtures/storage/long net=fixtures/net expect="release-watch" : c c
 # A picture in grays: the app says it cannot show it.
 walk gray sizes=480x800 fs=fixtures/storage/gray net=fixtures/net expect="Gray Picture" :
+# A layout from a host that signs its pages, read by a reader with the secret.
+walk signed sizes=480x800 fs=fixtures/storage/signed net=fixtures/net expect="Live dock on dessen" :
+# A layout whose tag does not verify: it is drawn, and the corner says so.
+walk forged sizes=480x800 fs=fixtures/storage/forged net=fixtures/net expect="Not verified" :
+# An approval, as the host serves it while one is pending.
+walk approval sizes=480x800 fs=fixtures/storage/approval net=fixtures/net expect="Reject" :
+# One tap arms a button. A tap anywhere else disarms it and asks the host again.
+walk approval-armed sizes=480x800 fs=fixtures/storage/approval net=fixtures/net expect="Tap again" : @Approve
+walk approval-disarmed sizes=480x800 fs=fixtures/storage/approval net=fixtures/net expect="Reject" : @Approve t240,560
+# The second tap sends the press, and the host's answer is shown.
+walk approval-approved sizes=480x800 fs=fixtures/storage/approval net=fixtures/net expect="APPROVED" : @Approve @"Tap again"
+# With keys alone: Next moves to Approve, and Confirm taps it.
+walk approval-keys sizes=480x800 board=buttons fs=fixtures/storage/approval net=fixtures/net expect="APPROVED" : n n c c
+# The host does not take the press: the page keeps its buttons.
+walk approval-unsent sizes=480x800 fs=fixtures/storage/unsent net=fixtures/net expect="Not sent" : @Approve @"Tap again"
+# The press is for a page the host no longer has: its current page is shown.
+walk approval-stale sizes=480x800 fs=fixtures/storage/stale net=fixtures/net expect="Live dock on dessen" : @Approve @"Tap again"
+# A page whose tag does not verify, and a reader with no secret: no button works.
+walk approval-forged sizes=480x800 fs=fixtures/storage/badtag net=fixtures/net expect="Not verified" : @Approve
+walk approval-no-secret sizes=480x800 fs=fixtures/storage/nosecret net=fixtures/net expect="Reject" : @Approve

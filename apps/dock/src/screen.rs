@@ -10,15 +10,17 @@ use xpui::{
 };
 use xpui_dessen::{Error, files, library};
 
-use crate::describe::{self, Refused, plate};
+use crate::describe::{self, Buttons, Refused, plate};
 use crate::host::{self, Answer, Settings};
 
 #[derive(Clone, Copy)]
 pub enum Msg {
     /// Say that the host is being asked. The asking follows.
     Refresh,
-    /// Ask the host.
+    /// Ask the host, or send it the press that waits.
     Fetch,
+    /// A tap on the button at this place.
+    Act(u8),
 }
 
 /// Why nothing from the host is shown: a title and a reason.
@@ -45,7 +47,7 @@ const APP: &str = "INKSLATE";
 
 pub struct Dock {
     settings: Option<Settings>,
-    /// The description to show, without the host's answer time. Empty when
+    /// The description to show, without the host's answer time and tag. Empty when
     /// there is none.
     text: String,
     problem: Option<Problem>,
@@ -57,12 +59,22 @@ pub struct Dock {
     asking: bool,
     /// The last request failed.
     away: bool,
+    /// The page on the panel came with a tag that verified.
+    verified: bool,
+    /// The button that waits for its second tap.
+    armed: Option<u8>,
+    /// The button whose press is about to go out.
+    sending: Option<u8>,
+    /// The last press got no answer.
+    unsent: bool,
+    /// The page on the panel should have had a tag that verifies, and did not.
+    unverified: bool,
 }
 
 impl Default for Dock {
     fn default() -> Self {
         let text = host::kept()
-            .filter(|text| describe::read(text).is_ok())
+            .filter(|text| describe::read(text, Buttons::default()).is_ok())
             .unwrap_or_default();
         Dock {
             settings: Settings::load(),
@@ -72,35 +84,29 @@ impl Default for Dock {
             time: String::new(),
             asking: true,
             away: false,
+            verified: false,
+            armed: None,
+            sending: None,
+            unsent: false,
+            unverified: false,
         }
     }
 }
 
 impl Dock {
-    fn ask(&mut self) {
+    /// Asks the host for the screen. Gives the page it served, or says in
+    /// `problem` what it has in place of one.
+    #[inline(never)]
+    fn ask(&mut self) -> Option<String> {
         let Some(settings) = &self.settings else {
             self.problem = Some(NO_SETTINGS);
-            return;
+            return None;
         };
         let answer = settings.screen();
         self.away = answer.is_err();
         let on_panel = !self.text.is_empty() && self.problem.is_none() && !self.picture;
         self.problem = match answer {
-            Ok(Answer::Screen(mut text)) => {
-                self.time = answered(&mut text);
-                self.picture = false;
-                match describe::read(&text).map(|_| ()) {
-                    Ok(()) => {
-                        if text != self.text {
-                            host::keep(&text);
-                            self.text = text;
-                        }
-                        None
-                    }
-                    Err(Refused::Version) => Some(UPDATE_NEEDED),
-                    Err(Refused::Line(_)) => Some(NOT_READ),
-                }
-            }
+            Ok(Answer::Screen(text)) => return Some(text),
             Ok(Answer::NoScreen) => {
                 let saved = frame_path().and_then(|path| settings.frame(&path).map(|()| path));
                 match saved {
@@ -117,11 +123,71 @@ impl Dock {
             Err(Error::Denied) => Some(TOKEN_REFUSED),
             Err(_) => Some(NOT_REACHED),
         };
+        None
+    }
+
+    /// Takes a page the host served: checks its tag, and shows it if it
+    /// reads.
+    #[inline(never)]
+    fn take(&mut self, mut text: String) -> Option<Problem> {
+        let signs = self.settings.as_ref().is_some_and(Settings::signs);
+        self.verified = self
+            .settings
+            .as_ref()
+            .is_some_and(|settings| settings.verified(&text));
+        let cut = text.len().saturating_sub(host::TAG_LINE);
+        if text.as_bytes()[cut.saturating_sub(1)..].starts_with(b"\ntag ") {
+            text.truncate(cut);
+        }
+        self.unverified = signs && !self.verified;
+        self.time = answered(&mut text);
+        self.picture = false;
+        match describe::read(&text, Buttons::default()).map(|_| ()) {
+            Ok(()) => {
+                if text != self.text {
+                    host::keep(&text);
+                    self.text = text;
+                }
+                None
+            }
+            Err(Refused::Version) => Some(UPDATE_NEEDED),
+            Err(Refused::Line(_)) => Some(NOT_READ),
+        }
+    }
+
+    /// Sends the press of the button at `place`, and gives the page the host
+    /// answers with.
+    #[inline(never)]
+    fn send(&mut self, place: u8) -> Option<String> {
+        let sent = match (&self.settings, describe::press(&self.text, place)) {
+            (Some(settings), Some((page, count, action))) => {
+                settings.press(page, count, action).ok()
+            }
+            _ => None,
+        };
+        self.unsent = sent.is_none();
+        match sent {
+            Some(text) if text.is_empty() => self.ask(),
+            sent => sent,
+        }
     }
 
     /// What the band's corner says, and whether it stands out as a warning.
     fn corner(&self) -> (String, bool) {
         let shown = self.problem.is_none();
+        let warned = if self.unsent {
+            Some("Not sent")
+        } else if self.unverified {
+            Some("Not verified")
+        } else {
+            None
+        };
+        if self.sending.is_some() {
+            return ("Sending...".into(), false);
+        }
+        if let (false, true, Some(words)) = (self.asking, shown, warned) {
+            return (words.into(), true);
+        }
         let (lead, timed) = match (self.asking, shown, self.away, self.time.is_empty()) {
             (true, ..) => ("Asking...", false),
             (_, false, ..) | (_, _, false, true) => ("", false),
@@ -195,7 +261,12 @@ impl Screen for Dock {
             })
             .boxed();
         }
-        let (name, views) = match (self.problem, describe::read(&self.text)) {
+        let buttons = Buttons {
+            live: self.verified,
+            armed: self.armed,
+            ..Buttons::default()
+        };
+        let (name, views) = match (self.problem, describe::read(&self.text, buttons)) {
             (Some((title, reason)), _) => (
                 APP,
                 vec![
@@ -213,17 +284,18 @@ impl Screen for Dock {
         VStack::new(0)
             .extend([
                 self.band(name),
-                VStack::new(16).extend(views).padding(16).boxed(),
+                VStack::new(16).extend(views).padding(16).flexible().boxed(),
             ])
             .boxed()
     }
 
     fn tick(&self) -> Option<Msg> {
-        self.asking.then_some(Msg::Fetch)
+        (self.asking || self.sending.is_some()).then_some(Msg::Fetch)
     }
 
     fn on_key(&self, key: Key) -> Option<Msg> {
-        (key == Key::Confirm).then_some(Msg::Refresh)
+        let pressable = self.verified && self.problem.is_none();
+        (key == Key::Confirm && !pressable).then_some(Msg::Refresh)
     }
 
     fn on_background_tap(&self, _point: Point) -> Option<Msg> {
@@ -231,9 +303,22 @@ impl Screen for Dock {
     }
 
     fn update(&mut self, message: Msg) {
-        self.asking = matches!(message, Msg::Refresh);
-        if !self.asking {
-            self.ask();
+        let armed = self.armed.take();
+        self.unsent = false;
+        match message {
+            Msg::Refresh => self.asking = true,
+            Msg::Act(place) if armed == Some(place) => self.sending = Some(place),
+            Msg::Act(place) => self.armed = Some(place),
+            Msg::Fetch => {
+                self.asking = false;
+                let page = match self.sending.take() {
+                    Some(place) => self.send(place),
+                    None => self.ask(),
+                };
+                if let Some(text) = page {
+                    self.problem = self.take(text);
+                }
+            }
         }
     }
 }

@@ -1,0 +1,6 @@
+text 16,10 124x34 | APPROVED
+text 16,196 207x34 | Approved at 19:11
+text 24,74 56x18 | REQUEST
+text 28,108 333x34 | Ship build 412 to production?
+text 402,18 62x18 | as of 19:11
+text 28,150 66x18 | deploy-bot
