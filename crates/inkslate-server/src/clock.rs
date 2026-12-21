@@ -32,6 +32,28 @@ pub(crate) fn answer_time() -> String {
     Zoned::now().strftime("%H:%M").to_string()
 }
 
+/// Seconds since the Unix epoch.
+pub(crate) fn unix_now() -> u64 {
+    u64::try_from(Timestamp::now().as_second()).unwrap_or(0)
+}
+
+/// `HH:MM` in the host's timezone for a time in Unix seconds.
+pub(crate) fn hour_minute(unix: u64) -> String {
+    instant(unix)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .strftime("%H:%M")
+        .to_string()
+}
+
+/// A time in Unix seconds as RFC 3339 UTC.
+pub(crate) fn utc(unix: u64) -> String {
+    instant(unix).to_string()
+}
+
+fn instant(unix: u64) -> Timestamp {
+    Timestamp::from_second(i64::try_from(unix).unwrap_or(i64::MAX)).unwrap_or(Timestamp::MAX)
+}
+
 /// `HH:MM:SS` in the host's timezone, for log lines.
 pub(crate) fn log_time() -> String {
     Zoned::now().strftime("%H:%M:%S").to_string()
@@ -57,6 +79,14 @@ mod tests {
         assert!(!is_due(&after(3600)));
         assert!(is_due("not a time"));
         assert!(!is_due(&after(u64::MAX)));
+    }
+
+    #[test]
+    fn unix_times() {
+        assert_eq!(utc(0), "1970-01-01T00:00:00Z");
+        assert_eq!(utc(1_798_000_000), "2026-12-23T04:26:40Z");
+        assert_eq!(hour_minute(unix_now()).len(), 5);
+        assert_eq!(utc(u64::MAX), Timestamp::MAX.to_string());
     }
 
     #[test]

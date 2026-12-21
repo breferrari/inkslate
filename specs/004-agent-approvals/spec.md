@@ -69,12 +69,14 @@ The reader sleeps while an approval is pending. Its sleep frame shows the reques
 - The action secret is rotated on the host and not yet on the card. Pages MUST draw without enabled buttons until the card is updated.
 - A layout, an image, or a playlist step is set while an approval is pending. It MUST be accepted and kept, the approval MUST stay on the screen and the sleep frame, and what was set MUST show once the approval is no longer pending.
 - A press arrives after the time limit. The host MUST refuse it and answer with the current page.
+- An approval is asked on a reader whose actions are off. The host MUST refuse it and say how to turn them on, since nobody could answer.
+- Actions are turned off while an approval is pending. The page MUST be served without buttons and say they are off.
 
 ## Requirements
 
 ### Functional requirements
 
-- **FR-001**: An MCP client and the CLI MUST be able to ask for an approval with: who asks, a question, one line of context, up to three facts as a name and a value, up to three lines of change, and a time limit. They MUST be able to read its outcome, which is pending, approved, rejected, withdrawn, or expired, and to withdraw it.
+- **FR-001**: An MCP client and the CLI MUST be able to ask for an approval with: who asks, a question, one line of context, up to three facts as a name and a value, up to three lines of change, and a time limit. In characters, the asker holds at most 24, the question 80, the context 96, a fact's name 16 and its value 32, and a line of change 48. They MUST be able to read its outcome, which is pending, approved, rejected, withdrawn, or expired, and to withdraw it.
 - **FR-002**: A device MUST hold at most one pending approval. While it is pending it MUST take the screen and the sleep frame, over whatever layout, image, or playlist is set. Setting those MUST still work, and MUST show again once the approval is answered, withdrawn, or expired. The page that shows the decision is the answer to the press.
 - **FR-003**: The host MUST describe the approval page with the screen description, in a new version that adds a button, a page identity, and a tag. The page MUST follow [the design](../../docs/ui-ux-mockup.md#agent-approvals): one card, the facts as ruled rows, `Reject` and `Approve` at the bottom with `Approve` filled.
 - **FR-004**: A press MUST use `POST /d/{device_id}/action` on the pull listener, gated by the device's pull token in an `Authorization: Bearer` header. The signature of FR-005 is what authorizes a press, so no second token is added. The frame and description routes MUST stay read-only.

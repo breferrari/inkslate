@@ -3,14 +3,14 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
-use inkslate_core::{DataDir, DeviceId, FrameMeta, PullOutcome};
+use inkslate_core::{ApprovalState, DataDir, DeviceId, FrameMeta, NewApproval, PullOutcome};
 use inkslate_render::Layout;
 use inkslate_server::{
-    Dock, ImageRequest, ImageSource, McpConfig, Playlist, PlaylistRequest, PullConfig, ServeConfig,
-    serve as run_listeners,
+    Dock, ImageRequest, ImageSource, McpConfig, Outcome, Playlist, PlaylistRequest, PullConfig,
+    ServeConfig, serve as run_listeners,
 };
 
-use crate::cli::{PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs};
+use crate::cli::{ApprovalCommand, PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs};
 use crate::{Error, Result};
 
 const STDIN: &str = "-";
@@ -91,6 +91,49 @@ fn show_playlist(playlist: &Playlist, out: &mut impl Write) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn approval(command: ApprovalCommand, out: &mut impl Write) -> Result<()> {
+    let dock = open()?;
+    match command {
+        ApprovalCommand::Ask(args) => {
+            let new = NewApproval {
+                asker: args.asker,
+                question: args.question,
+                context: args.context,
+                facts: args.fact,
+                changes: args.change,
+                limit_secs: args.limit_seconds,
+            };
+            show_outcome(&dock.ask(args.device.as_ref(), new)?, out)
+        }
+        ApprovalCommand::Status { device } => match dock.approval(device.as_ref())? {
+            Some(outcome) => show_outcome(&outcome, out),
+            None => Ok(writeln!(out, "No approval has been asked.")?),
+        },
+        ApprovalCommand::Withdraw { device } => show_outcome(&dock.withdraw(device.as_ref())?, out),
+    }
+}
+
+fn show_outcome(outcome: &Outcome, out: &mut impl Write) -> Result<()> {
+    writeln!(
+        out,
+        "Approval {} on {}: {}",
+        outcome.id, outcome.device_id, outcome.question
+    )?;
+    match (&outcome.state, &outcome.expires_at) {
+        (ApprovalState::Pending, Some(expires_at)) => {
+            writeln!(out, "Pending since {}, until {expires_at}", outcome.at)?;
+        }
+        (state, _) => {
+            let mut name = state.name().to_owned();
+            if let Some(first) = name.get_mut(..1) {
+                first.make_ascii_uppercase();
+            }
+            writeln!(out, "{name} at {}", outcome.at)?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<()> {
     let status = open()?.status(device)?;
     let role = if status.is_primary { ", primary" } else { "" };
@@ -127,6 +170,9 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
             }
         }
         None => writeln!(out, "Last pull: never")?,
+    }
+    if let Some(approval) = &status.approval {
+        show_outcome(approval, out)?;
     }
     if let Some(playlist) = &status.playlist {
         writeln!(

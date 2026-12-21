@@ -1,4 +1,4 @@
-use inkslate_core::{DeviceId, Orientation};
+use inkslate_core::{DeviceId, NewApproval, Orientation};
 use inkslate_render::{Layout, Output};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -121,6 +121,62 @@ pub(super) fn list() -> Value {
             "title": "List readers",
             "description": "The registered readers. Read-only.",
             "inputSchema": { "type": "object", "additionalProperties": false }
+        },
+        {
+            "name": "dock_ask",
+            "title": "Ask for an approval",
+            "description": "Ask the reader's owner to approve or reject something. The request \
+                takes the reader's screen until it is answered, withdrawn, or past its time limit. \
+                The reader is not told one is waiting: the owner sees it when they next look, so \
+                read the outcome with dock_answer and be ready for expired. One approval can be \
+                pending per reader. The reader's actions must be turned on by its operator.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "device_id": device_id,
+                    "asker": { "type": "string", "description": "Who asks. At most 24 characters." },
+                    "question": { "type": "string", "description": "What is asked. At most 80 characters." },
+                    "context": { "type": "string", "description": "One line of context. At most 96 characters." },
+                    "facts": {
+                        "type": "array",
+                        "maxItems": 3,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "At most 16 characters." },
+                                "value": { "type": "string", "description": "At most 32 characters." }
+                            },
+                            "required": ["name", "value"]
+                        }
+                    },
+                    "changes": {
+                        "type": "array",
+                        "maxItems": 3,
+                        "items": { "type": "string", "description": "One line of change. At most 48 characters." }
+                    },
+                    "limit_seconds": { "type": "integer", "minimum": 1, "maximum": 86400, "default": 900 }
+                },
+                "required": ["asker", "question"]
+            }
+        },
+        {
+            "name": "dock_answer",
+            "title": "Read an approval's outcome",
+            "description": "Where the last approval asked on a reader stands: pending, approved, \
+                rejected, withdrawn, or expired, and since when. Read-only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "device_id": device_id }
+            }
+        },
+        {
+            "name": "dock_withdraw",
+            "title": "Withdraw an approval",
+            "description": "Take back a reader's pending approval. The reader shows what it showed before.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "device_id": device_id }
+            }
         }
     ])
 }
@@ -134,6 +190,9 @@ pub(super) fn call(dock: &Dock, name: &str, arguments: Value) -> Option<Result<V
         "dock_playlist" => playlist,
         "dock_status" => status,
         "dock_list_devices" => list_devices,
+        "dock_ask" => ask,
+        "dock_answer" => answer,
+        "dock_withdraw" => withdraw,
         _ => return None,
     };
     Some(run(dock, arguments))
@@ -267,6 +326,58 @@ fn list_devices(dock: &Dock, arguments: Value) -> Result<Value, String> {
         })
         .collect();
     Ok(json!({ "devices": listed }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskArgs {
+    device_id: Option<DeviceId>,
+    asker: String,
+    question: String,
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    facts: Vec<Fact>,
+    #[serde(default)]
+    changes: Vec<String>,
+    limit_seconds: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fact {
+    name: String,
+    value: String,
+}
+
+fn ask(dock: &Dock, arguments: Value) -> Result<Value, String> {
+    let args: AskArgs = parse(arguments)?;
+    let new = NewApproval {
+        asker: args.asker,
+        question: args.question,
+        context: args.context,
+        facts: args
+            .facts
+            .into_iter()
+            .map(|fact| (fact.name, fact.value))
+            .collect(),
+        changes: args.changes,
+        limit_secs: args.limit_seconds,
+    };
+    serialized(&dock.ask(args.device_id.as_ref(), new).map_err(text)?)
+}
+
+fn answer(dock: &Dock, arguments: Value) -> Result<Value, String> {
+    let args: StatusArgs = parse(arguments)?;
+    match dock.approval(args.device_id.as_ref()).map_err(text)? {
+        Some(outcome) => serialized(&outcome),
+        None => Err("no approval has been asked on this reader".into()),
+    }
+}
+
+fn withdraw(dock: &Dock, arguments: Value) -> Result<Value, String> {
+    let args: StatusArgs = parse(arguments)?;
+    serialized(&dock.withdraw(args.device_id.as_ref()).map_err(text)?)
 }
 
 /// Splits the named fields out of a tool's arguments and parses them.

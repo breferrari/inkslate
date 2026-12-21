@@ -22,7 +22,8 @@ pub use bmp::{
 };
 pub use canvas::{Canvas, Rect, Tone};
 pub use describe::{
-    Component, DESCRIPTION_VERSION, Description, MAX_DESCRIPTION_BYTES, PillKind, TextRole,
+    ACTION_APPROVE, ACTION_REJECT, Component, DESCRIPTION_VERSION, Description,
+    MAX_DESCRIPTION_BYTES, PageMark, PillKind, TextRole,
 };
 pub use error::{Error, Result};
 pub use font::{Align, Fonts, TextStyle, Weight};

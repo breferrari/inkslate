@@ -102,7 +102,7 @@ fn layout_writes_description() {
     assert_eq!(host.stored(), None);
     host.set_focus();
     let stored = host.stored().unwrap();
-    assert!(stored.starts_with("inkslate 2\nband FOCUS\n"));
+    assert!(stored.starts_with("inkslate 3\nband FOCUS\n"));
     assert!(stored.contains("text bold Write tests\ntext small ENDS AT\ndigits 14 35\n"));
     assert!(!stored.contains("\nnow "));
 }

@@ -134,6 +134,19 @@ impl Approval {
         })
     }
 
+    /// A pending approval asked at `now`, under a random id of 16 hex digits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidApproval`] as [`Approval::new`], and
+    /// [`Error::Random`] when the operating system cannot supply randomness.
+    pub fn ask(new: NewApproval, now: u64) -> Result<Self> {
+        let mut bytes = [0u8; 8];
+        getrandom::fill(&mut bytes).map_err(|e| Error::Random(e.to_string()))?;
+        let id: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        Self::new(id, new, now)
+    }
+
     /// The name the asker reads its outcome by.
     #[must_use]
     pub fn id(&self) -> &str {
@@ -244,6 +257,14 @@ mod tests {
             question: "Ship build 412 to production?".to_owned(),
             ..NewApproval::default()
         }
+    }
+
+    #[test]
+    fn asked_ids_differ() {
+        let first = Approval::ask(asked(), 0).unwrap();
+        let second = Approval::ask(asked(), 0).unwrap();
+        assert_eq!(first.id().len(), 16);
+        assert_ne!(first.id(), second.id());
     }
 
     #[test]

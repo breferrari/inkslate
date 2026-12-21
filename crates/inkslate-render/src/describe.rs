@@ -1,17 +1,26 @@
 use std::fmt::Write as _;
 
+use inkslate_core::{Approval, ApprovalState};
+
 use crate::Layout;
 use crate::layout::{AgentFeedPayload, CommandPayload, FocusPayload, MediaPayload, clock_time};
 
 /// The first line of a description: the format's name and version.
-pub const DESCRIPTION_VERSION: &str = "inkslate 2";
+pub const DESCRIPTION_VERSION: &str = "inkslate 3";
 
 /// The most bytes a served description holds.
 pub const MAX_DESCRIPTION_BYTES: usize = 1024;
 
-/// The room kept for the answer time a server adds: `now HH:MM` and its
-/// line end.
-const ANSWER_TIME_BYTES: usize = 10;
+/// The room kept for what a server adds when it serves a description: the
+/// answer time, `now HH:MM`, and the tag, `tag` with 64 hex digits, each
+/// with its line end.
+const SERVED_BYTES: usize = 10 + 69;
+
+/// The action of the button that approves.
+pub const ACTION_APPROVE: &str = "approve";
+
+/// The action of the button that rejects.
+pub const ACTION_REJECT: &str = "reject";
 
 /// The most bytes one text or label holds.
 const MAX_WORDS_BYTES: usize = 240;
@@ -49,6 +58,15 @@ pub enum PillKind {
     Line,
 }
 
+impl PillKind {
+    fn name(self) -> &'static str {
+        match self {
+            PillKind::Fill => "fill",
+            PillKind::Line => "line",
+        }
+    }
+}
+
 /// One part of a described screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Component {
@@ -67,20 +85,33 @@ pub enum Component {
     Squares(u32, u32),
     /// A short label in a capsule.
     Pill(PillKind, String),
+    /// A button: how it is drawn, the action a press sends, and its label.
+    Button(PillKind, String, String),
     /// A line across.
     Rule,
     /// The room that is left in a stack.
     Spacer,
 }
 
+/// What ties a press to the page its button was on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageMark {
+    /// The page's identity: 16 lowercase hex digits.
+    pub id: String,
+    /// The highest press counter the host has accepted for the reader.
+    pub count: u64,
+}
+
 /// A screen as the reader app lays it out, in place of a finished frame.
 ///
-/// Its text form is the screen description contract, version 2, without the
-/// answer time a server adds as the last line.
+/// Its text form is the screen description contract, version 3, without the
+/// answer time and the tag a server adds as the last lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Description {
     /// The name in the band across the top.
     pub band: String,
+    /// The page's identity and press counter, on a page with buttons.
+    pub page: Option<PageMark>,
     /// The screen's parts, top to bottom.
     pub parts: Vec<Component>,
 }
@@ -98,10 +129,11 @@ impl Description {
         loop {
             let mut described = Description {
                 band: band(&layout).to_owned(),
+                page: None,
                 parts: parts(&layout),
             };
             described.parts.iter_mut().for_each(|part| cut(part, most));
-            if described.to_text().len() + ANSWER_TIME_BYTES <= MAX_DESCRIPTION_BYTES {
+            if described.to_text().len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES {
                 return described;
             }
             if !shorten(&mut layout) {
@@ -113,11 +145,42 @@ impl Description {
         }
     }
 
+    /// Describes an approval in `state`, which it reached at `when`, a time
+    /// as the reader shows it.
+    ///
+    /// A pending approval has its two buttons only when `page` is given. A
+    /// reader that cannot sign a press is told its buttons are off.
+    #[must_use]
+    pub fn approval(
+        approval: &Approval,
+        state: ApprovalState,
+        when: &str,
+        page: Option<PageMark>,
+    ) -> Description {
+        let mut most = MAX_WORDS_BYTES;
+        loop {
+            let mut described = Description {
+                band: approval_band(state).to_owned(),
+                page: page.clone().filter(|_| state == ApprovalState::Pending),
+                parts: approval_parts(approval, state, when, page.is_some()),
+            };
+            described.parts.iter_mut().for_each(|part| cut(part, most));
+            let fits = described.to_text().len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES;
+            if fits || most <= MIN_WORDS_BYTES {
+                return described;
+            }
+            most /= 2;
+        }
+    }
+
     /// The description as it is stored.
     #[must_use]
     pub fn to_text(&self) -> String {
         let band = words(&self.band).unwrap_or_default();
         let mut text = format!("{DESCRIPTION_VERSION}\nband {band}\n");
+        if let Some(page) = &self.page {
+            let _ = writeln!(text, "page {}\ncount {}", page.id, page.count);
+        }
         for part in &self.parts {
             write_component(&mut text, part, 0);
         }
@@ -156,12 +219,14 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
             return;
         }
         Component::Pill(kind, label) => {
-            let kind = match kind {
-                PillKind::Fill => "fill",
-                PillKind::Line => "line",
-            };
             if let Some(label) = words(label) {
-                let _ = writeln!(text, "{indent}pill {kind} {label}");
+                let _ = writeln!(text, "{indent}pill {} {label}", kind.name());
+            }
+            return;
+        }
+        Component::Button(kind, action, label) => {
+            if let Some(label) = words(label) {
+                let _ = writeln!(text, "{indent}button {} {action} {label}", kind.name());
             }
             return;
         }
@@ -213,9 +278,87 @@ fn cut(component: &mut Component, most: usize) {
             clip(label, most);
             children.iter_mut().for_each(|child| cut(child, most));
         }
-        Component::Text(_, said) | Component::Pill(_, said) => clip(said, most),
+        Component::Text(_, said) | Component::Pill(_, said) | Component::Button(_, _, said) => {
+            clip(said, most);
+        }
         Component::Rule | Component::Spacer | Component::Digits(..) | Component::Squares(..) => {}
     }
+}
+
+fn approval_band(state: ApprovalState) -> &'static str {
+    match state {
+        ApprovalState::Pending => "APPROVAL",
+        ApprovalState::Approved => "APPROVED",
+        ApprovalState::Rejected => "REJECTED",
+        ApprovalState::Withdrawn => "WITHDRAWN",
+        ApprovalState::Expired => "EXPIRED",
+    }
+}
+
+fn approval_parts(
+    approval: &Approval,
+    state: ApprovalState,
+    when: &str,
+    buttons: bool,
+) -> Vec<Component> {
+    if state != ApprovalState::Pending {
+        let decided = match state {
+            ApprovalState::Approved => "Approved",
+            ApprovalState::Rejected => "Rejected",
+            ApprovalState::Withdrawn => "Withdrawn",
+            _ => "Expired",
+        };
+        return vec![
+            Component::Card(
+                "REQUEST".into(),
+                vec![
+                    text(TextRole::Bold, approval.question()),
+                    small(approval.asker()),
+                ],
+            ),
+            text(TextRole::Body, &format!("{decided} at {when}")),
+        ];
+    }
+    let asks = Component::Row(
+        8,
+        vec![
+            text(TextRole::Bold, approval.asker()),
+            Component::Spacer,
+            small(when),
+        ],
+    );
+    let mut parts = vec![Component::Card(
+        "REQUEST".into(),
+        vec![
+            asks,
+            text(TextRole::Bold, approval.question()),
+            small(approval.context()),
+        ],
+    )];
+    parts.extend(ruled(approval.facts().iter().map(|(name, value)| {
+        Component::Row(
+            8,
+            vec![small(name), Component::Spacer, text(TextRole::Body, value)],
+        )
+    })));
+    if !approval.changes().is_empty() {
+        let mut lines = vec![small("CHANGE")];
+        lines.extend(approval.changes().iter().map(|change| small(change)));
+        parts.push(Component::Column(4, lines));
+    }
+    parts.push(Component::Spacer);
+    if buttons {
+        parts.push(Component::Row(
+            12,
+            vec![
+                Component::Button(PillKind::Line, ACTION_REJECT.into(), "Reject".into()),
+                Component::Button(PillKind::Fill, ACTION_APPROVE.into(), "Approve".into()),
+            ],
+        ));
+    } else {
+        parts.push(small("Buttons are off for this reader."));
+    }
+    parts
 }
 
 fn band(layout: &Layout) -> &'static str {
@@ -390,10 +533,89 @@ mod tests {
         })
     }
 
+    fn approval() -> Approval {
+        let new = inkslate_core::NewApproval {
+            asker: "deploy-bot".into(),
+            question: "Ship build 412 to production?".into(),
+            context: "All checks passed on main".into(),
+            facts: vec![
+                ("Branch".into(), "main".into()),
+                ("Files".into(), "3".into()),
+            ],
+            changes: vec!["- retries: 3".into(), "+ retries: 5".into()],
+            limit_secs: None,
+        };
+        Approval::new("9f2c41d07a3be518", new, 0).unwrap()
+    }
+
+    fn mark() -> Option<PageMark> {
+        Some(PageMark {
+            id: "9f2c41d07a3be518".into(),
+            count: 41,
+        })
+    }
+
+    #[test]
+    fn pending_approval_described() {
+        let text =
+            Description::approval(&approval(), ApprovalState::Pending, "14:10", mark()).to_text();
+        assert_eq!(
+            text,
+            "inkslate 3\nband APPROVAL\npage 9f2c41d07a3be518\ncount 41\ncard REQUEST\n h 8\n  text bold deploy-bot\n  spacer\n  text small 14:10\n text bold Ship build 412 to production?\n text small All checks passed on main\nh 8\n text small Branch\n spacer\n text body main\nrule\nh 8\n text small Files\n spacer\n text body 3\nv 4\n text small CHANGE\n text small - retries: 3\n text small + retries: 5\nspacer\nh 12\n button line reject Reject\n button fill approve Approve\n"
+        );
+    }
+
+    #[test]
+    fn no_buttons_without_a_mark() {
+        let text =
+            Description::approval(&approval(), ApprovalState::Pending, "14:10", None).to_text();
+        assert!(!text.contains("button"));
+        assert!(!text.contains("page "));
+        assert!(!text.contains("count "));
+        assert!(text.ends_with("text small Buttons are off for this reader.\n"));
+    }
+
+    #[test]
+    fn decided_approval_described() {
+        let text =
+            Description::approval(&approval(), ApprovalState::Approved, "14:12", mark()).to_text();
+        assert_eq!(
+            text,
+            "inkslate 3\nband APPROVED\ncard REQUEST\n text bold Ship build 412 to production?\n text small deploy-bot\ntext body Approved at 14:12\n"
+        );
+        let rejected =
+            Description::approval(&approval(), ApprovalState::Rejected, "14:12", mark()).to_text();
+        assert!(rejected.starts_with("inkslate 3\nband REJECTED\n"));
+        assert!(rejected.ends_with("text body Rejected at 14:12\n"));
+        assert!(!rejected.contains("button"));
+    }
+
+    #[test]
+    fn largest_approval_fits() {
+        let wide = |count: usize| "\u{10348}".repeat(count);
+        let new = inkslate_core::NewApproval {
+            asker: wide(24),
+            question: wide(80),
+            context: wide(96),
+            facts: vec![(wide(16), wide(32)); 3],
+            changes: vec![wide(48); 3],
+            limit_secs: None,
+        };
+        let largest = Approval::new("9f2c41d07a3be518", new, 0).unwrap();
+        let mark = Some(PageMark {
+            id: "9f2c41d07a3be518".into(),
+            count: u64::MAX,
+        });
+        let text = Description::approval(&largest, ApprovalState::Pending, "14:10", mark).to_text();
+        assert!(text.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
+        assert!(text.contains("button fill approve Approve"));
+    }
+
     #[test]
     fn components_nest() {
         let described = Description {
             band: "ANY".into(),
+            page: None,
             parts: vec![
                 Component::Card(
                     "NEXT".into(),
@@ -412,7 +634,7 @@ mod tests {
         };
         assert_eq!(
             described.to_text(),
-            "inkslate 2\nband ANY\ncard NEXT\n h 2\n  pill fill OK\n  spacer\nrule\nsquares 1 2\ndigits 9 5\n"
+            "inkslate 3\nband ANY\ncard NEXT\n h 2\n  pill fill OK\n  spacer\nrule\nsquares 1 2\ndigits 9 5\n"
         );
     }
 
@@ -420,7 +642,7 @@ mod tests {
     fn focus_described() {
         assert_eq!(
             text_of(&Layout::Focus(focus_payload())),
-            "inkslate 2\nband FOCUS\ntext small SESSION 3 OF 4\ntext bold Live dock\nsquares 3 4\ntext small ENDS AT\ndigits 14 35\ncard NEXT\n text body Record the demo\n"
+            "inkslate 3\nband FOCUS\ntext small SESSION 3 OF 4\ntext bold Live dock\nsquares 3 4\ntext small ENDS AT\ndigits 14 35\ncard NEXT\n text body Record the demo\n"
         );
     }
 
@@ -434,7 +656,7 @@ mod tests {
         };
         assert_eq!(
             text_of(&Layout::Focus(payload)),
-            "inkslate 2\nband FOCUS\ntext small SESSION 3 OF 4\ntext bold Live dock\ntext small 3 of 4 sessions\n"
+            "inkslate 3\nband FOCUS\ntext small SESSION 3 OF 4\ntext bold Live dock\ntext small 3 of 4 sessions\n"
         );
     }
 
@@ -454,7 +676,7 @@ mod tests {
         });
         assert_eq!(
             text_of(&layout),
-            "inkslate 2\nband COMMAND\ncard NEXT\n text bold Release review\n text body 22:00, 25 min\nv 4\n h 8\n  text bold ci-runner\n  spacer\n  pill line SYNC\n text small Job 1842 packing\nrule\nv 4\n h 8\n  text bold inbox\n  spacer\n text small Job 1842 packing\n"
+            "inkslate 3\nband COMMAND\ncard NEXT\n text bold Release review\n text body 22:00, 25 min\nv 4\n h 8\n  text bold ci-runner\n  spacer\n  pill line SYNC\n text small Job 1842 packing\nrule\nv 4\n h 8\n  text bold inbox\n  spacer\n text small Job 1842 packing\n"
         );
     }
 
@@ -470,7 +692,7 @@ mod tests {
         });
         assert_eq!(
             text_of(&layout),
-            "inkslate 2\nband COMMAND\nv 4\n h 8\n  text bold ci-runner\n  spacer\n  pill line OK\n"
+            "inkslate 3\nband COMMAND\nv 4\n h 8\n  text bold ci-runner\n  spacer\n  pill line OK\n"
         );
     }
 
@@ -478,7 +700,7 @@ mod tests {
     fn feed_described() {
         assert_eq!(
             text_of(&feed_layout(3, "Done.")),
-            "inkslate 2\nband AGENT FEED\ncard LATEST\n h 8\n  text bold agent-0\n  spacer\n  text small 14:10\n text body Done.\nv 4\n h 8\n  text bold agent-1\n  spacer\n  text small 14:10\n text body Done.\nrule\nv 4\n h 8\n  text bold agent-2\n  spacer\n  text small 14:10\n text body Done.\n"
+            "inkslate 3\nband AGENT FEED\ncard LATEST\n h 8\n  text bold agent-0\n  spacer\n  text small 14:10\n text body Done.\nv 4\n h 8\n  text bold agent-1\n  spacer\n  text small 14:10\n text body Done.\nrule\nv 4\n h 8\n  text bold agent-2\n  spacer\n  text small 14:10\n text body Done.\n"
         );
     }
 
@@ -486,7 +708,7 @@ mod tests {
     fn short_feeds() {
         assert_eq!(
             text_of(&feed_layout(0, "")),
-            "inkslate 2\nband AGENT FEED\n"
+            "inkslate 3\nband AGENT FEED\n"
         );
         let one = text_of(&feed_layout(1, "Done."));
         assert!(one.contains("card LATEST\n") && !one.contains("rule"));
@@ -500,7 +722,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             text_of(&Layout::Media(media)),
-            "inkslate 2\nband NOW PLAYING\ntext small Apple Music\ntext bold Night Ferry\ntext body Harbor Line\ntext small Low Tide\npill line PAUSED\n"
+            "inkslate 3\nband NOW PLAYING\ntext small Apple Music\ntext bold Night Ferry\ntext body Harbor Line\ntext small Low Tide\npill line PAUSED\n"
         );
     }
 
@@ -539,7 +761,7 @@ mod tests {
             feeds: feeds.into(),
         });
         let text = text_of(&layout);
-        assert!(text.len() + ANSWER_TIME_BYTES <= MAX_DESCRIPTION_BYTES);
+        assert!(text.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
         assert!(text.contains("first") && !text.contains("third"));
     }
 
@@ -556,7 +778,7 @@ mod tests {
             ends: None,
         });
         let text = text_of(&layout);
-        assert!(text.len() + ANSWER_TIME_BYTES <= MAX_DESCRIPTION_BYTES);
+        assert!(text.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
         assert!(text.contains("text bold long long"));
     }
 

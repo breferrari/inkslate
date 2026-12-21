@@ -1,6 +1,6 @@
 # Contract: pages with buttons, and presses
 
-Proposed with [the plan](../plan.md). Not built.
+The host builds this. The app does not yet: it reads version 2 until section A5 of [the tasks](../tasks.md) is done.
 
 ## Screen description, version 3
 
@@ -10,16 +10,18 @@ The first line is `inkslate 3`. Every version 2 component keeps its meaning.
 
 | Line | Where | Meaning |
 |---|---|---|
-| `page ID` | Third line, after the band. Only on a page with buttons | The identity of the page: 16 lowercase hex digits the host chose at random when it made the page |
-| `count N` | Fourth line, with `page` | The highest press counter the host has accepted for this reader |
+| `page ID` | Third line, after the band. Only on a page with buttons | The identity of the page: 16 lowercase hex digits the host chose at random when it made the page. For an approval it is the approval's id |
+| `count N` | Fourth line, with `page` | The highest press counter the host has accepted for this reader, `0` before the first. It is kept from one approval to the next |
 | `button KIND ACTION LABEL` | A component | A button. `KIND` is `fill` or `line`. `ACTION` is 1 to 24 characters of `a` to `z`, digits, and `-`. `LABEL` is the rest of the line |
-| `tag HEX` | The last line, after `now` | HMAC-SHA256 of every byte before this line, as 64 lowercase hex digits |
+| `tag HEX` | The last line, after `now` | HMAC-SHA256 of every byte before this line, as 64 lowercase hex digits. The key is the action secret's 64 characters as written, not the 32 bytes they spell |
 
 Rules:
 
 - `page` and `count` appear together, and only in a description that has a `tag`. A description with a `button` and without all three is refused as unreadable.
 - A description holds at most four buttons, and at most one `h` row of buttons.
 - The 1,024-byte limit covers the whole body, the tag included.
+- A stored description of an earlier version is not served. The reader is answered as if nothing were set, until a layout is set again.
+- A pending approval served to a reader without a secret ends with `text small Buttons are off for this reader.` in place of its buttons.
 - The host writes `tag` on every description it serves to a reader that has an action secret, with buttons or without. To a reader without one it serves no `tag`, no `page`, no `count`, and no `button`.
 
 ### What the app does with a tag
@@ -50,7 +52,11 @@ mac 5b0e...
 | `page ID` | The identity of the page the button was on |
 | `action ACTION` | The button's action |
 | `count N` | The page's `count` plus one |
-| `mac HEX` | HMAC-SHA256 of every byte before this line, as 64 lowercase hex digits |
+| `mac HEX` | HMAC-SHA256 of every byte before this line, as 64 lowercase hex digits, under the same key as a tag |
+
+The five lines come in this order and nothing else is in the body. Lines end in `\n` alone. A body is at most 512 bytes.
+
+An approval's page offers two actions, `approve` and `reject`.
 
 A page's signed text begins `inkslate 3` and a press's begins `press 1`, so neither signature can stand for the other under the one secret.
 
@@ -61,14 +67,15 @@ A page's signed text begins `inkslate 3` and a press's begins `press 1`, so neit
 | `200` | The press was accepted and recorded | The page as it now is, as the screen route would serve it |
 | `401` | No token, or a wrong one, or an unknown reader, or a reader with no action secret | Empty |
 | `403` | The signature is wrong, the body is malformed, or the page does not offer the action | Empty |
-| `409` | The page is not the reader's active page, the counter is not higher than the last accepted, or the approval is no longer pending | The page as it now is |
+| `409` | The page is not the reader's active page, the counter is not higher than the last accepted, or the approval is no longer pending | The page as it now is, or empty when the reader has no description to show |
+| `413` | The body is over 512 bytes | Empty |
 | `429` | Too many requests | Empty |
 
-A press is recorded at most once. A `403` and a `409` record nothing. The host compares the token and the signature in constant time.
+The host checks in this order: the token, the body's shape, the signature, the page, the counter, the time limit, the action. A press is recorded at most once. A `403` and a `409` record nothing. Any other method on the route is `404`. The host compares the token and the signature in constant time.
 
 ### What the app does with a response
 
-- `200` and `409`: it reads the body as a description, verifies its tag, and draws it.
+- `200` and `409`: it reads the body as a description, verifies its tag, and draws it. The page a `200` carries says what was decided and has no buttons. It is shown once: the next fetch gets what is underneath.
 - Anything else, or no answer: it keeps the page and its buttons, and the corner says `Not sent` in ink on paper.
 
 ## The settings file

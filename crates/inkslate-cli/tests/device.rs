@@ -311,3 +311,78 @@ fn earlier_file_still_loads() {
     fs::write(sandbox.data.path().join("devices.json"), file).unwrap();
     assert!(sandbox.ok(&["device", "list"]).contains("desk"));
 }
+
+#[test]
+fn approval_asked_and_withdrawn() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    assert!(
+        sandbox
+            .ok(&["approval", "status"])
+            .contains("No approval has been asked.")
+    );
+    let ask = [
+        "approval",
+        "ask",
+        "--asker",
+        "deploy-bot",
+        "--question",
+        "Ship build 412?",
+        "--fact",
+        "Branch=main",
+        "--change",
+        "- retries: 3",
+        "--change",
+        "+ retries: 5",
+    ];
+    assert!(
+        sandbox
+            .fails(&ask)
+            .contains("inkslate device actions enable desk")
+    );
+
+    let secret = secret_in(&sandbox.ok(&["device", "actions", "enable", "desk"]));
+    let asked = sandbox.ok(&ask);
+    assert!(asked.contains("on desk: Ship build 412?"));
+    assert!(asked.contains("Pending since "));
+    assert!(!asked.contains(&secret));
+    assert!(
+        sandbox
+            .fails(&ask)
+            .contains("already has a pending approval")
+    );
+    assert!(sandbox.ok(&["status"]).contains("Pending since "));
+
+    assert!(
+        sandbox
+            .ok(&["approval", "withdraw"])
+            .contains("Withdrawn at ")
+    );
+    assert!(
+        sandbox
+            .ok(&["approval", "status"])
+            .contains("Withdrawn at ")
+    );
+    assert!(
+        sandbox
+            .fails(&["approval", "withdraw"])
+            .contains("no pending approval")
+    );
+}
+
+#[test]
+fn approval_fact_needs_a_value() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    let stderr = sandbox.fails(&[
+        "approval",
+        "ask",
+        "--asker",
+        "a",
+        "--question",
+        "b",
+        "--fact",
+        "Branch",
+    ]);
+    assert!(stderr.contains("NAME=VALUE"));
+}

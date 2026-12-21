@@ -8,7 +8,7 @@ use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
 
-use inkslate_core::{EVEN_LEVELS, Size};
+use inkslate_core::{Approval, EVEN_LEVELS, NewApproval, Size};
 use inkslate_render::{
     AgentFeedPayload, CommandPayload, Content, Feed, FeedItem, FocusPayload, Layout, MediaPayload,
     Output, Renderer, Rotation, Sessions, Target, UpNext,
@@ -55,6 +55,31 @@ fn main() -> Result<(), Box<dyn Error>> {
             fs::write(&path, frame.bmp)?;
             println!("{}", path.display());
         }
+    }
+    let new = NewApproval {
+        asker: "deploy-bot".into(),
+        question: "Ship build 412 to production?".into(),
+        context: "All checks passed on main".into(),
+        facts: vec![
+            ("Branch".into(), "main".into()),
+            ("Checks".into(), "14 passed".into()),
+            ("Files".into(), "3 changed".into()),
+        ],
+        changes: vec!["- retries: 3".into(), "+ retries: 5".into()],
+        limit_secs: None,
+    };
+    let approval = Approval::new("9f2c41d07a3be518", new, 0)?;
+    for size in sizes {
+        let target = Target {
+            layout_size: size,
+            served_size: size,
+            rotation: Rotation::None,
+            levels: EVEN_LEVELS,
+        };
+        let frame = renderer.waiting(&approval, "14:10", &target)?;
+        let path = out.join(format!("waiting-{}x{}.bmp", size.width, size.height));
+        fs::write(&path, frame.bmp)?;
+        println!("{}", path.display());
     }
     Ok(())
 }

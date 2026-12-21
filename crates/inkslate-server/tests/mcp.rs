@@ -173,7 +173,7 @@ async fn stateless_era() {
         .post(&list, &[version, ("mcp-method", "tools/list")])
         .await;
     assert_eq!(body["result"]["resultType"], "complete");
-    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 8);
     assert!(body["result"]["ttlMs"].is_u64());
 
     let call = stateless(
@@ -377,7 +377,7 @@ async fn rate_limit() {
 }
 
 #[tokio::test]
-async fn tool_list_matches_the_constitution() {
+async fn tool_list_is_fixed() {
     let host = Host::new();
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
     let (_, body) = host.post(&list, &[]).await;
@@ -393,7 +393,10 @@ async fn tool_list_matches_the_constitution() {
             "dock_set_image",
             "dock_playlist",
             "dock_status",
-            "dock_list_devices"
+            "dock_list_devices",
+            "dock_ask",
+            "dock_answer",
+            "dock_withdraw"
         ]
     );
     for tool in tools {
@@ -644,4 +647,93 @@ async fn listeners_do_not_share_routes() {
         StatusCode::NOT_FOUND,
         "the public listener has no MCP route"
     );
+}
+
+impl Host {
+    fn enable_actions(&self, name: &str) -> String {
+        let profiles = ProfileRegistry::builtin().unwrap();
+        let mut devices = DeviceRegistry::load(&self.data.devices_file(), &profiles).unwrap();
+        let id = DeviceId::new(name).unwrap();
+        let secret = devices.enable_actions(&id).unwrap().expose().to_owned();
+        devices.save(&self.data.devices_file()).unwrap();
+        secret
+    }
+}
+
+#[tokio::test]
+async fn approval_asked_and_read() {
+    let host = Host::new();
+    let secret = host.enable_actions("desk");
+    let none = host.tool_error("dock_answer", json!({})).await;
+    assert!(none.contains("no approval has been asked"), "{none}");
+
+    let asked = host
+        .tool_ok(
+            "dock_ask",
+            json!({
+                "asker": "deploy-bot",
+                "question": "Ship build 412?",
+                "facts": [{ "name": "Branch", "value": "main" }],
+                "changes": ["+ retries: 5"],
+                "limit_seconds": 120
+            }),
+        )
+        .await;
+    assert_eq!(asked["state"], "pending");
+    assert_eq!(asked["device_id"], "desk");
+    assert_eq!(asked["question"], "Ship build 412?");
+    assert_eq!(asked["id"].as_str().unwrap().len(), 16);
+    assert!(asked["expires_at"].is_string());
+
+    let read = host.tool_ok("dock_answer", json!({})).await;
+    assert_eq!(read, asked);
+    let second = host
+        .tool_error("dock_ask", json!({ "asker": "a", "question": "b" }))
+        .await;
+    assert!(
+        second.contains("already has a pending approval"),
+        "{second}"
+    );
+
+    let withdrawn = host.tool_ok("dock_withdraw", json!({})).await;
+    assert_eq!(withdrawn["state"], "withdrawn");
+    assert!(withdrawn.get("expires_at").is_none());
+    assert_eq!(host.tool_ok("dock_answer", json!({})).await, withdrawn);
+    for shown in [asked.to_string(), withdrawn.to_string()] {
+        assert!(!shown.contains(&secret));
+        assert!(!shown.contains(&host.tokens[0]));
+    }
+}
+
+#[tokio::test]
+async fn approval_tools_refuse() {
+    let host = Host::new();
+    let off = host
+        .tool_error("dock_ask", json!({ "asker": "a", "question": "b" }))
+        .await;
+    assert!(off.contains("actions are off for desk"), "{off}");
+
+    host.enable_actions("shelf");
+    for (arguments, expected) in [
+        (json!({ "device_id": "shelf", "question": "b" }), "asker"),
+        (
+            json!({ "device_id": "shelf", "asker": "a", "question": "b", "extra": 1 }),
+            "extra",
+        ),
+        (
+            json!({ "device_id": "shelf", "asker": "a", "question": "b", "limit_seconds": 0 }),
+            "time limit",
+        ),
+        (
+            json!({ "device_id": "shelf", "asker": "a", "question": "x".repeat(81) }),
+            "over 80 characters",
+        ),
+    ] {
+        let message = host.tool_error("dock_ask", arguments).await;
+        assert!(message.contains(expected), "{message}");
+    }
+    let none = host
+        .tool_error("dock_withdraw", json!({ "device_id": "shelf" }))
+        .await;
+    assert!(none.contains("no pending approval"), "{none}");
 }

@@ -1,3 +1,4 @@
+mod approval;
 mod playlist;
 
 use inkslate_core::{
@@ -5,14 +6,16 @@ use inkslate_core::{
     PullOutcome, PullRecord,
 };
 use inkslate_render::{
-    Content, Description, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Mode, Output,
-    Picture, Presentation, Renderer, Target,
+    Content, DESCRIPTION_VERSION, Description, Dither, Fit, Frame, ImageContent, Layout,
+    MediaPayload, Mode, Output, Picture, Presentation, Renderer, Target,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{Error, ImageSource, Result, clock};
 
+pub use approval::Outcome;
+pub(crate) use approval::Pressed;
 pub use playlist::{
     EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
 };
@@ -134,6 +137,9 @@ pub struct Status {
     pub last_pull: Option<PullRecord>,
     /// Its playlist, when one is set.
     pub playlist: Option<Playlist>,
+    /// The last approval asked on it, when one was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval: Option<Outcome>,
 }
 
 /// What the pull listener answers a request for a screen description.
@@ -349,6 +355,7 @@ impl Dock {
             frame: self.data.read_frame_meta(&device.id)?,
             last_pull: self.data.read_pull(&device.id)?,
             playlist: self.playlist_of(device)?,
+            approval: self.approval(Some(&device.id))?,
         })
     }
 
@@ -362,8 +369,7 @@ impl Dock {
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(ServedScreen::Denied);
         };
-        let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
-        let Some(text) = stored.and_then(|bytes| String::from_utf8(bytes).ok()) else {
+        let Some(text) = self.screen_text(device)? else {
             return Ok(ServedScreen::Absent);
         };
         let record = PullRecord {
@@ -372,11 +378,27 @@ impl Dock {
             hash: sha256_hex(text.as_bytes()),
         };
         let _ = self.data.write_pull(&device.id, &record);
-        Ok(ServedScreen::Text(format!(
-            "{text}now {}
-",
-            clock::answer_time()
-        )))
+        Ok(ServedScreen::Text(approval::served(device, &text)))
+    }
+
+    /// What a reader's screen is now, as it is stored: its pending approval,
+    /// or else the description of the layout last set. `None` when nothing
+    /// is set, an image is, or the description is of an earlier version.
+    fn screen_text(&self, device: &Device) -> Result<Option<String>> {
+        if let Some(page) = self.waiting_page(device)? {
+            return Ok(Some(page));
+        }
+        let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
+        Ok(stored
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .filter(|text| text.lines().next() == Some(DESCRIPTION_VERSION)))
+    }
+
+    /// A reader's screen as it would be served now.
+    fn screen_now(&self, device: &Device) -> Result<Option<String>> {
+        Ok(self
+            .screen_text(device)?
+            .map(|text| approval::served(device, &text)))
     }
 
     /// The frame for the reader named `device_id`, if `token` is its pull
@@ -389,12 +411,14 @@ impl Dock {
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(None);
         };
-        let (bmp, rendered_at, outcome) = match self.data.read_frame(&device.id)? {
-            Some(bmp) => {
+        let waiting = self.waiting_frame(device)?;
+        let (bmp, rendered_at, outcome) = match (waiting, self.data.read_frame(&device.id)?) {
+            (Some(bmp), _) => (bmp, None, PullOutcome::Frame),
+            (None, Some(bmp)) => {
                 let meta = self.data.read_frame_meta(&device.id)?;
                 (bmp, meta.map(|meta| meta.rendered_at), PullOutcome::Frame)
             }
-            None => {
+            (None, None) => {
                 let frame = self.renderer.placeholder(&self.target(device)?)?;
                 (frame.bmp, None, PullOutcome::Placeholder)
             }

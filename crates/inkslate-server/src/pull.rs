@@ -3,19 +3,23 @@ use std::time::Instant;
 
 use axum::Router;
 use axum::body::Body;
-use axum::extract::{Path, Request, State};
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, ETAG};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 
-use crate::dock::{ServedFrame, ServedScreen};
+use crate::dock::{Pressed, ServedFrame, ServedScreen};
 use crate::limit::RateLimiter;
 use crate::listen::client_address;
 use crate::{Dock, clock};
 
 const BEARER: &str = "bearer ";
+
+/// The most bytes a press holds. A press of the contract is under 200.
+const MAX_PRESS_BYTES: usize = 512;
 
 /// Settings for the frame pull listener.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +46,8 @@ struct PullState {
 }
 
 /// The public pull listener: `GET` and `HEAD` on `/d/{device_id}/frame.bmp`
-/// and `/d/{device_id}/screen` behind a bearer token, and nothing else.
+/// and `/d/{device_id}/screen`, and `POST` on `/d/{device_id}/action`, each
+/// behind a bearer token, and nothing else.
 pub fn pull_router(dock: Arc<Dock>, config: PullConfig) -> Router {
     let state = PullState {
         dock,
@@ -51,6 +56,12 @@ pub fn pull_router(dock: Arc<Dock>, config: PullConfig) -> Router {
     Router::new()
         .route("/d/{device_id}/frame.bmp", get(frame))
         .route("/d/{device_id}/screen", get(screen))
+        .route(
+            "/d/{device_id}/action",
+            post(action)
+                .fallback(|| async { StatusCode::NOT_FOUND })
+                .layer(DefaultBodyLimit::max(MAX_PRESS_BYTES)),
+        )
         .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state.clone(), guard))
         .with_state(state)
@@ -109,17 +120,7 @@ async fn screen(
     let pulled =
         tokio::task::spawn_blocking(move || state.dock.pull_screen(&device_id, &token)).await;
     match pulled {
-        Ok(Ok(ServedScreen::Text(text))) => (
-            [
-                (
-                    CONTENT_TYPE,
-                    HeaderValue::from_static("text/plain; charset=utf-8"),
-                ),
-                (CACHE_CONTROL, HeaderValue::from_static("no-store")),
-            ],
-            text,
-        )
-            .into_response(),
+        Ok(Ok(ServedScreen::Text(text))) => page(StatusCode::OK, text),
         Ok(Ok(ServedScreen::Absent)) => StatusCode::NOT_FOUND.into_response(),
         Ok(Ok(ServedScreen::Denied)) => StatusCode::UNAUTHORIZED.into_response(),
         Ok(Err(error)) => {
@@ -128,6 +129,45 @@ async fn screen(
         }
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+async fn action(
+    State(state): State<PullState>,
+    Path(device_id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some(token) = bearer_token(&headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let pressed =
+        tokio::task::spawn_blocking(move || state.dock.press(&device_id, &token, &body)).await;
+    match pressed {
+        Ok(Ok(Pressed::Accepted(text))) => page(StatusCode::OK, text),
+        Ok(Ok(Pressed::Stale(text))) => page(StatusCode::CONFLICT, text.unwrap_or_default()),
+        Ok(Ok(Pressed::Refused)) => StatusCode::FORBIDDEN.into_response(),
+        Ok(Ok(Pressed::Denied)) => StatusCode::UNAUTHORIZED.into_response(),
+        Ok(Err(error)) => {
+            eprintln!("error: {error}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+fn page(status: StatusCode, text: String) -> Response {
+    (
+        status,
+        [
+            (
+                CONTENT_TYPE,
+                HeaderValue::from_static("text/plain; charset=utf-8"),
+            ),
+            (CACHE_CONTROL, HeaderValue::from_static("no-store")),
+        ],
+        text,
+    )
+        .into_response()
 }
 
 fn bearer_token(headers: &HeaderMap) -> Option<String> {

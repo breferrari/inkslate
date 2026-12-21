@@ -7,8 +7,9 @@ mod media;
 mod painter;
 mod parts;
 mod placeholder;
+mod waiting;
 
-use inkslate_core::Size;
+use inkslate_core::{Approval, Size};
 use serde::{Deserialize, Serialize};
 
 use crate::{Canvas, Fonts, Frame, Output, Picture, Result, Target};
@@ -139,6 +140,26 @@ impl Renderer {
         let mut canvas = Canvas::new(target.layout_size);
         placeholder::draw(&mut Painter::new(&mut canvas, &self.fonts));
         Frame::from_canvas(&canvas, target, Output::default())
+    }
+
+    /// The frame for a reader that sleeps while an approval waits: the
+    /// request, asked at `asked`, and no control.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Encode`] when the frame cannot be written.
+    pub fn waiting(&self, approval: &Approval, asked: &str, target: &Target) -> Result<Frame> {
+        let canvas = self.compose_waiting(approval, asked, target.layout_size);
+        Frame::from_canvas(&canvas, target, Output::default())
+    }
+
+    /// Draws the waiting frame at a layout size, before any reduction to
+    /// four levels.
+    #[must_use]
+    pub fn compose_waiting(&self, approval: &Approval, asked: &str, size: Size) -> Canvas {
+        let mut canvas = Canvas::new(size);
+        waiting::draw(&mut Painter::new(&mut canvas, &self.fonts), approval, asked);
+        canvas
     }
 
     /// The gray calibration chart: the four native levels as bands, drawn

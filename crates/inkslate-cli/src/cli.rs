@@ -30,6 +30,9 @@ pub(crate) enum Command {
     /// Rotate a reader through several layouts and images.
     #[command(subcommand)]
     Playlist(PlaylistCommand),
+    /// Ask the owner for a decision on a reader, and read the answer.
+    #[command(subcommand)]
+    Approval(ApprovalCommand),
     /// Show what a reader will display next and when it last pulled.
     Status {
         /// The reader to report on. Defaults to the primary.
@@ -38,6 +41,55 @@ pub(crate) enum Command {
     },
     /// Run the frame pull listener, the playlist scheduler, and optionally MCP.
     Serve(ServeArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum ApprovalCommand {
+    /// Ask for an approval. It takes the reader's screen until it is answered.
+    Ask(AskArgs),
+    /// Show where the last approval asked on a reader stands.
+    Status {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Take back a reader's pending approval.
+    Withdraw {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct AskArgs {
+    /// Who asks, in at most 24 characters.
+    #[arg(long, value_name = "NAME")]
+    pub(crate) asker: String,
+    /// What is asked, in at most 80 characters.
+    #[arg(long, value_name = "TEXT")]
+    pub(crate) question: String,
+    /// One line of context, in at most 96 characters.
+    #[arg(long, value_name = "TEXT", default_value = "")]
+    pub(crate) context: String,
+    /// A fact as NAME=VALUE. Up to three.
+    #[arg(long, value_name = "NAME=VALUE", value_parser = parse_fact)]
+    pub(crate) fact: Vec<(String, String)>,
+    /// A line of change. Up to three.
+    #[arg(long, value_name = "LINE", allow_hyphen_values = true)]
+    pub(crate) change: Vec<String>,
+    /// How long the owner has to answer, up to 86400. Defaults to 900.
+    #[arg(long, value_name = "SECONDS")]
+    pub(crate) limit_seconds: Option<u64>,
+    /// The reader. Defaults to the primary.
+    #[arg(long, value_name = "ID")]
+    pub(crate) device: Option<DeviceId>,
+}
+
+fn parse_fact(text: &str) -> Result<(String, String), String> {
+    text.split_once('=')
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .ok_or_else(|| "a fact is written NAME=VALUE".to_owned())
 }
 
 #[derive(Debug, Subcommand)]
