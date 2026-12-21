@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Device, NewDevice, UNKNOWN_PANEL};
 use crate::atomic::{self, Access};
-use crate::{DeviceId, Error, ProfileRegistry, PullToken, Result};
+use crate::{DeviceId, Error, GrayLevels, ProfileRegistry, PullToken, Result, gray};
 
 const VERSION: u32 = 1;
 
@@ -135,6 +135,27 @@ impl DeviceRegistry {
         let device = &mut self.devices[index];
         device.pull_token = PullToken::generate()?;
         Ok(&device.pull_token)
+    }
+
+    /// Sets the grays measured on a reader's panel, or clears them with
+    /// `None` so the reference table applies again.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownDevice`], or [`Error::InvalidDevice`] when the levels
+    /// do not increase from black to white.
+    pub fn set_gray_levels(&mut self, id: &DeviceId, levels: Option<GrayLevels>) -> Result<()> {
+        let index = self.require(id)?;
+        if let Some(levels) = &levels
+            && !gray::is_increasing(levels)
+        {
+            return Err(Error::InvalidDevice {
+                id: id.clone(),
+                reason: format!("gray levels {levels:?} must increase from black to white"),
+            });
+        }
+        self.devices[index].gray_levels = levels;
+        Ok(())
     }
 
     /// Looks up a reader.
@@ -382,6 +403,27 @@ mod tests {
             DeviceRegistry::default().resolve(None),
             Err(Error::NoDevices)
         ));
+    }
+
+    #[test]
+    fn gray_levels_can_change() {
+        let mut registry = desk_and_shelf();
+        registry
+            .set_gray_levels(&id("desk"), Some([0, 100, 220, 255]))
+            .unwrap();
+        assert_eq!(
+            registry.get(&id("desk")).unwrap().gray_levels,
+            Some([0, 100, 220, 255])
+        );
+
+        let error = registry
+            .set_gray_levels(&id("desk"), Some([0, 220, 100, 255]))
+            .unwrap_err();
+        assert!(matches!(error, Error::InvalidDevice { .. }));
+        assert!(registry.set_gray_levels(&id("nope"), None).is_err());
+
+        registry.set_gray_levels(&id("desk"), None).unwrap();
+        assert_eq!(registry.get(&id("desk")).unwrap().gray_levels, None);
     }
 
     #[test]

@@ -157,6 +157,17 @@ pub(crate) enum DeviceCommand {
         #[arg(long, value_name = "ID")]
         new_primary: Option<DeviceId>,
     },
+    /// Set the grays measured on a reader's panel, used to dither images.
+    SetGrayLevels {
+        /// The reader that was measured.
+        id: DeviceId,
+        /// Black to white, such as 0,100,220,255.
+        #[arg(value_name = "LEVELS", value_parser = parse_gray_levels, required_unless_present = "clear")]
+        levels: Option<GrayLevels>,
+        /// Go back to the reference table for the reader's panel.
+        #[arg(long, conflicts_with = "levels")]
+        clear: bool,
+    },
     /// Replace a reader's pull token and print the new one.
     RotateToken {
         /// The reader whose token to replace.

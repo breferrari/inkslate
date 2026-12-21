@@ -216,6 +216,34 @@ fn remove_deletes_frames() {
 }
 
 #[test]
+fn set_gray_levels() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+
+    let set = sandbox.ok(&["device", "set-gray-levels", "desk", "0,100,220,255"]);
+    assert!(set.contains("0/100/220/255 (measured)"), "{set}");
+    assert!(sandbox.devices_file().contains("\"gray_levels\""));
+
+    for bad in [
+        &["0,220,100,255"][..],
+        &["0,1,2"],
+        &[],
+        &["0,1,2,3", "--clear"],
+    ] {
+        let mut args = vec!["device", "set-gray-levels", "desk"];
+        args.extend(bad);
+        assert!(!sandbox.run(&args).status.success(), "{bad:?}");
+    }
+
+    let cleared = sandbox.ok(&["device", "set-gray-levels", "desk", "--clear"]);
+    assert!(
+        cleared.contains("0/89/204/255 (reference table)"),
+        "{cleared}"
+    );
+    assert!(!sandbox.devices_file().contains("\"gray_levels\""));
+}
+
+#[test]
 fn rotate_token() {
     let sandbox = Sandbox::new();
     let old = sandbox.add("desk", "xteink-x4-pro");

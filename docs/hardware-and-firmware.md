@@ -81,6 +81,8 @@ Host dithering uses `Device.gray_levels` when that override is set. Otherwise it
 
 The SDK drivers return measured levels per board, not per controller alone. `Ssd1677Driver` returns `0/89/204/255` only on the X4 Pro. `Ssd2677Driver` returns `0/92/199/255` on the Picco and even spacing on the Sticky. The host table therefore keys on `profile_id` and `panel_variant`. These defaults are the Free-Ink SDK driver’s hardcoded `display.imageGrayLevels()` values, listed in `docs/measuring-gray-levels.md`. A per-unit `Device.gray_levels` override comes from photographing the four-band gray chart and running `tools/gray-levels/gray_levels.py`. SSD1683 (Paper Mono) and other unmeasured panels stay on even spacing until that measurement. Those values are the host-side perceptual model. The served BMP still uses the native palette `0/85/170/255`.
 
+One X4 Pro that probes as UC8279 did not match its table entry. A phone photo of a four-band chart on 2026-12-21 put its grays near `0/100/220/255`, closer to the SSD1677 entry than to `0/43/125/255`. An image dithered with the table came out washed out on that unit; dithered with the measured levels it matched the source. Fine checkerboards of two neighbouring levels photographed close to the midpoint of the pair. The reading is rough, about ±15, from one unit under warm light, and was not taken with the SDK's `gray_levels.py`, so the table is unchanged. Set a unit's own levels with `inkslate device set-gray-levels`.
+
 ## Xteink X4 Pro — reference profile
 
 The X4 Pro is the first detailed bring-up target. It is not the only supported device.

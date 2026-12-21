@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use inkslate_core::{Device, DeviceId, NewDevice, PullToken};
+use inkslate_core::{Device, DeviceId, GrayLevels, NewDevice, PullToken};
 
 use crate::Result;
 use crate::cli::{AddArgs, DeviceCommand};
@@ -15,6 +15,7 @@ pub(crate) fn run(command: DeviceCommand, host: &Host, out: &mut impl Write) -> 
         DeviceCommand::List => list(host, out),
         DeviceCommand::SetPrimary { id } => set_primary(&id, host, out),
         DeviceCommand::Remove { id, new_primary } => remove(&id, new_primary.as_ref(), host, out),
+        DeviceCommand::SetGrayLevels { id, levels, .. } => set_gray_levels(&id, levels, host, out),
         DeviceCommand::RotateToken { id } => rotate_token(&id, host, out),
     }
 }
@@ -110,6 +111,29 @@ fn remove(
     if let Some(new_primary) = new_primary {
         writeln!(out, "{new_primary} is now the primary device.")?;
     }
+    Ok(())
+}
+
+fn set_gray_levels(
+    id: &DeviceId,
+    levels: Option<GrayLevels>,
+    host: &Host,
+    out: &mut impl Write,
+) -> Result<()> {
+    let mut devices = host.devices()?;
+    devices.set_gray_levels(id, levels)?;
+    host.save(&devices)?;
+    let [black, dark, light, white] = devices.get(id)?.dither_levels();
+    let origin = if levels.is_some() {
+        "measured"
+    } else {
+        "reference table"
+    };
+    writeln!(
+        out,
+        "{id} now dithers images for grays {black}/{dark}/{light}/{white} ({origin})."
+    )?;
+    writeln!(out, "Render again to apply it to the stored frame.")?;
     Ok(())
 }
 
