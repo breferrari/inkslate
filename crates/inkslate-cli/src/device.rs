@@ -1,13 +1,15 @@
 use std::io::Write;
 
-use inkslate_core::{Device, DeviceId, GrayLevels, NewDevice, PullToken};
+use inkslate_core::{ActionSecret, Device, DeviceId, GrayLevels, NewDevice, PullToken};
 
 use crate::Result;
-use crate::cli::{AddArgs, DeviceCommand};
+use crate::cli::{ActionsCommand, AddArgs, DeviceCommand};
 use crate::host::Host;
 
 const TOKEN_HINT: &str =
     "Put this token in /plugins/inkslate/config.json on the reader. It is not shown again.";
+const SECRET_HINT: &str =
+    "Add it as the third line of /plugins/inkslate-dock/dock on the reader. It is not shown again.";
 
 pub(crate) fn run(command: DeviceCommand, host: &Host, out: &mut impl Write) -> Result<()> {
     match command {
@@ -17,6 +19,7 @@ pub(crate) fn run(command: DeviceCommand, host: &Host, out: &mut impl Write) -> 
         DeviceCommand::Remove { id, new_primary } => remove(&id, new_primary.as_ref(), host, out),
         DeviceCommand::SetGrayLevels { id, levels, .. } => set_gray_levels(&id, levels, host, out),
         DeviceCommand::RotateToken { id } => rotate_token(&id, host, out),
+        DeviceCommand::Actions(command) => actions(command, host, out),
     }
 }
 
@@ -54,9 +57,17 @@ fn list(host: &Host, out: &mut impl Write) -> Result<()> {
         )?;
         return Ok(());
     }
-    let rows: Vec<[String; 5]> = devices.iter().map(row).collect();
-    let header = ["ID", "PROFILE", "PANEL", "ORIENTATION", "PRIMARY"].map(str::to_owned);
-    let widths: [usize; 5] = std::array::from_fn(|column| {
+    let rows: Vec<[String; 6]> = devices.iter().map(row).collect();
+    let header = [
+        "ID",
+        "PROFILE",
+        "PANEL",
+        "ORIENTATION",
+        "PRIMARY",
+        "ACTIONS",
+    ]
+    .map(str::to_owned);
+    let widths: [usize; 6] = std::array::from_fn(|column| {
         rows.iter()
             .chain([&header])
             .map(|row| row[column].len())
@@ -75,13 +86,19 @@ fn list(host: &Host, out: &mut impl Write) -> Result<()> {
     Ok(())
 }
 
-fn row(device: &Device) -> [String; 5] {
+fn row(device: &Device) -> [String; 6] {
     [
         device.id.to_string(),
         device.profile_id.clone(),
         device.panel_variant.clone(),
         device.orientation.to_string(),
         if device.is_primary { "yes" } else { "" }.to_owned(),
+        if device.action_secret.is_some() {
+            "on"
+        } else {
+            ""
+        }
+        .to_owned(),
     ]
 }
 
@@ -146,6 +163,39 @@ fn rotate_token(id: &DeviceId, host: &Host, out: &mut impl Write) -> Result<()> 
         "Replaced the pull token for {id}. The old one no longer works."
     )?;
     print_token(&token, out)
+}
+
+fn actions(command: ActionsCommand, host: &Host, out: &mut impl Write) -> Result<()> {
+    let mut devices = host.devices()?;
+    match command {
+        ActionsCommand::Enable { id } => {
+            let secret = devices.enable_actions(&id)?.clone();
+            host.save(&devices)?;
+            writeln!(out, "Actions are on for {id}.")?;
+            print_secret(&secret, out)
+        }
+        ActionsCommand::Rotate { id } => {
+            let secret = devices.rotate_action_secret(&id)?.clone();
+            host.save(&devices)?;
+            writeln!(
+                out,
+                "Replaced the action secret for {id}. Its buttons stay off until the reader has the new one."
+            )?;
+            print_secret(&secret, out)
+        }
+        ActionsCommand::Disable { id } => {
+            devices.disable_actions(&id)?;
+            host.save(&devices)?;
+            writeln!(out, "Actions are off for {id}.")?;
+            Ok(())
+        }
+    }
+}
+
+fn print_secret(secret: &ActionSecret, out: &mut impl Write) -> Result<()> {
+    writeln!(out, "Action secret: {}", secret.expose())?;
+    writeln!(out, "{SECRET_HINT}")?;
+    Ok(())
 }
 
 fn print_token(token: &PullToken, out: &mut impl Write) -> Result<()> {

@@ -265,6 +265,28 @@ pub(crate) enum DeviceCommand {
         /// The reader whose token to replace.
         id: DeviceId,
     },
+    /// Turn a reader's buttons on or off, and manage the secret they sign with.
+    #[command(subcommand)]
+    Actions(ActionsCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum ActionsCommand {
+    /// Turn actions on for a reader and print its secret.
+    Enable {
+        /// The reader whose buttons to turn on.
+        id: DeviceId,
+    },
+    /// Replace a reader's action secret and print the new one.
+    Rotate {
+        /// The reader whose secret to replace.
+        id: DeviceId,
+    },
+    /// Turn actions off for a reader. Its buttons stop working at once.
+    Disable {
+        /// The reader whose buttons to turn off.
+        id: DeviceId,
+    },
 }
 
 #[derive(Debug, Args)]

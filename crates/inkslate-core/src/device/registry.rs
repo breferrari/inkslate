@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Device, NewDevice, UNKNOWN_PANEL};
 use crate::atomic::{self, Access};
-use crate::{DeviceId, Error, GrayLevels, ProfileRegistry, PullToken, Result, gray};
+use crate::{ActionSecret, DeviceId, Error, GrayLevels, ProfileRegistry, PullToken, Result, gray};
 
 const VERSION: u32 = 1;
 
@@ -92,6 +92,7 @@ impl DeviceRegistry {
             orientation: new.orientation,
             is_primary: self.devices.is_empty(),
             pull_token: PullToken::generate()?,
+            action_secret: None,
         };
         device.validate(profile)?;
         self.devices.push(device);
@@ -135,6 +136,55 @@ impl DeviceRegistry {
         let device = &mut self.devices[index];
         device.pull_token = PullToken::generate()?;
         Ok(&device.pull_token)
+    }
+
+    /// Turns actions on for a reader and returns its new secret.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownDevice`], [`Error::Random`], or
+    /// [`Error::InvalidDevice`] when actions are already on.
+    pub fn enable_actions(&mut self, id: &DeviceId) -> Result<&ActionSecret> {
+        let index = self.require(id)?;
+        if self.devices[index].action_secret.is_some() {
+            return Err(Error::InvalidDevice {
+                id: id.clone(),
+                reason: "actions are already on; rotate the secret to replace it".to_owned(),
+            });
+        }
+        Ok(self.devices[index]
+            .action_secret
+            .insert(ActionSecret::generate()?))
+    }
+
+    /// Replaces a reader's action secret and returns the new one.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownDevice`], [`Error::Random`], or
+    /// [`Error::InvalidDevice`] when actions are off.
+    pub fn rotate_action_secret(&mut self, id: &DeviceId) -> Result<&ActionSecret> {
+        let index = self.require(id)?;
+        if self.devices[index].action_secret.is_none() {
+            return Err(Error::InvalidDevice {
+                id: id.clone(),
+                reason: "actions are off; enable them first".to_owned(),
+            });
+        }
+        Ok(self.devices[index]
+            .action_secret
+            .insert(ActionSecret::generate()?))
+    }
+
+    /// Turns actions off for a reader. Its secret stops working at once.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownDevice`].
+    pub fn disable_actions(&mut self, id: &DeviceId) -> Result<()> {
+        let index = self.require(id)?;
+        self.devices[index].action_secret = None;
+        Ok(())
     }
 
     /// Sets the grays measured on a reader's panel, or clears them with
@@ -375,6 +425,18 @@ mod tests {
         registry.remove(&id("shelf")).unwrap();
         registry.remove(&id("desk")).unwrap();
         assert!(registry.is_empty());
+    }
+
+    #[test]
+    fn actions_enable_once() {
+        let mut registry = registry_of(&[("desk", "xteink-x4-pro")]);
+        assert!(registry.rotate_action_secret(&id("desk")).is_err());
+        let first = registry.enable_actions(&id("desk")).unwrap().clone();
+        assert!(registry.enable_actions(&id("desk")).is_err());
+        let second = registry.rotate_action_secret(&id("desk")).unwrap().clone();
+        assert_ne!(first.expose(), second.expose());
+        registry.disable_actions(&id("desk")).unwrap();
+        assert!(registry.get(&id("desk")).unwrap().action_secret.is_none());
     }
 
     #[test]

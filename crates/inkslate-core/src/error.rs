@@ -38,6 +38,10 @@ pub enum Error {
     InvalidId(String),
     /// A pull token is too short or has characters outside the URL-safe set.
     InvalidToken,
+    /// An action secret is not 64 lowercase hex digits.
+    InvalidSecret,
+    /// An approval breaks a limit, or is not in a state that allows the change.
+    InvalidApproval(String),
     /// A device does not fit its profile, or the registry breaks a rule.
     InvalidDevice {
         /// The device's id.
@@ -93,6 +97,8 @@ impl fmt::Display for Error {
                 "{id:?} is not a valid id; use up to 32 lowercase letters, digits and single hyphens"
             ),
             Self::InvalidToken => write!(f, "pull token is too short or has invalid characters"),
+            Self::InvalidSecret => write!(f, "action secret is not 64 lowercase hex digits"),
+            Self::InvalidApproval(reason) => write!(f, "approval refused: {reason}"),
             Self::InvalidDevice { id, reason } => write!(f, "device {id} is invalid: {reason}"),
             Self::UnknownDevice(id) => write!(f, "unknown device {id}"),
             Self::DuplicateDevice(id) => write!(f, "device {id} is already registered"),

@@ -4,6 +4,7 @@
 //! Sizes and panel details always come from a [`DeviceProfile`] and the
 //! [`Device`] registered against it. Nothing here assumes one reader model.
 
+mod approval;
 mod atomic;
 mod device;
 mod error;
@@ -12,9 +13,11 @@ mod gray;
 mod id;
 mod orientation;
 mod profile;
+mod secret;
 mod store;
 mod token;
 
+pub use approval::{Approval, ApprovalState, DEFAULT_LIMIT_SECS, MAX_LIMIT_SECS, NewApproval};
 pub use device::{Device, DeviceRegistry, NewDevice, UNKNOWN_PANEL};
 pub use error::{Error, Result};
 pub use frame::{FrameMeta, PullOutcome, PullRecord};
@@ -25,5 +28,6 @@ pub use profile::{
     DeviceProfile, Inputs, Mcu, Orientations, PowerDetect, ProfileRegistry, Size,
     VerificationStatus,
 };
+pub use secret::ActionSecret;
 pub use store::DataDir;
 pub use token::PullToken;

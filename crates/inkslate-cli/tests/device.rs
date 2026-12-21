@@ -90,7 +90,7 @@ fn list_hides_tokens() {
     let lines: Vec<_> = stdout.lines().collect();
     assert_eq!(
         lines[0],
-        "ID     PROFILE        PANEL    ORIENTATION  PRIMARY"
+        "ID     PROFILE        PANEL    ORIENTATION  PRIMARY  ACTIONS"
     );
     assert_eq!(lines[1], "desk   xteink-x4-pro  ssd1677  portrait     yes");
     assert_eq!(lines[2], "shelf  xteink-x3      unknown  portrait");
@@ -253,4 +253,61 @@ fn rotate_token() {
     let file = sandbox.devices_file();
     assert!(file.contains(&new));
     assert!(!file.contains(&old));
+}
+
+fn secret_in(stdout: &str) -> String {
+    stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("Action secret: "))
+        .expect("an action secret line")
+        .to_owned()
+}
+
+#[test]
+fn actions_print_secret_once() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    assert!(!sandbox.devices_file().contains("action_secret"));
+
+    let secret = secret_in(&sandbox.ok(&["device", "actions", "enable", "desk"]));
+    assert_eq!(secret.len(), 64);
+    assert!(sandbox.devices_file().contains(&secret));
+
+    let list = sandbox.ok(&["device", "list"]);
+    assert!(list.lines().nth(1).unwrap().ends_with("yes      on"));
+    assert!(!list.contains(&secret));
+    assert!(
+        sandbox
+            .fails(&["device", "actions", "enable", "desk"])
+            .contains("already on")
+    );
+}
+
+#[test]
+fn actions_rotate_and_disable() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    assert!(
+        sandbox
+            .fails(&["device", "actions", "rotate", "desk"])
+            .contains("actions are off")
+    );
+
+    let old = secret_in(&sandbox.ok(&["device", "actions", "enable", "desk"]));
+    let new = secret_in(&sandbox.ok(&["device", "actions", "rotate", "desk"]));
+    assert_ne!(old, new);
+    assert!(!sandbox.devices_file().contains(&old));
+
+    sandbox.ok(&["device", "actions", "disable", "desk"]);
+    assert!(!sandbox.devices_file().contains("action_secret"));
+}
+
+#[test]
+fn earlier_file_still_loads() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    let file = sandbox.devices_file();
+    assert!(!file.contains("action_secret"));
+    fs::write(sandbox.data.path().join("devices.json"), file).unwrap();
+    assert!(sandbox.ok(&["device", "list"]).contains("desk"));
 }

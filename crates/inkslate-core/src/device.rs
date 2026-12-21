@@ -3,7 +3,7 @@ mod registry;
 use serde::{Deserialize, Serialize};
 
 use crate::gray::{self, GrayLevels};
-use crate::{DeviceId, DeviceProfile, Error, Orientation, PullToken, Result, Size};
+use crate::{ActionSecret, DeviceId, DeviceProfile, Error, Orientation, PullToken, Result, Size};
 
 pub use registry::DeviceRegistry;
 
@@ -30,6 +30,9 @@ pub struct Device {
     pub is_primary: bool,
     /// The secret this reader sends to pull its frame.
     pub pull_token: PullToken,
+    /// The secret this reader signs presses with, when actions are on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_secret: Option<ActionSecret>,
 }
 
 impl Device {
