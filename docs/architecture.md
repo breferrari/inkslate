@@ -178,7 +178,7 @@ flowchart LR
 
 Private MCP/CLI and the public BMP pull use two distinct HTTPS ports and two distinct local listeners: Funnel on `443` for the BMP-only listener, `serve` on `8443` for MCP/CLI. The commands are in the [plan](../specs/001-smart-dock-mvp/plan.md#private-host-bind), and the reasons are in [decisions](decisions.md#why-funnel-is-on-https-443).
 
-The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. The frame URL is `/d/{device_id}/frame.bmp`, and the pull token travels in an `Authorization: Bearer` header.
+The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. The frame URL is `/d/{device_id}/frame.bmp`, and the pull token travels in an `Authorization: Bearer` header. The same listener serves `/d/{device_id}/screen`, the [description](../specs/002-live-dock/contracts/screen-description.md) of the current layout, behind the same token. It is also read-only.
 
 ### Phase 2 device runtime — `dessen` app
 
@@ -201,7 +201,9 @@ sequenceDiagram
 
 The app uses `dessen` drawing, unified input, Wi-Fi, HTTP/HTTPS with headers, and SD downloads. `dsn test` checks screens at `480×800`, `800×480`, and `1448×1072`. `dsn report` checks the memory and board budget. `dsn run --board x4pro` runs the app in `eink-qemu`. `dsn install` copies the `.bin` to the card.
 
-Phase 2 keeps full layout rendering on the host and adds two device primitives.
+Phase 2 keeps picture rendering on the host and adds a described screen and two device primitives.
+
+**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side is built. The app is not yet.
 
 **Phase 2A, Local Frame Deck.** The host pre-renders a small deck of read-only frames and the `dessen` app stores them locally. Page keys or taps flip Today, Agenda detail, Agent and CI feed, Reading Queue, Ambient Art, and Focus without a network round-trip. Focus may draw a light countdown overlay on the host frame. The deck never posts an action.
 
@@ -314,7 +316,8 @@ X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns t
 | MCP streamable HTTP | Tailnet only (`tailscale serve`) | Tailnet identity; optional local token |
 | CLI | Localhost or tailnet | Same as MCP |
 | Frame GET | Public Funnel HTTPS on port 443 | Bearer token in the `Authorization` header on `/d/{device_id}/frame.bmp`, constant-time compare |
-| Frame GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
+| Screen GET | The same listener and port | The same bearer token on `/d/{device_id}/screen`. `404` only after the token passes |
+| Frame and screen GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
 | Plugin config | SD card `config.json` | Holds Funnel base URL and that device’s pull token |
 
 Treat the token and the returned BMP as interceptable on untrusted Wi-Fi; see [the TLS trade-off](decisions.md#tls-trade-off). Revoke or rotate a leaked token for that device only, from the operator CLI.
