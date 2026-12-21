@@ -107,8 +107,8 @@ These tasks need the owner's reader, the host running, and Funnel on. Ask before
 
 **Goal:** The owner accepts each pair as one design.
 
-- [ ] T112 [US1] SC-001: for each of the four layouts, photograph the reader awake and then asleep. Record the pairs and the owner's verdict in `specs/003-one-design/spec.md`
-- [ ] T113 Fix what the owner rejects, by the design document first and then the renderer that is off, and repeat T112 for that layout
+- [x] T112 [US1] SC-001: for each of the four layouts, photograph the reader awake and then asleep. Record the pairs and the owner's verdict in `specs/003-one-design/spec.md`. Done without photographs: the owner reported each pair, and the host recorded each pull
+- [x] T113 Fix what the owner rejects, by the design document first and then the renderer that is off, and repeat T112 for that layout. Nothing was rejected
 
 **Checkpoint:** Four accepted pairs.
 

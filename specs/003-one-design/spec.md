@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-one-design`  
 **Created**: 2026-12-21  
-**Status**: Built in part. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. The app and the host both draw its four layouts, and the app was checked [on the reader](#on-the-reader-2026-12-21). The sleep frames have not been seen on a reader, and the owner has not yet accepted the pairs (SC-001). [`tasks.md`](./tasks.md) says what is open.  
+**Status**: Built in part. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. The app and the host both draw its four layouts, and the app was checked [on the reader](#on-the-reader-2026-12-21). The owner accepted [the four pairs](#the-pairs-2026-12-21) on the reader the same day. [`tasks.md`](./tasks.md) says what is open.  
 **Input**: The described screens of [`002-live-dock`](../002-live-dock/spec.md) drew correctly on a reader and looked nothing like the frame layouts of [`001-smart-dock-mvp`](../001-smart-dock-mvp/spec.md). The owner wants one look for the dock, awake and asleep.
 
 ## Why this spec?
@@ -208,6 +208,19 @@ Checked on an Xteink X4 Pro running the `feat/dessen-apps` firmware, in dark mod
 | Ghosting | The app's first frame showed the plugin list faintly behind it for about a second. One photograph, three screens after Focus, shows a faint patch where the large digits had been |
 
 Not checked: light mode, five taps in a row counted for ghosting, and a Focus screen left untouched past its end time (SC-002).
+
+## The pairs (2026-12-21)
+
+SC-001, on the same reader. For each layout the owner opened the app, then put the reader to sleep, and the host recorded the pull of that layout's frame each time. The owner reported each pair without photographs.
+
+| Layout | Awake | Asleep | Verdict |
+|---|---|---|---|
+| Focus | The app's screen | The redrawn frame, pulled 17:42 UTC | "same" |
+| Command | The app's screen | The redrawn frame, with `WHEN IT SLEPT` over the feeds, pulled 17:43 UTC | Seen on both, accepted |
+| Agent Feed | The app's screen | The redrawn frame, pulled 17:44 UTC | "works too, both live and sleep" |
+| Now Playing | Text only | `LAST PLAYED` with a dithered test picture over the text | "nice" |
+
+The sleep frames were 2-bit BMPs of 96,070 bytes. The owner noticed that they load fast. Why was not measured.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 # Implementation Plan: One Design, Two Faces
 
-**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-21. Sections D0 to D4 of [tasks.md](./tasks.md) are built. The check of the sleep frames on a reader is open.
+**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-21. Sections D0 to D4 of [tasks.md](./tasks.md) are built. The owner accepted the four pairs on a reader the same day.
 
 ## Summary
 
