@@ -177,6 +177,32 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 12. How does the tag travel? A BMP cannot carry it. It needs a response header or a sidecar file, and the runtime must expose that to the app.
 13. The constitution allows Phase 2 one token-gated action route. The deck, the action map, and the next-state frame also need fetching. The plan must say whether those ride on the existing frame GET or need a constitution amendment.
 
+## Runtime findings (2026-12-21)
+
+Read from the `Free-Ink/dessen` source at release 0.2.0 (`abi/freeink.api`, `sdk/dessen_abi.h`, `docs/writing-apps.md`) and from CrossPoint PR #4559. Nothing here has been run on a reader. The ABI is still being reshaped, so each answer needs checking again before `plan.md`.
+
+| Question | Finding |
+| --- | --- |
+| 1. Timer wake | **No.** `wait_event` returns only input events: confirm, back, previous, next, tap, long press, and swipes. There is no tick, timeout, or timed event. An app cannot refresh on an interval on its own. This blocks User Story 1 scenario 2 and SC-001 as written |
+| 2. Staying awake | Not answered by the source read so far. `wait_event` lets the device sleep between presses. Whether a running app holds off auto-sleep is unknown |
+| 3. Gray drawing | Fills, strokes, lines, and text take four colors: white, light gray, dark gray, and black. `bitmap` draws 1-bit data in one chosen color. A four-level host frame would be drawn as three 1-bit planes, one per non-white level. Whether the panel then shows true gray needs a hardware test |
+| 4. Stable release | **No.** PR #4559 is open against `develop` and was last updated on 2026-12-21. CrossPoint 2.1.0 does not include the runtime. The PR publishes test firmware for each board |
+| 5. Secret provisioning | A `keystore` call and file calls scoped to the app's own plugin folder exist. The provisioning and rotation flow is still to be designed |
+| 6. Press counter | File read and write in the app's folder exist, so the counter can persist on the SD card. Host recovery after a reset is still to be designed |
+| 7. Deck size | App memory is one fixed 64 KB block on every board. A 480×800 1-bit plane is 48 KB, so frames must be read from the SD card and drawn in strips with `fs_read_at`. The deck is then limited by card space, not memory |
+| 8. HMAC and HTTP in 64 KB | `hash` offers SHA-1 and SHA-256 over one buffer, with no incremental form and no HMAC call. HMAC over a short press message fits. A tag over a whole frame does not fit in one buffer, so a frame tag needs a chunked scheme, such as a signed list of per-strip hashes. The measured cost of a request with a header is about 0.5 to 1.2 KB of code |
+| 12. Tag transport | `net_request` returns the status and the body. Response headers are not exposed, so the tag must travel in a body or a sidecar file. `fetch_to_sd` streams a GET with request headers to a file, and treats `401` and `403` as denied |
+
+Also relevant:
+
+- `backlight(brightness, warm)` and `backlight_get` exist, so the dock can control the frontlight on boards that have one. `battery` reports the charge and power state.
+- `net_request` supports `GET`, `POST`, and `PUT` with request headers over HTTPS, which covers the frame pull and the action route.
+- An app runs as the home launcher or is opened from one. Input events are semantic, so one binary serves touch and button-only boards.
+- A plugin can still subscribe to `sleep.enter`, so the Phase 1 sleep pull keeps working beside a dock app (NFR-005).
+- The SDK has C, Rust, and Zig bindings and a desktop runner that writes a PNG of the last frame, so an app can be developed without a reader.
+
+Questions 9, 10, 11, and 13 are design decisions for `plan.md` and do not depend on the runtime.
+
 ## Constitution alignment
 
 | Principle | How this spec complies |
