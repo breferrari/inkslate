@@ -170,7 +170,7 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 5. How is `action_secret` provisioned onto the SD card, and how is it rotated without a window where presses fail?
 6. Where does the press counter persist on the reader, and how does the host recover when a reader is reset?
 7. How many deck frames fit in each board’s storage and memory budget?
-8. Does HMAC-SHA256 plus the HTTP client fit the 64 KB app budget on ESP32-C3 boards?
+8. Does HMAC-SHA256 plus the HTTP client fit the 64 KB app budget on ESP32-C3 boards? Measured on 2026-12-21 in a throwaway build, not run: yes. The app with a button, a two-tap confirm, and a signed press asked for 56,240 of 61,440 bytes. The runtime has SHA-256 and a POST with a body. See [spec 003](../003-one-design/spec.md).
 9. Which MCP tools carry approvals and macropad pages? The MVP fixes the MCP surface at five tools, so adding any is a constitution and `AGENTS.md` change.
 10. One `action_secret` signs both host-to-device frame tags and device-to-host presses. The plan must separate the two uses, for example with derived keys or a distinct label in each signed message, so a tag can never be replayed as a press.
 11. A frame tag has no freshness input, so an old, validly tagged approval page could be replayed. The plan must bind each page to something that expires, such as a page counter or a host nonce echoed in the press.
@@ -306,6 +306,12 @@ Not yet known:
 - Whether the final format stays text or becomes a compact binary form.
 - Whether `xpui` can redraw one region.
 - How the host turns each layout payload into a description, and where it serves it.
+
+## Kept for later: compressed instructions
+
+An app built for RV32IMC is smaller: the throwaway build above fell from 54,864 to 42,160 bytes. A reader runs such an app only when its firmware's VM is built with `DVM_RVC=1`, which costs the firmware 710 bytes of flash and still runs uncompressed apps. On 2026-12-21 the `feat/dessen-apps` branch of CrossPoint did not set it, and the runtime's maintainer said it is one switch.
+
+The app does not need it and stays uncompressed. When a plan here runs short of memory, check that branch's `platformio.ini` first: if the switch is on by default, changing the app's target is the cheapest room there is. It has not run on a reader.
 
 ## Constitution alignment
 
