@@ -33,7 +33,7 @@ Requirements this increment meets in part: FR-001, FR-002, FR-014, NFR-001, NFR-
 **Target Platform**: Any host the MVP runs on. Readers on a CrossPoint build that includes the `dessen` runtime at `122398b4` or newer. That is not a stable release.  
 **Project Type**: Host service plus one reader app, in one repository.  
 **Performance Goals**: A tap shows the new screen in under 2 seconds on an X4 Pro on home Wi-Fi, not counting the panel refresh. This is a goal. Nothing has measured it.  
-**Constraints**: The app asks for at most 61,440 bytes, the ceiling of every board. A description is at most 4,096 bytes. No secret in a description.  
+**Constraints**: The app asks for at most 61,440 bytes, the ceiling of every board. A description is at most 1,024 bytes. No secret in a description.  
 **Scale/Scope**: One description per registered device. Four layouts. One app binary for touch and button boards.
 
 ## Constitution check
@@ -98,13 +98,19 @@ Measured, on the spikes, in the `dsn` test runner unless a reader is named:
 - The frame spike draws a 1-bit 480×800 frame in about 0.6 million VM instructions and asks for 24 KB.
 - On an X4 Pro, the frame spike fetched and drew a frame over Funnel.
 
+Measured on the app in `apps/dock/`, in the `dsn` test runner (T073):
+
+- It asks for 60,288 bytes of 61,440. Its code and constants are about 51 KB, so about 7 KB is left for the heap.
+- A 4,096-byte description did not fit: fetching one with a screen already shown ran out of memory. The limit is therefore 1,024 bytes. The longest description the host then writes, 1,002 bytes, peaks at 5,400 bytes of heap.
+- `net_request` returns the status, and the app tells `404` from a failure with it.
+- An `xpui` app cannot make raw drawing calls, so the frame spike's strip drawing cannot be reused. The frame fallback uses `xpui-dessen`'s call that draws a 1-bit BMP from the card. A 2-bit frame is not drawn; the app says so, and the sleep screen still shows it.
+- The fallback picture is drawn under the app's bar, so a frame at the panel's size shows its middle.
+
 Assumed, and each needs a task that checks it:
 
 - A described screen has never run on a reader. How it looks in the reader's fonts, and whether bold draws, are unknown.
 - The time from tap to screen is unmeasured.
-- `net_request` has not been used by either spike. Both used `fetch_to_sd`.
-- The merged app's size is unknown.
-- That `dsn` runs in CI.
+- The test runner checks request headers only for downloads, so no walk proves the token reaches the host on a screen request. T074 proves it on a reader.
 
 ## Data model
 
@@ -113,7 +119,7 @@ Assumed, and each needs a task that checks it:
 | Description | Host, the device's frame slot, beside the frame | Version, optional title, a tree of components |
 | Component | In a description | One of: stack (direction, gap, children), card (children), text (style, words), rule, spacer, badge (label), progress (done, total), button (action, label) |
 | Kept screen | Reader SD card, the app's cache folder | The last description that was read without error |
-| Settings | Reader SD card, the app's folder, file `dock` | The host address without a path on line 1, the pull token on line 2 |
+| Settings | Reader SD card, the app's folder, file `dock` | The reader's address on the host on line 1, `https://host/d/{device_id}`, and the pull token on line 2. The app adds `/screen` or `/frame.bmp` |
 
 Rules:
 

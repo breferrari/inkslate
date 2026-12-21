@@ -39,7 +39,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 **Goal:** Every published layout has a description in its frame slot. Every published image has none.
 
 - [x] T056 [P] [US1] Add `crates/inkslate-render/src/describe.rs` with the component tree and its text form, as [the contract](./contracts/screen-description.md) defines them: version line, optional title, one component a line, depth by leading spaces. Re-export the public items from the crate root. Unit tests beside the code for the text form of each component and for nesting
-- [x] T057 [US1] In `describe.rs`, enforce the host rules of the contract: a line break inside a payload string becomes a space, and a description over 4,096 bytes drops whole items from the end of its list. A test for each rule
+- [x] T057 [US1] In `describe.rs`, enforce the host rules of the contract: a line break inside a payload string becomes a space, and a description over 1,024 bytes drops whole items from the end of its list, then cuts its texts shorter. A test for each rule
 - [x] T058 [P] [US1] In `describe.rs`, describe the Focus layout from `FocusPayload` and the stamp. A test compares the text with an expected description
 - [x] T059 [P] [US1] The same for the Command layout from `CommandPayload`
 - [x] T060 [P] [US1] The same for the Agent Feed layout from `AgentFeedPayload`
@@ -67,13 +67,13 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** The app shows the host's described screen, refreshes on a tap, and starts from the kept screen.
 
-- [ ] T067 [US1] In `apps/dock/src/describe.rs`, read a description into a component tree and refuse an unknown version or an unknown line, as the contract's reader rules say. The line reader of the `inkslate-screen` spike may be reused. Host-side unit tests are not possible in this folder, so the walks in T072 cover it
-- [ ] T068 [US1] In `apps/dock/src/host.rs`, read the `dock` settings file and fetch `/d/{device_id}/screen` with `net_request` into a buffer, returning the status and the body. This answers the plan's assumption that `net_request` works for it
-- [ ] T069 [US1] In `apps/dock/src/screen.rs`, build the `xpui` view of a component tree and the screens for each failure: no settings, token refused, host not reached, update needed. Wording follows the reader: "Tap" on a touch board, "Press Confirm" otherwise. The view builder of the `inkslate-screen` spike may be reused
-- [ ] T070 [US1] Keep the last good description in the app's cache folder. On start, draw it at once, then fetch. Redraw only when the fetched text differs from the kept one
-- [ ] T071 [US1] On `404`, fetch `/d/{device_id}/frame.bmp` to the card and draw it. The 1-bit and 2-bit strip drawing in `src/frame.rs` of the `inkslate-dock` spike may be reused
-- [ ] T072 [US1] Add `apps/dock/tests/` walks and fixtures for: each of the four layouts, using descriptions the host tests in S2 produced; a refused version; an unknown line; no settings; an absent host; a refused token; the kept screen with the host absent; the frame fallback. Open every golden before it is kept
-- [ ] T073 [US1] Measure the merged app with `dsn report` and `dsn test --peaks`, set the heap and stack from the peaks, and write the budget into `apps/dock/Cargo.toml`. If it asks for more than 61,440 bytes, stop and bring the one-app-or-two decision back to the owner
+- [x] T067 [US1] In `apps/dock/src/describe.rs`, read a description into a component tree and refuse an unknown version or an unknown line, as the contract's reader rules say. The line reader of the `inkslate-screen` spike may be reused. Host-side unit tests are not possible in this folder, so the walks in T072 cover it
+- [x] T068 [US1] In `apps/dock/src/host.rs`, read the `dock` settings file and fetch `/d/{device_id}/screen` with `net_request` into a buffer, returning the status and the body. This answers the plan's assumption that `net_request` works for it
+- [x] T069 [US1] In `apps/dock/src/screen.rs`, build the `xpui` view of a component tree and the screens for each failure: no settings, token refused, host not reached, update needed. Wording follows the reader: "Tap" on a touch board, "Press Confirm" otherwise. The view builder of the `inkslate-screen` spike may be reused
+- [x] T070 [US1] Keep the last good description in the app's cache folder. On start, draw it at once, then fetch. Redraw only when the fetched text differs from the kept one
+- [x] T071 [US1] On `404`, fetch `/d/{device_id}/frame.bmp` to the card and draw it. Done with `xpui-dessen`'s 1-bit picture call, because an `xpui` app cannot make the spike's raw drawing calls. A 2-bit frame shows a message that names the sleep screen (owner's decision, 2026-12-21)
+- [x] T072 [US1] Add `apps/dock/tests/` walks and fixtures for: each of the four layouts, using descriptions the host tests in S2 produced; a refused version; an unknown line; no settings; an absent host; a refused token; the kept screen with the host absent; the frame fallback. Open every golden before it is kept
+- [x] T073 [US1] Measure the merged app with `dsn report` and `dsn test --peaks`, set the heap and stack from the peaks, and write the budget into `apps/dock/Cargo.toml`. If it asks for more than 61,440 bytes, stop and bring the one-app-or-two decision back to the owner. It stopped: a 4,096-byte description did not fit. The owner lowered the limit to 1,024 bytes on 2026-12-21, and the app asks for 60,288
 
 **Checkpoint:** The three app checks pass. The app fits every board, or the owner has decided otherwise.
 

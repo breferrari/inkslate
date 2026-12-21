@@ -7,10 +7,13 @@ use crate::layout::{AgentFeedPayload, CommandPayload, FocusPayload, MediaPayload
 pub const DESCRIPTION_VERSION: &str = "inkslate 1";
 
 /// The most bytes a description holds.
-pub const MAX_DESCRIPTION_BYTES: usize = 4096;
+pub const MAX_DESCRIPTION_BYTES: usize = 1024;
 
 /// The most bytes one text or label holds.
 const MAX_WORDS_BYTES: usize = 240;
+
+/// The fewest bytes a text is cut to when a description is too long.
+const MIN_WORDS_BYTES: usize = 15;
 
 /// How a text is set on the reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,18 +76,26 @@ pub struct Description {
 impl Description {
     /// Describes a layout, with its payload-age stamp when there is one.
     ///
-    /// Items are dropped from the end of the layout's list until the text
-    /// fits [`MAX_DESCRIPTION_BYTES`].
+    /// To fit [`MAX_DESCRIPTION_BYTES`], items are dropped from the end of the
+    /// layout's list, and then every text is cut shorter.
     #[must_use]
     pub fn of(layout: &Layout, stamp: Option<&str>) -> Description {
         let mut layout = layout.clone();
+        let mut most = MAX_WORDS_BYTES;
         loop {
-            let described = Description {
+            let mut described = Description {
                 title: title(&layout).to_owned(),
                 parts: parts(&layout, stamp),
             };
-            if described.to_text().len() <= MAX_DESCRIPTION_BYTES || !shorten(&mut layout) {
+            described.parts.iter_mut().for_each(|part| cut(part, most));
+            if described.to_text().len() <= MAX_DESCRIPTION_BYTES {
                 return described;
+            }
+            if !shorten(&mut layout) {
+                if most <= MIN_WORDS_BYTES {
+                    return described;
+                }
+                most /= 2;
             }
         }
     }
@@ -155,18 +166,40 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
     }
 }
 
-/// `said` on one line and within [`MAX_WORDS_BYTES`], or `None` when nothing
-/// is left to show.
+/// `said` on one line, in characters the reader's interface font draws, and
+/// within [`MAX_WORDS_BYTES`]. `None` when nothing is left to show.
 fn words(said: &str) -> Option<String> {
-    let mut line = said.split_whitespace().collect::<Vec<_>>().join(" ");
-    if line.len() > MAX_WORDS_BYTES {
-        let mut end = MAX_WORDS_BYTES;
+    let line = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    // The font has no middle dot.
+    let mut line = line.replace(" · ", ", ").replace('·', "-");
+    clip(&mut line, MAX_WORDS_BYTES);
+    (!line.is_empty()).then_some(line)
+}
+
+/// Cuts `line` to at most `most` bytes, at a character boundary.
+fn clip(line: &mut String, most: usize) {
+    if line.len() > most {
+        let mut end = most;
         while !line.is_char_boundary(end) {
             end -= 1;
         }
         line.truncate(end);
     }
-    (!line.is_empty()).then_some(line)
+}
+
+/// Cuts every text and label under `component` to `most` bytes.
+fn cut(component: &mut Component, most: usize) {
+    match component {
+        Component::Column(_, children)
+        | Component::Row(_, children)
+        | Component::Card(children) => {
+            children.iter_mut().for_each(|child| cut(child, most));
+        }
+        Component::Text(_, said) | Component::Badge(said) | Component::Button(_, said) => {
+            clip(said, most);
+        }
+        Component::Rule | Component::Spacer | Component::Progress(..) => {}
+    }
 }
 
 fn title(layout: &Layout) -> &'static str {
@@ -196,8 +229,7 @@ fn parts(layout: &Layout, stamp: Option<&str>) -> Vec<Component> {
     };
     if let Some(stamp) = stamp {
         parts.push(Component::Spacer);
-        // The reader's interface font has no middle dot.
-        parts.push(small(&stamp.replace(" · ", ", ")));
+        parts.push(small(stamp));
     }
     vec![Component::Column(16, parts)]
 }
@@ -416,11 +448,44 @@ mod tests {
 
     #[test]
     fn fits_the_limit() {
-        let text = text_of(
-            &feed_layout(3, &"long ".repeat(200)),
-            Some("Dec 21 · 12:42"),
-        );
+        let long = "long ".repeat(200);
+        let feeds = ["first", "second", "third"].map(|name| Feed {
+            name: name.into(),
+            detail: long.clone(),
+            badge: long.clone(),
+        });
+        let layout = Layout::Command(CommandPayload {
+            up_next: None,
+            feeds: feeds.into(),
+        });
+        let text = text_of(&layout, Some("Dec 21 · 12:42"));
         assert!(text.len() <= MAX_DESCRIPTION_BYTES);
+        assert!(text.contains("first") && !text.contains("third"));
+        assert!(text.ends_with(" text small Dec 21, 12:42\n"));
+    }
+
+    #[test]
+    fn texts_cut_without_a_list() {
+        let long = "long ".repeat(200);
+        let layout = Layout::Focus(FocusPayload {
+            session: long.clone(),
+            target: long.clone(),
+            progress: long.clone(),
+            sessions: None,
+            next: Some(long),
+        });
+        let text = text_of(&layout, Some("Dec 21 · 12:42"));
+        assert!(text.len() <= MAX_DESCRIPTION_BYTES);
+        assert!(text.contains(" text title long long"));
+    }
+
+    #[test]
+    fn middle_dot_replaced() {
+        let layout = feed_layout(1, "22:00 · 25 min, a·b");
+        let text = text_of(&layout, Some("Dec 21 · 12:42"));
+        assert!(text.contains(" text body 22:00, 25 min, a-b\n"));
+        assert!(text.contains(" text small Dec 21, 12:42\n"));
+        assert!(!text.contains('·'));
     }
 
     #[test]

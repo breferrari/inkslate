@@ -22,7 +22,7 @@ The route is on the public frame listener, beside `/d/{device_id}/frame.bmp`. It
 
 There is no `304`. The runtime does not show response headers to an app, so the reader compares the body with the one it kept.
 
-The body is at most 4,096 bytes.
+The body is at most 1,024 bytes. That is what the app can hold beside the screen already on the panel, inside the memory every board allows.
 
 ## Format
 
@@ -72,5 +72,5 @@ Version 1 defines one action, `refresh`: the reader fetches the description agai
 - It MUST NOT put a secret in a description.
 - It MUST replace a line break inside a payload string with a space, and leave out a text or a badge that is then empty.
 - It MUST cut a text, a label, or a title to 240 bytes, at a character boundary.
-- It MUST keep a description within 4,096 bytes, by dropping whole items from the end of a list.
-- It MUST use only ASCII and Latin-1 punctuation the reader's interface font draws. The payload-age stamp uses a comma, not a middle dot.
+- It MUST keep a description within 1,024 bytes. It drops whole items from the end of a list first. If that is not enough, it cuts every text shorter.
+- It MUST replace a middle dot in any text, which the reader's interface font does not draw: ` · ` becomes `, ` and a bare `·` becomes `-`. Other characters the font lacks are not handled yet.

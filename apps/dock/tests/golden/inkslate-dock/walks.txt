@@ -1,1 +1,16 @@
-root root waiting
+command command waiting
+focus focus waiting
+agent-feed agent-feed waiting
+media media waiting
+picture picture waiting
+newer newer waiting
+unknown unknown waiting
+no-settings no-settings waiting
+no-host no-host waiting
+refused refused waiting
+kept-away media waiting
+kept-back focus waiting
+again focus waiting
+long long waiting
+long-again long waiting
+gray gray waiting

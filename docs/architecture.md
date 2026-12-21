@@ -203,7 +203,7 @@ The app uses `dessen` drawing, unified input, Wi-Fi, HTTP/HTTPS with headers, an
 
 Phase 2 keeps picture rendering on the host and adds a described screen and two device primitives.
 
-**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side is built. The app is not yet.
+**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side and the app are built. The app has not run on a reader yet.
 
 **Phase 2A, Local Frame Deck.** The host pre-renders a small deck of read-only frames and the `dessen` app stores them locally. Page keys or taps flip Today, Agenda detail, Agent and CI feed, Reading Queue, Ambient Art, and Focus without a network round-trip. Focus may draw a light countdown overlay on the host frame. The deck never posts an action.
 

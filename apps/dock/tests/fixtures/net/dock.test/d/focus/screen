@@ -1,0 +1,13 @@
+inkslate 1
+title Focus
+v 16
+ text small FOCUS SESSION 3 / 4
+ text title Live dock on dessen
+ progress 3 4
+ text body 3 of 4 sessions
+ rule
+ h 12
+  text bold Next
+  text body Record the demo
+ spacer
+ text small Dec 21, 12:42

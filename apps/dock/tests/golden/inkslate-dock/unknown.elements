@@ -1,0 +1,7 @@
+button 185,457 110x50 | Retry
+text 16,16 90x34 | Inkslate
+text 210,465 60x34 | Retry
+text 145,331 189x34 | Screen Not Read
+text 197,773 86x18 | Tap to refresh.
+text 35,377 409x34 | The host sent a component this app
+text 152,411 175x34 | does not know.

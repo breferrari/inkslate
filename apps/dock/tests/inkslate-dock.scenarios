@@ -1,6 +1,26 @@
 # The dock's screens. The format: docs/scenarios.md in the Dessen CLI repository.
+# The screen fixtures are descriptions the inkslate host wrote.
 app = inkslate-dock
 manifest = app.json
 
-walk root sizes=480x800 expect="No screen yet." :
-check bar "Inkslate" is pushed=no
+walk command sizes=480x800 fs=fixtures/storage/command net=fixtures/net expect="Release review" :
+check bar "Inkslate" is detail=Command
+walk focus sizes=480x800 fs=fixtures/storage/focus net=fixtures/net expect="Live dock on dessen" :
+walk agent-feed sizes=480x800 fs=fixtures/storage/agent-feed net=fixtures/net expect="release-watch" :
+walk media sizes=480x800 fs=fixtures/storage/media net=fixtures/net expect="Night Ferry" :
+# A picture on the host: no description, so the frame is shown.
+walk picture sizes=480x800 fs=fixtures/storage/picture net=fixtures/net :
+walk newer sizes=480x800 fs=fixtures/storage/newer net=fixtures/net expect="Update Needed" :
+walk unknown sizes=480x800 fs=fixtures/storage/unknown net=fixtures/net expect="Screen Not Read" :
+walk no-settings sizes=480x800 fs=empty expect="No Host Set" :
+walk no-host sizes=480x800 fs=fixtures/storage/away expect="Host Not Reached" :
+walk refused sizes=480x800 fs=fixtures/storage/refused net=fixtures/net expect="Token Refused" :
+# The screen kept from the last run, with the host away, then with it back.
+walk kept-away sizes=480x800 fs=fixtures/storage/kept expect="Night Ferry" :
+walk kept-back sizes=480x800 fs=fixtures/storage/kept net=fixtures/net expect="Live dock on dessen" :
+walk again sizes=480x800 fs=fixtures/storage/focus net=fixtures/net expect="Live dock on dessen" : c
+# The longest description the host writes: three items of the longest text.
+walk long sizes=480x800 fs=fixtures/storage/long net=fixtures/net expect="release-watch" :
+walk long-again sizes=480x800 fs=fixtures/storage/long net=fixtures/net expect="release-watch" : c c
+# A picture in grays: the app says it cannot show it.
+walk gray sizes=480x800 fs=fixtures/storage/gray net=fixtures/net expect="Gray Picture" :
