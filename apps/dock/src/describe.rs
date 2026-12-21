@@ -1,6 +1,6 @@
-//! A screen as the host describes it: one component a line, a child one
-//! space deeper than its parent. The host's answer time, its last line, is
-//! taken off before a description is read.
+//! A screen as the host describes it, read straight into views: one
+//! component a line, a child one space deeper than its parent. The host's
+//! answer time, its last line, is taken off before a description is read.
 //!
 //! ```text
 //! inkslate 2
@@ -12,56 +12,28 @@
 //!  text body Record the demo
 //! ```
 
-use alloc::string::String;
 use alloc::vec::Vec;
+
+use xpui::prelude::*;
+use xpui::{
+    Alignment, AnyView, Canvas, Divider, Edges, Font, HStack, Ink, Pen, Rect, SegmentDigits, Shape,
+    Size, Spacer, VStack,
+};
+
+use crate::screen::Msg;
 
 /// The description version this app reads.
 const VERSION: &str = "inkslate 2";
 
 /// The most squares one row holds.
 const MAX_SQUARES: u32 = 8;
-
-/// How a text is set.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Style {
-    Body,
-    Bold,
-    Small,
-}
-
-/// One component of a screen.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Node {
-    /// Children top to bottom, or side by side, this far apart.
-    Stack {
-        across: bool,
-        gap: i32,
-        children: Vec<Node>,
-    },
-    /// Children in an outlined box, under this label.
-    Card(String, Vec<Node>),
-    Text(Style, String),
-    /// A time: hours, then minutes.
-    Digits(u32, u32),
-    /// This many squares filled, of this many.
-    Squares(u32, u32),
-    /// A short label in a capsule, filled when it needs a look.
-    Pill {
-        filled: bool,
-        label: String,
-    },
-    Rule,
-    /// What is left of the room, empty.
-    Spacer,
-}
-
-/// A described screen.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Described {
-    /// The name in the band.
-    pub band: String,
-    pub root: Vec<Node>,
-}
+/// The side of one session square, and the room between two.
+const SQUARE: i32 = 22;
+const SQUARE_GAP: i32 = 10;
+/// The width of one digit of a time. It is twice as tall.
+const DIGIT: i32 = 72;
+/// The side of one dot between hours and minutes.
+const DOT: i32 = 12;
 
 /// Why a description was not read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -72,37 +44,40 @@ pub enum Refused {
     Line(usize),
 }
 
-impl Described {
-    /// Reads a description.
-    ///
-    /// # Errors
-    ///
-    /// [`Refused::Version`] unless the first line is this app's version, and
-    /// [`Refused::Line`] for a missing band, a component it does not know, or
-    /// a second card.
-    pub fn read(text: &str) -> Result<Described, Refused> {
-        let mut lines = text.lines().enumerate().peekable();
-        if lines.next().map(|(_, line)| line) != Some(VERSION) {
-            return Err(Refused::Version);
-        }
-        let band = lines
-            .next()
-            .and_then(|(_, line)| line.strip_prefix("band "))
-            .ok_or(Refused::Line(2))?;
-        let mut described = Described {
-            band: band.into(),
-            ..Described::default()
-        };
-        let mut cards = 0;
-        described.root = children(&mut lines, 0, &mut cards)?;
-        match lines.next() {
-            Some((at, _)) => Err(Refused::Line(at + 1)),
-            None => Ok(described),
-        }
+/// The lines of a description, found a byte at a time: the standard line
+/// and pattern searches cost more memory than the app has to give.
+struct Lines<'a> {
+    text: &'a str,
+    at: usize,
+    /// The line that starts at `at`, counted from 1.
+    line: usize,
+}
+
+impl<'a> Lines<'a> {
+    fn end(&self) -> usize {
+        let rest = self.text.as_bytes().get(self.at..).unwrap_or_default();
+        let length = rest.iter().position(|&byte| byte == b'\n');
+        self.at + length.unwrap_or(rest.len())
+    }
+
+    fn peek(&self) -> Option<&'a str> {
+        (self.at < self.text.len())
+            .then(|| self.text.get(self.at..self.end()))
+            .flatten()
+    }
+
+    fn step(&mut self) {
+        self.at = self.end() + 1;
+        self.line += 1;
     }
 }
 
-type Lines<'a> = core::iter::Peekable<core::iter::Enumerate<core::str::Lines<'a>>>;
+/// The first word of `said`, and what follows it.
+fn word(said: &str) -> (&str, &str) {
+    let at = said.bytes().position(|byte| byte == b' ');
+    at.and_then(|at| Some((said.get(..at)?, said.get(at + 1..)?)))
+        .unwrap_or((said, ""))
+}
 
 /// A whole number of at most four digits.
 fn number(said: &str) -> Option<u32> {
@@ -117,72 +92,179 @@ fn number(said: &str) -> Option<u32> {
 
 /// Two whole numbers with a space between.
 fn pair(said: &str) -> Option<(u32, u32)> {
-    let (first, second) = said.split_once(' ')?;
+    let (first, second) = word(said);
     Some((number(first)?, number(second)?))
 }
 
+/// Small bold words in paper on an ink plate of this shape.
+pub fn plate(words: &str, pad: (i32, i32), shape: Shape) -> AnyView<'_, Msg> {
+    Text::new(words)
+        .font(Font::ui_small())
+        .bold()
+        .foreground(Ink::White)
+        .padding_edges(Edges::HORIZONTAL, pad.0)
+        .padding_edges(Edges::VERTICAL, pad.1)
+        .background(shape, Ink::Black)
+        .boxed()
+}
+
+/// One digit of a time.
+fn digit(value: u32) -> AnyView<'static, Msg> {
+    SegmentDigits::new(value).digit_width(DIGIT).boxed()
+}
+
+/// Squares `pitch` apart, the first `done` filled: across for sessions, and
+/// down for the two dots between hours and minutes.
+fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<'static, Msg> {
+    Canvas::new(move |pen: &Pen, bounds: Rect| {
+        for at in 0..total {
+            let (right, below) = if down {
+                (0, (at + 1) * pitch)
+            } else {
+                (at * pitch, 0)
+            };
+            let square = Rect::new(bounds.x() + right, bounds.y() + below, side, side);
+            if at < done {
+                pen.fill(square, Shape::Rect, Ink::Black);
+            } else {
+                pen.stroke(square, Shape::Rect, 2, Ink::Black);
+            }
+        }
+    })
+    .sized(move |_| {
+        if down {
+            Size::new(side, DIGIT * 2)
+        } else {
+            Size::new(total * pitch, side)
+        }
+    })
+    .boxed()
+}
+
 /// The components at `depth`, each with the deeper lines under it.
-fn children(lines: &mut Lines<'_>, depth: usize, cards: &mut u32) -> Result<Vec<Node>, Refused> {
+fn children<'a>(
+    lines: &mut Lines<'a>,
+    depth: usize,
+    cards: &mut u8,
+) -> Result<Vec<AnyView<'a, Msg>>, Refused> {
     let mut made = Vec::new();
-    while let Some((at, line)) = lines.peek().copied() {
-        let rest = line.trim_start_matches(' ');
+    while let Some(line) = lines.peek() {
+        let indent = line.bytes().take_while(|&byte| byte == b' ').count();
+        let rest = line.get(indent..).unwrap_or_default();
         if rest.is_empty() {
-            lines.next();
+            lines.step();
             continue;
         }
-        if line.len() - rest.len() != depth {
+        if indent != depth {
             break;
         }
-        lines.next();
-        let (kind, said) = rest.split_once(' ').unwrap_or((rest, ""));
-        let refused = Refused::Line(at + 1);
+        let refused = Refused::Line(lines.line);
+        lines.step();
+        let (kind, said) = word(rest);
         made.push(match kind {
-            "v" | "h" => Node::Stack {
-                across: kind == "h",
-                gap: number(said).ok_or(refused)? as i32,
-                children: children(lines, depth + 1, cards)?,
-            },
+            "v" | "h" => {
+                let gap = number(said).ok_or(refused)? as i32;
+                let inside = children(lines, depth + 1, cards)?;
+                if kind == "v" {
+                    VStack::new(gap).extend(inside).boxed()
+                } else {
+                    HStack::new(gap)
+                        .align(Alignment::Center)
+                        .extend(inside)
+                        .boxed()
+                }
+            }
             "card" => {
                 *cards += 1;
                 if *cards > 1 {
                     return Err(refused);
                 }
-                Node::Card(said.into(), children(lines, depth + 1, cards)?)
+                let label = HStack::new(0)
+                    .extend([plate(said, (8, 4), Shape::Rect), Spacer::new().boxed()])
+                    .boxed();
+                let inside = VStack::new(8)
+                    .extend(children(lines, depth + 1, cards)?)
+                    .padding(12)
+                    .boxed();
+                VStack::new(0).extend([label, inside]).border(3).boxed()
             }
             "text" => {
-                let (style, words) = said.split_once(' ').ok_or(refused)?;
-                let style = match style {
-                    "body" => Style::Body,
-                    "bold" => Style::Bold,
-                    "small" => Style::Small,
+                let (style, words) = word(said);
+                let text = Text::new(words).wrap();
+                match style {
+                    "body" => text,
+                    "bold" => text.bold(),
+                    "small" => text.font(Font::ui_small()),
                     _ => return Err(refused),
-                };
-                Node::Text(style, words.into())
+                }
+                .boxed()
             }
             "digits" => {
                 let (hours, minutes) = pair(said).ok_or(refused)?;
-                Node::Digits(hours, minutes)
+                let tens = (hours >= 10).then(|| digit(hours / 10));
+                HStack::new(10)
+                    .extend(tens.into_iter().chain([
+                        digit(hours % 10),
+                        squares(2, 2, DOT, DIGIT * 2 / 3 - DOT / 2, true),
+                        digit(minutes / 10 % 10),
+                        digit(minutes % 10),
+                    ]))
+                    .boxed()
             }
             "squares" => match pair(said) {
-                Some((done, total)) if total <= MAX_SQUARES => Node::Squares(done, total),
+                Some((done, total)) if total <= MAX_SQUARES => squares(
+                    done as i32,
+                    total as i32,
+                    SQUARE,
+                    SQUARE + SQUARE_GAP,
+                    false,
+                ),
                 _ => return Err(refused),
             },
-            "pill" => {
-                let (kind, label) = said.split_once(' ').ok_or(refused)?;
-                let filled = match kind {
-                    "fill" => true,
-                    "line" => false,
-                    _ => return Err(refused),
-                };
-                Node::Pill {
-                    filled,
-                    label: label.into(),
-                }
-            }
-            "rule" => Node::Rule,
-            "spacer" => Node::Spacer,
+            "pill" => match word(said) {
+                ("fill", label) => plate(label, (10, 4), Shape::Capsule),
+                ("line", label) => Text::new(label)
+                    .font(Font::ui_small())
+                    .bold()
+                    .padding_edges(Edges::HORIZONTAL, 10)
+                    .padding_edges(Edges::VERTICAL, 4)
+                    .border(2)
+                    .boxed(),
+                _ => return Err(refused),
+            },
+            "rule" => Divider::new().boxed(),
+            "spacer" => Spacer::new().boxed(),
             _ => return Err(refused),
         });
     }
     Ok(made)
+}
+
+/// The band's name and the views of a description.
+///
+/// # Errors
+///
+/// [`Refused::Version`] unless the first line is this app's version, and
+/// [`Refused::Line`] for a missing band, a component it does not know, or a
+/// second card.
+pub fn read(text: &str) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
+    let mut lines = Lines {
+        text,
+        at: 0,
+        line: 1,
+    };
+    if lines.peek() != Some(VERSION) {
+        return Err(Refused::Version);
+    }
+    lines.step();
+    let band = lines
+        .peek()
+        .and_then(|line| line.strip_prefix("band "))
+        .ok_or(Refused::Line(2))?;
+    lines.step();
+    let views = children(&mut lines, 0, &mut 0)?;
+    match lines.peek() {
+        Some(_) => Err(Refused::Line(lines.line)),
+        None => Ok((band, views)),
+    }
 }

@@ -57,7 +57,7 @@ Each answers an open question in the spec, or a choice the spec left to the plan
 | Where does `as of` get its time? | The host adds the time to each answer. The app shows it and leaves it out when it compares two answers | The reader's clock can be unset. The host's time is the one the owner trusts |
 | What does a kept screen say before the host has answered? | `Kept screen` in the corner, with no time | The kept time could be from another day, and a bare time would read as today |
 | Does the app still read version 1? | No. The host writes version 2 only, and the app reads version 2 only | Two parsers do not fit. An older app already refuses with its update screen |
-| What leaves the app to make room? | In this order: the progress bar and the title style, which the design does not use. Then the four full-page problem screens become one. Then, only if the owner agrees, the picture fallback | See [the measurements](./spec.md#measured-in-a-throwaway-build-2026-12-21) |
+| What leaves the app to make room? | Nothing the owner would miss. The toolkit's navigation screen, its empty-state page, and the tree between a description and its views are gone. The picture fallback stays | See [the measurements](./spec.md#measured-in-a-throwaway-build-2026-12-21) |
 | Keys only: how to refresh? | Confirm refreshes, as today. No screen in this plan has a control | The question returns with spec 002's controls |
 | Grays in the sleep frame? | Only inside pictures | The spec says so |
 | Artwork on the sleep frame of Now Playing? | Kept when the caller sends it, placed as the design shows. The app shows none in this pass | The host already draws it. Taking it away would lose something built |
@@ -89,6 +89,14 @@ Measured: the list above, and the app itself after section D0 of the tasks (2026
 That build reads version 2 only and draws every component, with a full-width band and the card's corner label. Nothing was cut beyond version 1's unused components: the problem screens and the picture fallback are still there. The corner's states are not in it yet.
 
 After section D1, with the corner's four states and the two-step refresh: the app asks for 60,256 bytes, 1,184 spare, with code at 48,848 bytes. The corner first cost 2,300 bytes and put the app over the ceiling. A search for a string inside a string and the standard number parser were most of it, and a byte scan and a four-digit parser took their place. Heap and stack peaks did not move.
+
+After section D1b, which rebuilt the app around three changes: the app asks for 50,816 bytes, 10,624 spare, with code at 39,828 bytes and a heap peak of 4,360 bytes.
+
+- The screen is no longer wrapped in the toolkit's navigation screen. A single screen that is never pushed uses none of its bar, and the wrapper cost about 4,400 bytes. The band now runs from edge to edge. Leaving the app is the Back key or the system's edge swipe, which the toolkit's input layer handles with or without the wrapper.
+- A description is read straight into views. There is no tree in between, and lines are found a byte at a time.
+- A problem is drawn with the same parts as any screen, in place of the toolkit's empty-state page and its button.
+
+A throwaway build of this structure with a button, a two-tap confirm, and a signed press asked for 56,240 bytes. The same build with compressed instructions asked for 42,160, but a reader refuses such an app unless its firmware is built with `DVM_RVC=1`, which the `feat/dessen-apps` branch of CrossPoint did not set on 2026-12-21. The app stays uncompressed.
 
 Also seen in the test runner: the toolkit keeps the room of its bar above the band when the bar's title and rule are hidden, because the Back button and the network sign live there. A text longer than the panel runs off the bottom, so the host must keep to the line limits of the design.
 

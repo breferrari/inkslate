@@ -1,5 +1,5 @@
-button 185,468 110x50 | Retry
-text 210,476 60x34 | Retry
-text 145,342 189x34 | Screen Not Read
-text 35,388 409x34 | The host sent a component this app
-text 152,422 175x34 | does not know.
+text 16,10 108x34 | INKSLATE
+text 26,74 99x18 | Screen Not Read
+text 16,196 199x18 | Tap or press Confirm to try again.
+text 16,112 409x34 | The host sent a component this app
+text 16,146 175x34 | does not know.

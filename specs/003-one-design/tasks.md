@@ -38,6 +38,21 @@ Before a commit, the checks in `AGENTS.md` pass: the four host commands, and fro
 
 ---
 
+## D1b — Make room
+
+**Goal:** The same screens in far less memory, so that spec 002's signed actions can fit on every board.
+
+Added on 2026-12-21, after a throwaway build showed that a signed press did not fit beside the app as D0 and D1 left it.
+
+- [x] T118 In `apps/dock/src/screen.rs`, return the screen's own stack from `body` in place of the toolkit's `NavigationScreen`, with the band from edge to edge and a 16-pixel margin around what is under it
+- [x] T119 In `apps/dock/src/describe.rs`, read a description straight into views, with no tree kept, finding lines and words a byte at a time. The refusals of T082 hold
+- [x] T120 In `apps/dock/src/screen.rs`, draw each problem with the band, a label, its reason, and how to try again, in place of the toolkit's empty-state page and button. A problem screen's corner is empty unless the host is being asked
+- [x] T121 Run the app's three checks, open every reference screen that changed, and record the memory numbers in `specs/003-one-design/plan.md`
+
+**Checkpoint:** 16 walks pass, and the app asks for 50,816 of 61,440 bytes.
+
+---
+
 ## D2 — The host describes the design
 
 **Goal:** The host serves version 2 for the four layouts, with nothing in it that goes stale.
@@ -113,7 +128,7 @@ These tasks need the owner's reader, the host running, and Funnel on. Ask before
 ## Dependencies
 
 - D0 blocks everything. Its stop rule is the plan's first assumption.
-- D1 needs D0. D2 needs only the contract, and may run beside D1, but T097 needs both.
+- D1 needs D0, and D1b needs D1. D2 needs only the contract, and may run beside D1, but T097 needs both.
 - D3 needs D1 and D2.
 - D4 needs the owner's word at the D3 checkpoint. T103 blocks T104 to T108, which touch different files and may run in parallel.
 - D5 needs D4. D6 needs D5, except T114, which needs nothing.

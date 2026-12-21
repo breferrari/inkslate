@@ -1,5 +1,5 @@
-button 185,468 110x50 | Retry
-text 210,476 60x34 | Retry
-text 36,388 407x34 | The host describes screens this app
-text 150,342 180x34 | Update Needed
-text 168,422 143x34 | cannot read.
+text 16,10 108x34 | INKSLATE
+text 16,196 199x18 | Tap or press Confirm to try again.
+text 16,112 407x34 | The host describes screens this app
+text 26,74 95x18 | Update Needed
+text 16,146 143x34 | cannot read.

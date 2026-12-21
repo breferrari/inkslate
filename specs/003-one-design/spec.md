@@ -192,7 +192,7 @@ What it shows:
 - **The runtime is not the limit.** It has SHA-256, a POST with a body, and a place for keys. The toolkit's share of the app's memory is.
 - **The design does not depend on the toolkit.** One type size, no grays, and fast refreshes are the firmware's limits. A band, a card, digits, squares, and pills are rectangles and text, which the runtime's own calls draw.
 
-So the app's toolkit is a choice to make before spec 002's signed actions are planned: keep it and stay display-only, or draw with the runtime's calls. The host's side of this spec is the same either way.
+That was the app as tasks T082 to T090 left it. Section D1b of the tasks then rebuilt it on the same toolkit in 50,816 bytes, and a throwaway build of that structure with a signed press asked for 56,240. So the toolkit stays, and signed presses fit on every board. The numbers are in [the plan](./plan.md#what-is-measured-and-what-is-assumed).
 
 ## Open questions
 

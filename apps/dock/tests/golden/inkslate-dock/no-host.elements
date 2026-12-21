@@ -1,4 +1,4 @@
-button 184,451 110x50 | Retry
-text 136,359 206x34 | Host Not Reached
-text 209,459 60x34 | Retry
-text 99,405 281x34 | The host did not answer.
+text 26,74 109x18 | Host Not Reached
+text 16,10 108x34 | INKSLATE
+text 16,162 199x18 | Tap or press Confirm to try again.
+text 16,112 281x34 | The host did not answer.

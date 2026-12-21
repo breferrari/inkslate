@@ -1,14 +1,14 @@
-text 433,463 31x18 | 13:05
-text 433,324 31x18 | 13:52
-text 421,186 31x18 | 14:10
-text 26,80 138x34 | AGENT FEED
-text 16,354 415x34 | Job 1842 finished in 6 min. All checks
-text 24,144 43x18 | LATEST
-text 28,220 416x34 | Tag v0.1.0 published. Changelog and
-text 16,493 363x34 | Two threads need a reply today.
-text 392,88 62x18 | as of 13:42
-text 28,254 246x34 | binaries are attached.
-text 16,316 105x34 | ci-runner
-text 16,455 64x34 | inbox
-text 16,388 87x34 | passed.
-text 28,178 159x34 | release-watch
+text 433,393 31x18 | 13:05
+text 433,254 31x18 | 13:52
+text 421,116 31x18 | 14:10
+text 16,10 138x34 | AGENT FEED
+text 16,284 415x34 | Job 1842 finished in 6 min. All checks
+text 24,74 43x18 | LATEST
+text 28,150 416x34 | Tag v0.1.0 published. Changelog and
+text 16,423 363x34 | Two threads need a reply today.
+text 402,18 62x18 | as of 13:42
+text 28,184 246x34 | binaries are attached.
+text 16,246 105x34 | ci-runner
+text 16,385 64x34 | inbox
+text 16,318 87x34 | passed.
+text 28,108 159x34 | release-watch

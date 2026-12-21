@@ -1,4 +1,4 @@
-button 185,451 110x50 | Retry
-text 210,459 60x34 | Retry
-text 31,405 418x34 | The host refused this reader's token.
-text 155,359 169x34 | Token Refused
+text 16,10 108x34 | INKSLATE
+text 16,162 199x18 | Tap or press Confirm to try again.
+text 16,112 418x34 | The host refused this reader's token.
+text 26,74 88x18 | Token Refused

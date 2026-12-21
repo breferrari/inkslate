@@ -1,5 +1,5 @@
-button 185,468 110x50 | Retry
-text 170,342 139x34 | Gray Picture
-text 210,476 60x34 | Retry
-text 20,388 439x34 | This app shows 1-bit pictures only. The
-text 54,422 372x34 | sleep screen still shows this one.
+text 26,74 73x18 | Gray Picture
+text 16,10 108x34 | INKSLATE
+text 16,196 199x18 | Tap or press Confirm to try again.
+text 16,112 439x34 | This app shows 1-bit pictures only. The
+text 16,146 372x34 | sleep screen still shows this one.

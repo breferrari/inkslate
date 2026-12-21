@@ -1,4 +1,4 @@
-button 184,451 110x50 | Retry
-text 172,359 135x34 | No Host Set
-text 39,405 401x34 | Put the dock file in the app's folder.
-text 209,459 60x34 | Retry
+text 16,10 108x34 | INKSLATE
+text 26,74 72x18 | No Host Set
+text 16,112 401x34 | Put the dock file in the app's folder.
+text 16,162 199x18 | Tap or press Confirm to try again.
