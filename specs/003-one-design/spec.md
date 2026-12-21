@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-one-design`  
 **Created**: 2026-12-21  
-**Status**: Draft. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. Two of three checks are answered from the firmware's source and one waits for a reader (see [Before the plan](#before-the-plan)). There is no `plan.md` or `tasks.md` yet, and nothing here is built.  
+**Status**: Draft. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. Two of three checks are answered from the firmware's source and one waits for a reader (see [Before the plan](#before-the-plan)). [`plan.md`](./plan.md) is drafted and waits for the owner. There is no `tasks.md` yet, and nothing here is built.  
 **Input**: The described screens of [`002-live-dock`](../002-live-dock/spec.md) drew correctly on a reader and looked nothing like the frame layouts of [`001-smart-dock-mvp`](../001-smart-dock-mvp/spec.md). The owner wants one look for the dock, awake and asleep.
 
 ## Why this spec?

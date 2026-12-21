@@ -111,6 +111,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) | Phase 2 live dock specification (draft) |
 | [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) | Plan for its first increment, described screens |
 | [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame (draft) |
+| [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) | Its plan (draft) |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |
 | [`AGENTS.md`](AGENTS.md) | Contributor workflow and Spec Kit commands |
 

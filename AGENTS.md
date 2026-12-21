@@ -24,7 +24,8 @@ Read these before specifying, planning, or implementing:
 - [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — MVP task list
 - [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) — Phase 2 live dock specification (draft)
 - [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) — plan for its first increment, described screens
-- [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame (draft, no plan yet)
+- [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame (draft)
+- [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) — its plan (draft, not approved)
 
 ## Spec Kit workflow
 
