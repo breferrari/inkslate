@@ -10,7 +10,7 @@ The full rationale is in [`docs/decisions.md`](docs/decisions.md). Phases 0–1 
 
 ## Current status
 
-The repository is at the spec-and-architecture baseline. The host stack is locked to Rust: one self-contained binary for macOS, Linux, Raspberry Pi, and Windows, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
+The Phase 0–1 host is built: device registry, renderer, frame listener, playlists, CLI, and the MCP endpoint. One Xteink X4 Pro has pulled and shown all five layouts over Funnel. The open work is in the [task list](specs/001-smart-dock-mvp/tasks.md): tests on other networks and other readers, and timing and ghosting checks. The host stack is Rust: one self-contained binary for macOS, Linux, Raspberry Pi, and Windows, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
@@ -30,7 +30,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 **Host stack:** Rust, in one Cargo workspace. The crates are listed in the [plan](specs/001-smart-dock-mvp/plan.md#host-stack). `T010` scaffolds the workspace before the device CLI and M2.
 
-**Step 0 — hardware spike (passed on an X4 Pro, 2026-12-21; gray values still unmeasured):**
+**Step 0 — hardware spike (passed on an X4 Pro, 2026-12-21; grays measured from a phone photo, not yet in even light):**
 
 Three hardware checks come before renderer work: same-sleep display of a newly downloaded `/sleep.bmp`, the 2-bit fast path with the gray-level model, and the plugin pull over Tailscale Funnel on HTTPS 443. The checks are tasks `T000a`–`T000c` in [`tasks.md`](specs/001-smart-dock-mvp/tasks.md#step-0--hardware-spike).
 
