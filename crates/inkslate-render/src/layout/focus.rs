@@ -23,6 +23,23 @@ pub struct FocusPayload {
     /// What comes after this session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
+    /// When the session started, as `HH:MM` on a 24-hour clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts: Option<String>,
+    /// When the session ends, as `HH:MM` on a 24-hour clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends: Option<String>,
+}
+
+/// The hours and minutes of an `HH:MM` time on a 24-hour clock.
+pub(crate) fn clock_time(said: &str) -> Option<(u32, u32)> {
+    let (hours, minutes) = said.split_once(':')?;
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if !(1..=2).contains(&hours.len()) || minutes.len() != 2 || !digits(hours) || !digits(minutes) {
+        return None;
+    }
+    let (hours, minutes) = (hours.parse().ok()?, minutes.parse().ok()?);
+    (hours < 24 && minutes < 60).then_some((hours, minutes))
 }
 
 /// How many sessions are finished, out of how many.
@@ -41,8 +58,18 @@ impl FocusPayload {
     /// # Errors
     ///
     /// [`Error::Payload`] when `sessions` has more done than planned, none
-    /// planned, or more than [`MAX_SESSIONS`] planned.
+    /// planned, or more than [`MAX_SESSIONS`] planned, and when `starts` or
+    /// `ends` is not an `HH:MM` time.
     pub fn validate(&self) -> Result<()> {
+        for (name, time) in [("starts", &self.starts), ("ends", &self.ends)] {
+            if let Some(time) = time
+                && clock_time(time).is_none()
+            {
+                return Err(Error::Payload(format!(
+                    "focus {name} must be HH:MM on a 24-hour clock, got {time:?}"
+                )));
+            }
+        }
         match self.sessions {
             Some(Sessions { done, total })
                 if total == 0 || total > MAX_SESSIONS || done > total =>

@@ -236,7 +236,7 @@ Shared render result:
 }
 ```
 
-`sessions` and `next` are optional. When `sessions` is given, the renderer draws one square per planned session, at most eight, filled when done.
+`sessions` and `next` are optional. So are `starts` and `ends`, each `HH:MM` on a 24-hour clock, which [spec 003](../003-one-design/spec.md) added: the description of the screen shows `ends` in large digits, and the sleep frame does not draw either yet. When `sessions` is given, the renderer draws one square per planned session, at most eight, filled when done.
 
 **`agent_feed`**
 

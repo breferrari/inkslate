@@ -274,7 +274,7 @@ Device and token management is CLI-only: `inkslate device add`, `inkslate device
 ### Layout payloads
 
 - `command`: `{ "up_next": { "title", "detail" }, "feeds": [{ "name", "detail", "badge" }] }` with at most three feeds. The renderer draws the stamp once.
-- `focus`: `{ "session", "target", "progress" }`.
+- `focus`: `{ "session", "target", "progress" }`, with optional `sessions`, `next`, `starts`, and `ends`. The two times are `HH:MM` on a 24-hour clock, added by [spec 003](../003-one-design/spec.md).
 - `agent_feed`: `{ "items": [{ "sender", "timestamp", "summary" }] }`.
 - `media`: `{ "title", "artist", "album", "source", "artwork_base64"?, "artwork_path"?, "progress_sec", "duration_sec", "is_playing" }`. A host script pushes this on track change. The Phase 1 snapshot shows `LAST PLAYED` without a progress bar. The reader displays that frame on its next `sleep.enter`.
 

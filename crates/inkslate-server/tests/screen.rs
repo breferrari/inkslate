@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
 use http_body_util::BodyExt;
 use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry, PullOutcome};
-use inkslate_render::{FocusPayload, Layout, Output};
+use inkslate_render::{FocusPayload, Layout, MAX_DESCRIPTION_BYTES, Output};
 use inkslate_server::{Dock, ImageRequest, PlaylistRequest, PullConfig, pull_router};
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -63,6 +63,8 @@ impl Host {
             progress: String::new(),
             sessions: None,
             next: None,
+            starts: None,
+            ends: Some("14:35".into()),
         };
         self.dock
             .set_layout(None, Layout::Focus(payload), Output::default())
@@ -100,8 +102,9 @@ fn layout_writes_description() {
     assert_eq!(host.stored(), None);
     host.set_focus();
     let stored = host.stored().unwrap();
-    assert!(stored.starts_with("inkslate 1\ntitle Focus\n"));
-    assert!(stored.contains(" text title Write tests\n"));
+    assert!(stored.starts_with("inkslate 2\nband FOCUS\n"));
+    assert!(stored.contains("text bold Write tests\ntext small ENDS AT\ndigits 14 35\n"));
+    assert!(!stored.contains("\nnow "));
 }
 
 #[test]
@@ -150,7 +153,37 @@ async fn serves_description() {
     let headers = response.headers();
     assert_eq!(headers["content-type"], "text/plain; charset=utf-8");
     assert_eq!(headers["cache-control"], "no-store");
-    assert_eq!(text(response).await, host.stored().unwrap());
+    let served = text(response).await;
+    let (described, answered) = served.split_at(served.len() - "now 00:00\n".len());
+    assert_eq!(described, host.stored().unwrap());
+    let time = answered.strip_prefix("now ").unwrap().trim_end();
+    assert_eq!(time.len(), 5);
+    assert!(
+        time.bytes()
+            .enumerate()
+            .all(|(at, byte)| (at == 2) == (byte == b':'))
+    );
+}
+
+#[tokio::test]
+async fn served_within_limit() {
+    let host = Host::new();
+    let long = "long ".repeat(200);
+    let payload = FocusPayload {
+        session: long.clone(),
+        target: long.clone(),
+        progress: long.clone(),
+        sessions: None,
+        next: Some(long),
+        starts: None,
+        ends: Some("14:35".into()),
+    };
+    host.dock
+        .set_layout(None, Layout::Focus(payload), Output::default())
+        .unwrap();
+    let served = text(host.get(SCREEN, Some(&host.token)).await).await;
+    assert!(served.len() <= MAX_DESCRIPTION_BYTES);
+    assert!(served.contains("\nnow "));
 }
 
 #[tokio::test]

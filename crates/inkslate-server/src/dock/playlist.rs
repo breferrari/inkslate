@@ -124,9 +124,9 @@ impl Entry {
         }
     }
 
-    fn screen(&self, stamp: &str) -> Option<String> {
+    fn screen(&self) -> Option<String> {
         match self {
-            Self::Layout { content } => Some(describe(content, stamp)),
+            Self::Layout { content } => Some(describe(content)),
             Self::Image(_) => None,
         }
     }
@@ -219,7 +219,7 @@ impl Dock {
         self.save(device, &state)?;
         if let Some(frame) = first {
             let show_stamp = shows_stamp(&state.entries[0]);
-            let screen = state.entries[0].screen(&state.stamp);
+            let screen = state.entries[0].screen();
             self.publish(
                 device,
                 &frame,
@@ -339,7 +339,7 @@ impl Dock {
             entry.name(),
             &state.set_at,
             shows_stamp(entry),
-            entry.screen(&state.stamp).as_deref(),
+            entry.screen().as_deref(),
         )?;
         Ok((state, meta))
     }

@@ -27,6 +27,11 @@ pub(crate) fn is_due(at: &str) -> bool {
         .map_or(true, |at| at <= Timestamp::now())
 }
 
+/// `HH:MM` in the host's timezone, for the time a description was served.
+pub(crate) fn answer_time() -> String {
+    Zoned::now().strftime("%H:%M").to_string()
+}
+
 /// `HH:MM:SS` in the host's timezone, for log lines.
 pub(crate) fn log_time() -> String {
     Zoned::now().strftime("%H:%M:%S").to_string()

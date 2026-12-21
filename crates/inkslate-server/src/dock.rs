@@ -148,8 +148,8 @@ pub(crate) enum ServedScreen {
 }
 
 /// The description of a layout, as the reader fetches it.
-pub(crate) fn describe(layout: &Layout, stamp: &str) -> String {
-    Description::of(layout, Some(stamp)).to_text()
+pub(crate) fn describe(layout: &Layout) -> String {
+    Description::of(layout).to_text()
 }
 
 /// A frame as the pull listener serves it.
@@ -208,7 +208,7 @@ impl Dock {
         let now = clock::now();
         let frame = self.render_layout(device, &layout, &now.stamp, output)?;
         self.drop_playlist(device)?;
-        let screen = describe(&layout, &now.stamp);
+        let screen = describe(&layout);
         self.publish(device, &frame, layout.name(), &now.utc, true, Some(&screen))
     }
 
@@ -372,7 +372,11 @@ impl Dock {
             hash: sha256_hex(text.as_bytes()),
         };
         let _ = self.data.write_pull(&device.id, &record);
-        Ok(ServedScreen::Text(text))
+        Ok(ServedScreen::Text(format!(
+            "{text}now {}
+",
+            clock::answer_time()
+        )))
     }
 
     /// The frame for the reader named `device_id`, if `token` is its pull

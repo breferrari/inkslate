@@ -17,6 +17,8 @@ fn focus() -> FocusPayload {
         progress: "2 of 4".into(),
         sessions: Some(Sessions { done: 2, total: 4 }),
         next: Some("panel calibration notes".into()),
+        starts: None,
+        ends: None,
     }
 }
 
@@ -172,6 +174,29 @@ fn focus_bad_sessions_rejected() {
         let error = payload.validate().unwrap_err();
         assert!(matches!(error, Error::Payload(_)), "{done} of {total}");
     }
+}
+
+#[test]
+fn focus_times_checked() {
+    for time in ["14:35", "9:05", "00:00", "23:59"] {
+        let mut payload = focus();
+        payload.starts = Some(time.into());
+        payload.ends = Some(time.into());
+        assert!(payload.validate().is_ok(), "{time}");
+    }
+    for time in ["24:00", "12:60", "12:5", "1235", "12:35 ", "+1:05", ""] {
+        let mut payload = focus();
+        payload.ends = Some(time.into());
+        let error = payload.validate().unwrap_err();
+        assert!(matches!(error, Error::Payload(_)), "{time}");
+    }
+}
+
+#[test]
+fn focus_without_times_accepted() {
+    let payload: FocusPayload =
+        serde_json::from_str(r#"{"session":"Deep work","target":"Write tests"}"#).unwrap();
+    assert_eq!((payload.starts, payload.ends), (None, None));
 }
 
 #[test]

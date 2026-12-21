@@ -1,13 +1,17 @@
 use std::fmt::Write as _;
 
 use crate::Layout;
-use crate::layout::{AgentFeedPayload, CommandPayload, FocusPayload, MediaPayload};
+use crate::layout::{AgentFeedPayload, CommandPayload, FocusPayload, MediaPayload, clock_time};
 
 /// The first line of a description: the format's name and version.
-pub const DESCRIPTION_VERSION: &str = "inkslate 1";
+pub const DESCRIPTION_VERSION: &str = "inkslate 2";
 
-/// The most bytes a description holds.
+/// The most bytes a served description holds.
 pub const MAX_DESCRIPTION_BYTES: usize = 1024;
+
+/// The room kept for the answer time a server adds: `now HH:MM` and its
+/// line end.
+const ANSWER_TIME_BYTES: usize = 10;
 
 /// The most bytes one text or label holds.
 const MAX_WORDS_BYTES: usize = 240;
@@ -18,8 +22,6 @@ const MIN_WORDS_BYTES: usize = 15;
 /// How a text is set on the reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextRole {
-    /// The screen's headline.
-    Title,
     /// Ordinary text.
     Body,
     /// Ordinary text, in bold.
@@ -31,12 +33,20 @@ pub enum TextRole {
 impl TextRole {
     fn name(self) -> &'static str {
         match self {
-            TextRole::Title => "title",
             TextRole::Body => "body",
             TextRole::Bold => "bold",
             TextRole::Small => "small",
         }
     }
+}
+
+/// How a pill is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PillKind {
+    /// Filled with ink: what needs a look.
+    Fill,
+    /// Outlined.
+    Line,
 }
 
 /// One part of a described screen.
@@ -46,49 +56,52 @@ pub enum Component {
     Column(u32, Vec<Component>),
     /// Children side by side, this many pixels apart.
     Row(u32, Vec<Component>),
-    /// Children in an outlined box.
-    Card(Vec<Component>),
+    /// Children in a heavy outline, under this label. A description holds
+    /// one at most.
+    Card(String, Vec<Component>),
     /// Wrapped text.
     Text(TextRole, String),
+    /// A time in large digits: hours, then minutes.
+    Digits(u32, u32),
+    /// Squares in a row: how many are filled, of how many.
+    Squares(u32, u32),
+    /// A short label in a capsule.
+    Pill(PillKind, String),
     /// A line across.
     Rule,
     /// The room that is left in a stack.
     Spacer,
-    /// A short label on a plaque.
-    Badge(String),
-    /// A bar filled to the first number of the second.
-    Progress(u32, u32),
-    /// A button and the action it names. The action holds no space.
-    Button(String, String),
 }
 
 /// A screen as the reader app lays it out, in place of a finished frame.
 ///
-/// Its text form is the screen description contract, version 1.
+/// Its text form is the screen description contract, version 2, without the
+/// answer time a server adds as the last line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Description {
-    /// The name the reader shows in its bar.
-    pub title: String,
+    /// The name in the band across the top.
+    pub band: String,
     /// The screen's parts, top to bottom.
     pub parts: Vec<Component>,
 }
 
 impl Description {
-    /// Describes a layout, with its payload-age stamp when there is one.
+    /// Describes a layout.
     ///
-    /// To fit [`MAX_DESCRIPTION_BYTES`], items are dropped from the end of the
-    /// layout's list, and then every text is cut shorter.
+    /// To leave room for the answer time within [`MAX_DESCRIPTION_BYTES`],
+    /// items are dropped from the end of the layout's list, and then every
+    /// text is cut shorter.
     #[must_use]
-    pub fn of(layout: &Layout, stamp: Option<&str>) -> Description {
+    pub fn of(layout: &Layout) -> Description {
         let mut layout = layout.clone();
         let mut most = MAX_WORDS_BYTES;
         loop {
             let mut described = Description {
-                title: title(&layout).to_owned(),
-                parts: parts(&layout, stamp),
+                band: band(&layout).to_owned(),
+                parts: parts(&layout),
             };
             described.parts.iter_mut().for_each(|part| cut(part, most));
-            if described.to_text().len() <= MAX_DESCRIPTION_BYTES {
+            if described.to_text().len() + ANSWER_TIME_BYTES <= MAX_DESCRIPTION_BYTES {
                 return described;
             }
             if !shorten(&mut layout) {
@@ -100,13 +113,11 @@ impl Description {
         }
     }
 
-    /// The description as the reader fetches it.
+    /// The description as it is stored.
     #[must_use]
     pub fn to_text(&self) -> String {
-        let mut text = format!("{DESCRIPTION_VERSION}\n");
-        if let Some(title) = words(&self.title) {
-            let _ = writeln!(text, "title {title}");
-        }
+        let band = words(&self.band).unwrap_or_default();
+        let mut text = format!("{DESCRIPTION_VERSION}\nband {band}\n");
         for part in &self.parts {
             write_component(&mut text, part, 0);
         }
@@ -125,13 +136,32 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
             let _ = writeln!(text, "{indent}h {gap}");
             children
         }
-        Component::Card(children) => {
-            let _ = writeln!(text, "{indent}card");
+        Component::Card(label, children) => {
+            let label = words(label).unwrap_or_default();
+            let _ = writeln!(text, "{indent}card {label}");
             children
         }
         Component::Text(role, said) => {
             if let Some(said) = words(said) {
                 let _ = writeln!(text, "{indent}text {} {said}", role.name());
+            }
+            return;
+        }
+        Component::Digits(hours, minutes) => {
+            let _ = writeln!(text, "{indent}digits {hours} {minutes}");
+            return;
+        }
+        Component::Squares(done, total) => {
+            let _ = writeln!(text, "{indent}squares {done} {total}");
+            return;
+        }
+        Component::Pill(kind, label) => {
+            let kind = match kind {
+                PillKind::Fill => "fill",
+                PillKind::Line => "line",
+            };
+            if let Some(label) = words(label) {
+                let _ = writeln!(text, "{indent}pill {kind} {label}");
             }
             return;
         }
@@ -141,23 +171,6 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
         }
         Component::Spacer => {
             let _ = writeln!(text, "{indent}spacer");
-            return;
-        }
-        Component::Badge(label) => {
-            if let Some(label) = words(label) {
-                let _ = writeln!(text, "{indent}badge {label}");
-            }
-            return;
-        }
-        Component::Progress(done, total) => {
-            let _ = writeln!(text, "{indent}progress {done} {total}");
-            return;
-        }
-        Component::Button(action, label) => {
-            let action: String = action.split_whitespace().collect();
-            if let (Some(label), false) = (words(label), action.is_empty()) {
-                let _ = writeln!(text, "{indent}button {action} {label}");
-            }
             return;
         }
     };
@@ -170,8 +183,11 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
 /// within [`MAX_WORDS_BYTES`]. `None` when nothing is left to show.
 fn words(said: &str) -> Option<String> {
     let line = said.split_whitespace().collect::<Vec<_>>().join(" ");
-    // The font has no middle dot.
-    let mut line = line.replace(" · ", ", ").replace('·', "-");
+    // The font has no middle dot and no ellipsis.
+    let mut line = line
+        .replace(" · ", ", ")
+        .replace('·', "-")
+        .replace('…', "...");
     clip(&mut line, MAX_WORDS_BYTES);
     (!line.is_empty()).then_some(line)
 }
@@ -190,24 +206,24 @@ fn clip(line: &mut String, most: usize) {
 /// Cuts every text and label under `component` to `most` bytes.
 fn cut(component: &mut Component, most: usize) {
     match component {
-        Component::Column(_, children)
-        | Component::Row(_, children)
-        | Component::Card(children) => {
+        Component::Column(_, children) | Component::Row(_, children) => {
             children.iter_mut().for_each(|child| cut(child, most));
         }
-        Component::Text(_, said) | Component::Badge(said) | Component::Button(_, said) => {
-            clip(said, most);
+        Component::Card(label, children) => {
+            clip(label, most);
+            children.iter_mut().for_each(|child| cut(child, most));
         }
-        Component::Rule | Component::Spacer | Component::Progress(..) => {}
+        Component::Text(_, said) | Component::Pill(_, said) => clip(said, most),
+        Component::Rule | Component::Spacer | Component::Digits(..) | Component::Squares(..) => {}
     }
 }
 
-fn title(layout: &Layout) -> &'static str {
+fn band(layout: &Layout) -> &'static str {
     match layout {
-        Layout::Command(_) => "Command",
-        Layout::Focus(_) => "Focus",
-        Layout::AgentFeed(_) => "Agent Feed",
-        Layout::Media(_) => "Now Playing",
+        Layout::Command(_) => "COMMAND",
+        Layout::Focus(_) => "FOCUS",
+        Layout::AgentFeed(_) => "AGENT FEED",
+        Layout::Media(_) => "NOW PLAYING",
     }
 }
 
@@ -220,18 +236,13 @@ fn shorten(layout: &mut Layout) -> bool {
     }
 }
 
-fn parts(layout: &Layout, stamp: Option<&str>) -> Vec<Component> {
-    let mut parts = match layout {
+fn parts(layout: &Layout) -> Vec<Component> {
+    match layout {
         Layout::Command(payload) => command(payload),
         Layout::Focus(payload) => focus(payload),
         Layout::AgentFeed(payload) => agent_feed(payload),
         Layout::Media(payload) => media(payload),
-    };
-    if let Some(stamp) = stamp {
-        parts.push(Component::Spacer);
-        parts.push(small(stamp));
     }
-    vec![Component::Column(16, parts)]
 }
 
 fn text(role: TextRole, said: &str) -> Component {
@@ -242,82 +253,105 @@ fn small(said: &str) -> Component {
     text(TextRole::Small, said)
 }
 
-/// A name at the left edge and something at the right.
-fn heading(name: &str, trailing: Component) -> Component {
-    Component::Row(
+/// A name at the left edge and something at the right, over a line of
+/// detail.
+fn row(name: &str, trailing: Component, detail: Component) -> Component {
+    let heading = Component::Row(
         8,
         vec![text(TextRole::Bold, name), Component::Spacer, trailing],
-    )
+    );
+    Component::Column(4, vec![heading, detail])
+}
+
+/// `rows` with a rule between each two.
+fn ruled(rows: impl IntoIterator<Item = Component>) -> Vec<Component> {
+    let mut parts = Vec::new();
+    for row in rows {
+        if !parts.is_empty() {
+            parts.push(Component::Rule);
+        }
+        parts.push(row);
+    }
+    parts
 }
 
 fn command(payload: &CommandPayload) -> Vec<Component> {
     let mut parts = Vec::new();
     if let Some(up_next) = &payload.up_next {
-        parts.push(small("UP NEXT"));
-        parts.push(text(TextRole::Title, &up_next.title));
-        parts.push(text(TextRole::Body, &up_next.detail));
-        parts.push(Component::Rule);
+        parts.push(Component::Card(
+            "NEXT".into(),
+            vec![
+                text(TextRole::Bold, &up_next.title),
+                text(TextRole::Body, &up_next.detail),
+            ],
+        ));
     }
-    for feed in &payload.feeds {
-        parts.push(heading(&feed.name, Component::Badge(feed.badge.clone())));
-        parts.push(text(TextRole::Body, &feed.detail));
-    }
+    parts.extend(ruled(payload.feeds.iter().map(|feed| {
+        row(
+            &feed.name,
+            Component::Pill(PillKind::Line, feed.badge.clone()),
+            small(&feed.detail),
+        )
+    })));
     parts
 }
 
 fn focus(payload: &FocusPayload) -> Vec<Component> {
     let mut parts = vec![
         small(&payload.session),
-        text(TextRole::Title, &payload.target),
+        text(TextRole::Bold, &payload.target),
     ];
-    if let Some(sessions) = payload.sessions {
-        parts.push(Component::Progress(sessions.done, sessions.total));
+    match payload.sessions {
+        Some(sessions) => parts.push(Component::Squares(sessions.done, sessions.total)),
+        None => parts.push(small(&payload.progress)),
     }
-    parts.push(text(TextRole::Body, &payload.progress));
+    if let Some((hours, minutes)) = payload.ends.as_deref().and_then(clock_time) {
+        parts.push(small("ENDS AT"));
+        parts.push(Component::Digits(hours, minutes));
+    }
     if let Some(next) = &payload.next {
-        parts.push(Component::Rule);
-        parts.push(Component::Row(
-            12,
-            vec![text(TextRole::Bold, "Next"), text(TextRole::Body, next)],
+        parts.push(Component::Card(
+            "NEXT".into(),
+            vec![text(TextRole::Body, next)],
         ));
     }
     parts
 }
 
 fn agent_feed(payload: &AgentFeedPayload) -> Vec<Component> {
-    let mut parts = Vec::new();
-    for (index, item) in payload.items.iter().enumerate() {
-        let message = vec![
-            heading(&item.sender, small(&item.timestamp)),
+    let mut rows = payload.items.iter().map(|item| {
+        (
+            Component::Row(
+                8,
+                vec![
+                    text(TextRole::Bold, &item.sender),
+                    Component::Spacer,
+                    small(&item.timestamp),
+                ],
+            ),
             text(TextRole::Body, &item.summary),
-        ];
-        if index == 0 {
-            parts.push(Component::Card(message));
-        } else {
-            if index > 1 {
-                parts.push(Component::Rule);
-            }
-            parts.extend(message);
-        }
+        )
+    });
+    let mut parts = Vec::new();
+    if let Some((heading, message)) = rows.next() {
+        parts.push(Component::Card("LATEST".into(), vec![heading, message]));
     }
+    parts.extend(ruled(rows.map(|(heading, message)| {
+        Component::Column(4, vec![heading, message])
+    })));
     parts
 }
 
 fn media(payload: &MediaPayload) -> Vec<Component> {
     let mut parts = vec![
         small(&payload.source),
-        text(TextRole::Title, &payload.title),
+        text(TextRole::Bold, &payload.title),
         text(TextRole::Body, &payload.artist),
         small(&payload.album),
     ];
-    if let (Some(at), Some(length)) = (payload.progress_sec, payload.duration_sec)
-        && length > 0
-    {
-        parts.push(Component::Progress(at.min(length), length));
-    }
     match payload.is_playing {
-        Some(true) => parts.push(small("Playing")),
-        Some(false) => parts.push(small("Paused")),
+        Some(true) => parts.push(Component::Pill(PillKind::Line, "PLAYING".into())),
+        Some(false) => parts.push(Component::Pill(PillKind::Line, "PAUSED".into())),
         None => {}
     }
     parts
@@ -328,18 +362,20 @@ mod tests {
     use super::*;
     use crate::layout::{Feed, FeedItem, Sessions, UpNext};
 
-    fn text_of(layout: &Layout, stamp: Option<&str>) -> String {
-        Description::of(layout, stamp).to_text()
+    fn text_of(layout: &Layout) -> String {
+        Description::of(layout).to_text()
     }
 
-    fn focus_layout() -> Layout {
-        Layout::Focus(FocusPayload {
-            session: "FOCUS SESSION 3 / 4".into(),
+    fn focus_payload() -> FocusPayload {
+        FocusPayload {
+            session: "SESSION 3 OF 4".into(),
             target: "Live dock".into(),
             progress: "3 of 4 sessions".into(),
             sessions: Some(Sessions { done: 3, total: 4 }),
             next: Some("Record the demo".into()),
-        })
+            starts: Some("13:45".into()),
+            ends: Some("14:35".into()),
+        }
     }
 
     fn feed_layout(count: usize, summary: &str) -> Layout {
@@ -357,59 +393,103 @@ mod tests {
     #[test]
     fn components_nest() {
         let described = Description {
-            title: "Any".into(),
-            parts: vec![Component::Column(
-                4,
-                vec![
-                    Component::Card(vec![Component::Row(
+            band: "ANY".into(),
+            parts: vec![
+                Component::Card(
+                    "NEXT".into(),
+                    vec![Component::Row(
                         2,
-                        vec![Component::Badge("OK".into()), Component::Spacer],
-                    )]),
-                    Component::Rule,
-                    Component::Progress(1, 2),
-                    Component::Button("refresh".into(), "Try Again".into()),
-                ],
-            )],
+                        vec![
+                            Component::Pill(PillKind::Fill, "OK".into()),
+                            Component::Spacer,
+                        ],
+                    )],
+                ),
+                Component::Rule,
+                Component::Squares(1, 2),
+                Component::Digits(9, 5),
+            ],
         };
         assert_eq!(
             described.to_text(),
-            "inkslate 1\ntitle Any\nv 4\n card\n  h 2\n   badge OK\n   spacer\n rule\n progress 1 2\n button refresh Try Again\n"
+            "inkslate 2\nband ANY\ncard NEXT\n h 2\n  pill fill OK\n  spacer\nrule\nsquares 1 2\ndigits 9 5\n"
         );
     }
 
     #[test]
     fn focus_described() {
         assert_eq!(
-            text_of(&focus_layout(), Some("Dec 21 · 12:42")),
-            "inkslate 1\ntitle Focus\nv 16\n text small FOCUS SESSION 3 / 4\n text title Live dock\n progress 3 4\n text body 3 of 4 sessions\n rule\n h 12\n  text bold Next\n  text body Record the demo\n spacer\n text small Dec 21, 12:42\n"
+            text_of(&Layout::Focus(focus_payload())),
+            "inkslate 2\nband FOCUS\ntext small SESSION 3 OF 4\ntext bold Live dock\nsquares 3 4\ntext small ENDS AT\ndigits 14 35\ncard NEXT\n text body Record the demo\n"
+        );
+    }
+
+    #[test]
+    fn focus_without_times() {
+        let payload = FocusPayload {
+            sessions: None,
+            next: None,
+            ends: None,
+            ..focus_payload()
+        };
+        assert_eq!(
+            text_of(&Layout::Focus(payload)),
+            "inkslate 2\nband FOCUS\ntext small SESSION 3 OF 4\ntext bold Live dock\ntext small 3 of 4 sessions\n"
         );
     }
 
     #[test]
     fn command_described() {
+        let feed = |name: &str, badge: &str| Feed {
+            name: name.into(),
+            detail: "Job 1842 packing".into(),
+            badge: badge.into(),
+        };
         let layout = Layout::Command(CommandPayload {
             up_next: Some(UpNext {
                 title: "Release review".into(),
                 detail: "22:00, 25 min".into(),
             }),
+            feeds: vec![feed("ci-runner", "SYNC"), feed("inbox", "")],
+        });
+        assert_eq!(
+            text_of(&layout),
+            "inkslate 2\nband COMMAND\ncard NEXT\n text bold Release review\n text body 22:00, 25 min\nv 4\n h 8\n  text bold ci-runner\n  spacer\n  pill line SYNC\n text small Job 1842 packing\nrule\nv 4\n h 8\n  text bold inbox\n  spacer\n text small Job 1842 packing\n"
+        );
+    }
+
+    #[test]
+    fn command_without_next() {
+        let layout = Layout::Command(CommandPayload {
+            up_next: None,
             feeds: vec![Feed {
                 name: "ci-runner".into(),
-                detail: "Job 1842 packing".into(),
-                badge: "SYNC".into(),
+                detail: String::new(),
+                badge: "OK".into(),
             }],
         });
         assert_eq!(
-            text_of(&layout, None),
-            "inkslate 1\ntitle Command\nv 16\n text small UP NEXT\n text title Release review\n text body 22:00, 25 min\n rule\n h 8\n  text bold ci-runner\n  spacer\n  badge SYNC\n text body Job 1842 packing\n"
+            text_of(&layout),
+            "inkslate 2\nband COMMAND\nv 4\n h 8\n  text bold ci-runner\n  spacer\n  pill line OK\n"
         );
     }
 
     #[test]
     fn feed_described() {
         assert_eq!(
-            text_of(&feed_layout(3, "Done."), None),
-            "inkslate 1\ntitle Agent Feed\nv 16\n card\n  h 8\n   text bold agent-0\n   spacer\n   text small 14:10\n  text body Done.\n h 8\n  text bold agent-1\n  spacer\n  text small 14:10\n text body Done.\n rule\n h 8\n  text bold agent-2\n  spacer\n  text small 14:10\n text body Done.\n"
+            text_of(&feed_layout(3, "Done.")),
+            "inkslate 2\nband AGENT FEED\ncard LATEST\n h 8\n  text bold agent-0\n  spacer\n  text small 14:10\n text body Done.\nv 4\n h 8\n  text bold agent-1\n  spacer\n  text small 14:10\n text body Done.\nrule\nv 4\n h 8\n  text bold agent-2\n  spacer\n  text small 14:10\n text body Done.\n"
         );
+    }
+
+    #[test]
+    fn short_feeds() {
+        assert_eq!(
+            text_of(&feed_layout(0, "")),
+            "inkslate 2\nband AGENT FEED\n"
+        );
+        let one = text_of(&feed_layout(1, "Done."));
+        assert!(one.contains("card LATEST\n") && !one.contains("rule"));
     }
 
     #[test]
@@ -419,26 +499,26 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            text_of(&Layout::Media(media), None),
-            "inkslate 1\ntitle Now Playing\nv 16\n text small Apple Music\n text title Night Ferry\n text body Harbor Line\n text small Low Tide\n progress 30 120\n text small Paused\n"
+            text_of(&Layout::Media(media)),
+            "inkslate 2\nband NOW PLAYING\ntext small Apple Music\ntext bold Night Ferry\ntext body Harbor Line\ntext small Low Tide\npill line PAUSED\n"
         );
     }
 
     #[test]
     fn line_breaks_become_spaces() {
-        let text = text_of(&feed_layout(1, "one\ntwo\r\n  three"), None);
+        let text = text_of(&feed_layout(1, "one\ntwo\r\n  three"));
         assert!(text.contains(" text body one two three\n"));
     }
 
     #[test]
     fn empty_text_left_out() {
-        let text = text_of(&feed_layout(1, " \n "), None);
+        let text = text_of(&feed_layout(1, " \n "));
         assert!(!text.contains("text body"));
     }
 
     #[test]
     fn long_text_cut() {
-        let text = text_of(&feed_layout(1, &"é".repeat(400)), None);
+        let text = text_of(&feed_layout(1, &"é".repeat(400)));
         let line = text
             .lines()
             .find(|line| line.contains("text body"))
@@ -458,10 +538,9 @@ mod tests {
             up_next: None,
             feeds: feeds.into(),
         });
-        let text = text_of(&layout, Some("Dec 21 · 12:42"));
-        assert!(text.len() <= MAX_DESCRIPTION_BYTES);
+        let text = text_of(&layout);
+        assert!(text.len() + ANSWER_TIME_BYTES <= MAX_DESCRIPTION_BYTES);
         assert!(text.contains("first") && !text.contains("third"));
-        assert!(text.ends_with(" text small Dec 21, 12:42\n"));
     }
 
     #[test]
@@ -473,26 +552,35 @@ mod tests {
             progress: long.clone(),
             sessions: None,
             next: Some(long),
+            starts: None,
+            ends: None,
         });
-        let text = text_of(&layout, Some("Dec 21 · 12:42"));
-        assert!(text.len() <= MAX_DESCRIPTION_BYTES);
-        assert!(text.contains(" text title long long"));
+        let text = text_of(&layout);
+        assert!(text.len() + ANSWER_TIME_BYTES <= MAX_DESCRIPTION_BYTES);
+        assert!(text.contains("text bold long long"));
     }
 
     #[test]
-    fn middle_dot_replaced() {
-        let layout = feed_layout(1, "22:00 · 25 min, a·b");
-        let text = text_of(&layout, Some("Dec 21 · 12:42"));
-        assert!(text.contains(" text body 22:00, 25 min, a-b\n"));
-        assert!(text.contains(" text small Dec 21, 12:42\n"));
-        assert!(!text.contains('·'));
+    fn missing_glyphs_replaced() {
+        let text = text_of(&feed_layout(1, "22:00 · 25 min, a·b, more…"));
+        assert!(text.contains(" text body 22:00, 25 min, a-b, more...\n"));
+        assert!(!text.contains('·') && !text.contains('…'));
+    }
+
+    #[test]
+    fn nothing_counts_time() {
+        let media: MediaPayload =
+            serde_json::from_str(r#"{"title":"Night Ferry","progress_sec":30,"duration_sec":120}"#)
+                .unwrap();
+        let text = text_of(&Layout::Media(media));
+        assert!(!text.contains("30") && !text.contains("120"));
     }
 
     #[test]
     fn items_dropped_from_the_end() {
         let mut layout = feed_layout(2, "Done.");
         assert!(shorten(&mut layout));
-        assert!(!text_of(&layout, None).contains("agent-1"));
-        assert!(!shorten(&mut focus_layout()));
+        assert!(!text_of(&layout).contains("agent-1"));
+        assert!(!shorten(&mut Layout::Focus(focus_payload())));
     }
 }

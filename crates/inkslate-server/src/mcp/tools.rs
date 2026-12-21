@@ -29,7 +29,8 @@ pub(super) fn list() -> Value {
             "description": "Render a layout for a reader. It appears after the reader's next sleep \
                 and replaces the reader's playlist, if any. \
                 Payloads: command {up_next?: {title, detail}, feeds: [{name, detail, badge}] (max 3)}; \
-                focus {session, target, progress?, sessions?: {done, total}, next?}; \
+                focus {session, target, progress?, sessions?: {done, total}, next?, \
+                starts?, ends? (each HH:MM, 24-hour)}; \
                 agent_feed {items: [{sender, timestamp, summary}] (max 3)}; \
                 media {title, artist?, album?, source?, artwork_path? | artwork_base64?}.",
             "inputSchema": {

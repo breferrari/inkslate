@@ -95,6 +95,8 @@ fn samples() -> Result<[Layout; 4], Box<dyn Error>> {
             progress: "2 of 4".into(),
             sessions: Some(Sessions { done: 2, total: 4 }),
             next: Some("panel calibration notes".into()),
+            starts: Some("13:45".into()),
+            ends: Some("14:35".into()),
         }),
         Layout::AgentFeed(AgentFeedPayload {
             items: vec![

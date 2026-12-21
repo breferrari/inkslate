@@ -1,6 +1,6 @@
 # Contract: screen description, version 2
 
-The host describes a screen in this format. The reader app lays it out and draws it. Version 2 replaces [version 1](../../002-live-dock/contracts/screen-description.md). It is proposed with [the plan](../plan.md) and not built.
+The host describes a screen in this format. The reader app lays it out and draws it. Version 2 replaces [version 1](../../002-live-dock/contracts/screen-description.md). The host writes it and the reader app reads it. The two have not yet run together on a reader.
 
 ## Request and response
 

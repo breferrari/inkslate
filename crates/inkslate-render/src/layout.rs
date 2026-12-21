@@ -16,6 +16,7 @@ use painter::Painter;
 
 pub use agent_feed::{AgentFeedPayload, FeedItem, MAX_ITEMS};
 pub use command::{CommandPayload, Feed, MAX_FEEDS, UpNext};
+pub(crate) use focus::clock_time;
 pub use focus::{FocusPayload, MAX_SESSIONS, Sessions};
 pub use image::{ImageContent, Presentation};
 pub use media::MediaPayload;
