@@ -152,6 +152,15 @@ head -c -69 screen | openssl dgst -sha256 -hmac <the 64 characters>
 
 That secret is in the repository on purpose, and is used by no host.
 
+To make them all again after the host's pages change, [`tests/fixtures/make.py`](tests/fixtures/make.py) runs a host in a data directory of its own and writes what it serves:
+
+```bash
+cargo build -p inkslate-cli                       # from the repository root
+python apps/dock/tests/fixtures/make.py target/debug/inkslate <a new folder> apps/dock/tests/fixtures
+```
+
+The pages carry the time they were served, so `dsn test` then fails on the walks that show them. Open each new reference screen before `dsn test --update` keeps it.
+
 ## Build and install
 
 ```bash
