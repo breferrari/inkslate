@@ -154,6 +154,8 @@ A pressed tile reads `Sent...` inside a heavy inner outline until the host answe
 
 Example desk page: `Focus 25m`, `Deploy Staging`, `CI Status`, `Desk Lamp`, `In Call, DND`, `Next Track`.
 
+The tiles are plain because the app has about 1 KB of memory to spare. Key numbers and icons are a trade against that memory, not a decision against them.
+
 ### Frame Deck
 
 One page of a deck in a card: its label in the corner, `1 of 5` opposite, a bold title, and up to three ruled lines. `Prev` and `Next` sit at the bottom with page dots between them. The sleep frame keeps the card and the dots.
