@@ -2,11 +2,11 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
-> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host registers readers, renders all five layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame to the reader behind a bearer token. Playlists rotate frames on a timer, and an MCP endpoint lets agents on the tailnet set what a reader shows. An X4 Pro has pulled and shown all five layouts, set over MCP, in 4-level gray and in 1-bit. Other readers are untested. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
+> **Status: early build.** Tested on one reader, an Xteink X4 Pro. **Asleep:** the host registers readers, renders its layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame behind a bearer token. Playlists rotate frames on a timer, and an MCP endpoint lets agents on the tailnet set what a reader shows. This works on stock CrossPoint. **Awake:** a reader app draws the same four layouts from a description the host writes, and asks again on a tap. It ran on the X4 Pro on 2026-12-21, on a firmware build with the dessen runtime, which is not in a CrossPoint release yet. Buttons, approvals, the macropad, and the frame deck are designed and not built. Other readers are untested. See [`ROADMAP.md`](ROADMAP.md).
 
 ## Preview
 
-These screens are 1:1 captures from the e-ink simulator. They show the proposed design for both faces of the dock; the host and the reader app do not draw it yet. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
+These screens are 1:1 captures from the e-ink simulator, not photographs. The host and the reader app draw Command, Focus, Agent Feed, and Now Playing in this design. The cover, the buttons, and the last three screens of the second row are designed and not built. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
 
 While the reader sleeps, it shows a frame the host rendered:
 
@@ -42,18 +42,29 @@ sequenceDiagram
 
   Note over Client,Host: Private tailnet, HTTPS 8443
   Client->>Host: Set a layout or an image
-  Host->>Host: Render the frame and store it
-  Note over Funnel,Reader: Any Wi-Fi network, HTTPS 443
-  Reader->>Funnel: On sleep, GET the frame with a bearer token
-  Funnel->>Host: Forward to the frame-only listener
-  Host-->>Reader: Panel-sized 2-bit BMP
-  Reader->>Reader: Show it as the sleep screen
+  Host->>Host: Render the sleep frame and write the screen's description
+  Note over Funnel,Reader: Any Wi-Fi network, HTTPS 443, bearer token
+  rect rgba(128, 128, 128, 0.12)
+    Note over Reader: Awake, in the dock app
+    Reader->>Funnel: On open and on each tap, GET the description
+    Funnel->>Host: Forward to the pull-only listener
+    Host-->>Reader: A few hundred bytes of text, with the time it answered
+    Reader->>Reader: Lay it out and draw it with the reader's own fonts
+  end
+  rect rgba(128, 128, 128, 0.12)
+    Note over Reader: Going to sleep
+    Reader->>Funnel: GET the frame
+    Funnel->>Host: Forward to the pull-only listener
+    Host-->>Reader: Panel-sized 2-bit BMP
+    Reader->>Reader: Show it as the sleep screen
+  end
 ```
 
-- The host owns layouts, dithering, playlists, and control.
-- The reader stays a thin display. On current CrossPoint stable it shows the latest frame as a sleep-screen snapshot.
-- CLI and MCP stay on the private tailnet. The public side is one read-only frame URL per device, gated by a bearer token.
-- Phase 2 upgrades that sleep snapshot to a live dock, preferably with a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) app. The reader can flip a local frame deck with no network round-trip, and macropad presses travel on a separate signed action channel. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
+- The host owns layouts, dithering, playlists, and control. A new screen is a change on the host, not in the reader app.
+- The reader has two faces. Asleep, it shows the frame the host rendered, which works on every CrossPoint reader with the stock firmware. Awake, the dock app in [`apps/dock/`](apps/dock) draws the screen the host describes and asks again on a tap. The app needs a firmware with [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen), which no stable CrossPoint release has yet.
+- Neither face has a timer, so a screen never counts time by itself. The app's corner says when the host last answered, and a sleep frame says when its content was set.
+- CLI and MCP stay on the private tailnet. The public side is two read-only URLs per device, the frame and the description, gated by one bearer token.
+- Still to come: buttons that act on the host over a signed channel, and a deck of frames the reader flips with no network round-trip. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Supported devices
 
