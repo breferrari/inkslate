@@ -1,0 +1,17 @@
+[package]
+name = "inkslate-cli"
+description = "Operator CLI for inkslate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "inkslate"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+
+[lints]
+workspace = true

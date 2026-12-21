@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/inkslate-cli", "crates/inkslate-server", "crates/inkslate-render"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/breferrari/inkslate"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
