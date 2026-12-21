@@ -6,7 +6,8 @@ use std::sync::Arc;
 use inkslate_core::{DataDir, DeviceId, FrameMeta, PullOutcome};
 use inkslate_render::Layout;
 use inkslate_server::{
-    Dock, ImageRequest, ImageSource, Playlist, PlaylistRequest, PullConfig, serve_frames,
+    Dock, ImageRequest, ImageSource, McpConfig, Playlist, PlaylistRequest, PullConfig, ServeConfig,
+    serve as run_listeners,
 };
 
 use crate::cli::{PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs};
@@ -152,17 +153,28 @@ fn report(meta: &FrameMeta, out: &mut impl Write) -> Result<()> {
 
 pub(crate) fn serve(args: &ServeArgs, out: &mut impl Write) -> Result<()> {
     let dock = Arc::new(open()?);
-    let config = PullConfig {
-        port: args.port,
-        requests_per_minute: args.rate_limit,
+    let config = ServeConfig {
+        pull: PullConfig {
+            port: args.port,
+            requests_per_minute: args.rate_limit,
+        },
+        mcp: args.mcp_port.map(|port| McpConfig {
+            port,
+            allowed_origins: args.allow_origin.clone(),
+            ..McpConfig::default()
+        }),
     };
     writeln!(
         out,
-        "Serving frames on http://127.0.0.1:{}. Press Ctrl+C to stop.",
-        config.port
+        "Serving frames on http://127.0.0.1:{}.",
+        config.pull.port
     )?;
+    if let Some(mcp) = &config.mcp {
+        writeln!(out, "Serving MCP on http://127.0.0.1:{}/mcp.", mcp.port)?;
+    }
+    writeln!(out, "Press Ctrl+C to stop.")?;
     out.flush()?;
-    Ok(serve_frames(dock, config)?)
+    Ok(run_listeners(dock, config)?)
 }
 
 fn open() -> Result<Dock> {

@@ -1,0 +1,621 @@
+//! The MCP endpoint, driven through its router without a socket.
+
+use std::fs;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use http_body_util::BodyExt;
+use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
+use inkslate_server::{Dock, McpConfig, mcp_router, pull_router};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tower::ServiceExt;
+
+const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
+const STATELESS: &str = "2026-07-28";
+
+struct Host {
+    _temp: TempDir,
+    data: DataDir,
+    dock: Arc<Dock>,
+    tokens: Vec<String>,
+}
+
+impl Host {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let data = DataDir::at(temp.path());
+        let profiles = ProfileRegistry::builtin().unwrap();
+        let mut devices = DeviceRegistry::default();
+        let mut tokens = Vec::new();
+        for (name, profile) in [("desk", "xteink-x4-pro"), ("shelf", "xteink-x3")] {
+            let new = NewDevice::new(DeviceId::new(name).unwrap(), profile);
+            let device = devices.add(new, &profiles).unwrap();
+            tokens.push(device.pull_token.expose().to_owned());
+        }
+        devices.save(&data.devices_file()).unwrap();
+        fs::create_dir_all(data.media_dir()).unwrap();
+        fs::write(data.media_dir().join("art.png"), PNG).unwrap();
+        Self {
+            dock: Arc::new(Dock::open(data.clone()).unwrap()),
+            _temp: temp,
+            data,
+            tokens,
+        }
+    }
+
+    fn router(&self) -> Router {
+        mcp_router(Arc::clone(&self.dock), McpConfig::default())
+    }
+
+    /// Sends one request body with extra headers. Returns the status and the
+    /// parsed body, or `Null` for an empty one.
+    async fn post(&self, body: &Value, headers: &[(&str, &str)]) -> (StatusCode, Value) {
+        let mut request = Request::builder()
+            .method(Method::POST)
+            .uri("/mcp")
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let request = request.body(Body::from(body.to_string())).unwrap();
+        let response = self.router().oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, body)
+    }
+
+    /// Calls a tool the way a handshake-era client does and returns its result.
+    async fn tool(&self, name: &str, arguments: Value) -> Value {
+        let body = json!({
+            "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": { "name": name, "arguments": arguments }
+        });
+        let (status, body) = self.post(&body, &[]).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body["result"].clone()
+    }
+
+    async fn tool_ok(&self, name: &str, arguments: Value) -> Value {
+        let result = self.tool(name, arguments).await;
+        assert_eq!(result["isError"], false, "{result}");
+        let text = result["content"][0]["text"].as_str().unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(text).unwrap(),
+            result["structuredContent"]
+        );
+        result["structuredContent"].clone()
+    }
+
+    async fn tool_error(&self, name: &str, arguments: Value) -> String {
+        let result = self.tool(name, arguments).await;
+        assert_eq!(result["isError"], true, "{result}");
+        result["content"][0]["text"].as_str().unwrap().to_owned()
+    }
+}
+
+fn stateless(method: &str, mut params: Value) -> Value {
+    params["_meta"] = json!({
+        "io.modelcontextprotocol/protocolVersion": STATELESS,
+        "io.modelcontextprotocol/clientInfo": { "name": "test", "version": "1" },
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    json!({ "jsonrpc": "2.0", "id": "a", "method": method, "params": params })
+}
+
+fn focus() -> Value {
+    json!({ "layout": "focus", "payload": { "session": "Deep work", "target": "Ship MCP" } })
+}
+
+#[tokio::test]
+async fn handshake_era() {
+    let host = Host::new();
+    let init = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": { "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1" } }
+    });
+    let (status, body) = host.post(&init, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["id"], 1);
+    assert_eq!(body["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(body["result"]["serverInfo"]["name"], "inkslate");
+    assert!(body["result"]["capabilities"]["tools"].is_object());
+    assert!(body["result"].get("resultType").is_none());
+
+    let mut newer = init.clone();
+    newer["params"]["protocolVersion"] = "2099-01-01".into();
+    let (_, body) = host.post(&newer, &[]).await;
+    assert_eq!(body["result"]["protocolVersion"], "2025-11-25");
+
+    let note = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+    let (status, body) = host.post(&note, &[]).await;
+    assert_eq!((status, body), (StatusCode::ACCEPTED, Value::Null));
+
+    let ping = json!({ "jsonrpc": "2.0", "id": "p", "method": "ping" });
+    let (_, body) = host
+        .post(&ping, &[("mcp-protocol-version", "2025-06-18")])
+        .await;
+    assert_eq!(body, json!({ "jsonrpc": "2.0", "id": "p", "result": {} }));
+
+    let (status, _) = host
+        .post(&ping, &[("mcp-protocol-version", "1999-01-01")])
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn stateless_era() {
+    let host = Host::new();
+    let version = ("mcp-protocol-version", STATELESS);
+
+    let discover = stateless("server/discover", json!({}));
+    let (status, body) = host
+        .post(&discover, &[version, ("mcp-method", "server/discover")])
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let result = &body["result"];
+    assert_eq!(result["resultType"], "complete");
+    assert_eq!(result["supportedVersions"], json!([STATELESS]));
+    assert!(result["capabilities"]["tools"].is_object());
+    assert!(result["ttlMs"].is_u64() && result["cacheScope"].is_string());
+    assert_eq!(
+        result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "inkslate"
+    );
+
+    let list = stateless("tools/list", json!({}));
+    let (_, body) = host
+        .post(&list, &[version, ("mcp-method", "tools/list")])
+        .await;
+    assert_eq!(body["result"]["resultType"], "complete");
+    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 5);
+    assert!(body["result"]["ttlMs"].is_u64());
+
+    let call = stateless(
+        "tools/call",
+        json!({ "name": "dock_list_devices", "arguments": {} }),
+    );
+    let headers = [
+        version,
+        ("mcp-method", "tools/call"),
+        ("mcp-name", "dock_list_devices"),
+    ];
+    let (status, body) = host.post(&call, &headers).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["result"]["resultType"], "complete");
+    assert_eq!(body["result"]["isError"], false);
+}
+
+#[tokio::test]
+async fn stateless_rejections() {
+    let host = Host::new();
+    let version = ("mcp-protocol-version", STATELESS);
+    let list = stateless("tools/list", json!({}));
+    let call = stateless(
+        "tools/call",
+        json!({ "name": "dock_status", "arguments": {} }),
+    );
+    let code = |body: &Value| body["error"]["code"].as_i64().unwrap();
+
+    let (status, body) = host.post(&list, &[("mcp-method", "tools/list")]).await;
+    assert_eq!(
+        (status, code(&body)),
+        (StatusCode::BAD_REQUEST, -32020),
+        "no version header"
+    );
+
+    let (status, body) = host
+        .post(&list, &[version, ("mcp-method", "tools/call")])
+        .await;
+    assert_eq!(
+        (status, code(&body)),
+        (StatusCode::BAD_REQUEST, -32020),
+        "method header"
+    );
+
+    let headers = [
+        version,
+        ("mcp-method", "tools/call"),
+        ("mcp-name", "dock_set_layout"),
+    ];
+    let (status, body) = host.post(&call, &headers).await;
+    assert_eq!(
+        (status, code(&body)),
+        (StatusCode::BAD_REQUEST, -32020),
+        "name header"
+    );
+
+    let mut old = list.clone();
+    old["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = "1900-01-01".into();
+    let (status, body) = host
+        .post(&old, &[version, ("mcp-method", "tools/list")])
+        .await;
+    assert_eq!((status, code(&body)), (StatusCode::BAD_REQUEST, -32022));
+    assert_eq!(body["error"]["data"]["requested"], "1900-01-01");
+    assert!(
+        body["error"]["data"]["supported"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(STATELESS))
+    );
+
+    let mut bare = list.clone();
+    bare["params"]["_meta"]
+        .as_object_mut()
+        .unwrap()
+        .remove("io.modelcontextprotocol/clientCapabilities");
+    let (status, body) = host
+        .post(&bare, &[version, ("mcp-method", "tools/list")])
+        .await;
+    assert_eq!((status, code(&body)), (StatusCode::BAD_REQUEST, -32602));
+
+    let unknown = stateless("resources/list", json!({}));
+    let (status, body) = host
+        .post(&unknown, &[version, ("mcp-method", "resources/list")])
+        .await;
+    assert_eq!((status, code(&body)), (StatusCode::NOT_FOUND, -32601));
+}
+
+#[tokio::test]
+async fn transport_rules() {
+    let host = Host::new();
+    let send =
+        |method: Method, uri: &'static str, content_type: &'static str, body: &'static str| {
+            let router = host.router();
+            async move {
+                let request = Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .header("content-type", content_type)
+                    .body(Body::from(body))
+                    .unwrap();
+                router.oneshot(request).await.unwrap().status()
+            }
+        };
+    let ping = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+
+    assert_eq!(
+        send(Method::POST, "/mcp", "application/json", ping).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        send(Method::GET, "/mcp", "application/json", "").await,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        send(Method::DELETE, "/mcp", "application/json", "").await,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        send(Method::POST, "/mcp", "text/plain", ping).await,
+        StatusCode::UNSUPPORTED_MEDIA_TYPE
+    );
+    assert_eq!(
+        send(Method::POST, "/mcp", "application/json", "{not json").await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(Method::POST, "/mcp", "application/json", "[]").await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(Method::POST, "/", "application/json", ping).await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(Method::GET, "/d/desk/frame.bmp", "application/json", "").await,
+        StatusCode::NOT_FOUND
+    );
+
+    let unknown = json!({ "jsonrpc": "2.0", "id": 1, "method": "resources/list" });
+    let (status, body) = host.post(&unknown, &[]).await;
+    assert_eq!(
+        (status, body["error"]["code"].as_i64()),
+        (StatusCode::OK, Some(-32601))
+    );
+}
+
+#[tokio::test]
+async fn foreign_origins_are_refused() {
+    let host = Host::new();
+    let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" });
+
+    let (status, _) = host
+        .post(&ping, &[("origin", "https://evil.example")])
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = host
+        .post(&ping, &[("origin", "http://localhost:8787")])
+        .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "dock_set_layout", "arguments": focus() }
+    });
+    let (status, _) = host
+        .post(&call, &[("origin", "https://evil.example")])
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(
+        host.dock.status(None).unwrap().frame.is_none(),
+        "nothing was rendered"
+    );
+}
+
+#[tokio::test]
+async fn rate_limit() {
+    let host = Host::new();
+    let config = McpConfig {
+        requests_per_minute: 2,
+        ..McpConfig::default()
+    };
+    let router = mcp_router(Arc::clone(&host.dock), config);
+    let mut statuses = Vec::new();
+    for _ in 0..3 {
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/mcp")
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#))
+            .unwrap();
+        statuses.push(router.clone().oneshot(request).await.unwrap().status());
+    }
+    assert_eq!(
+        statuses,
+        [
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::TOO_MANY_REQUESTS
+        ]
+    );
+}
+
+#[tokio::test]
+async fn tool_list_matches_the_constitution() {
+    let host = Host::new();
+    let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let (_, body) = host.post(&list, &[]).await;
+    let tools = body["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "dock_set_layout",
+            "dock_set_image",
+            "dock_playlist",
+            "dock_status",
+            "dock_list_devices"
+        ]
+    );
+    for tool in tools {
+        assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);
+        assert!(
+            tool["description"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty())
+        );
+    }
+}
+
+#[tokio::test]
+async fn set_layout_and_status() {
+    let host = Host::new();
+    let frame = host.tool_ok("dock_set_layout", focus()).await;
+    assert_eq!(frame["layout"], "focus");
+    assert_eq!(frame["device_id"], "desk");
+    assert_eq!(
+        (frame["width"].as_u64(), frame["height"].as_u64()),
+        (Some(480), Some(800))
+    );
+
+    let mut shelf = focus();
+    shelf["device_id"] = "shelf".into();
+    shelf["mode"] = "gray4".into();
+    shelf["orientation"] = "portrait".into();
+    let frame = host.tool_ok("dock_set_layout", shelf).await;
+    assert_eq!(
+        (frame["width"].as_u64(), frame["height"].as_u64()),
+        (Some(528), Some(792))
+    );
+
+    let status = host.tool_ok("dock_status", json!({})).await;
+    assert_eq!(status["device_id"], "desk");
+    assert_eq!(status["frame"]["layout"], "focus");
+    assert!(status["last_pull"].is_null());
+    let status = host
+        .tool_ok("dock_status", json!({ "device_id": "shelf" }))
+        .await;
+    assert_eq!(status["profile_id"], "xteink-x3");
+}
+
+#[tokio::test]
+async fn tool_errors_are_results() {
+    let host = Host::new();
+    let mut mono = focus();
+    mono["mode"] = "mono1".into();
+    let mut turned = focus();
+    turned["orientation"] = "landscape-cw".into();
+    let cases = [
+        (
+            "dock_set_layout",
+            json!({ "layout": "focus", "payload": {} }),
+        ),
+        (
+            "dock_set_layout",
+            json!({ "layout": "nope", "payload": {} }),
+        ),
+        (
+            "dock_set_layout",
+            json!({ "device_id": "nope", "layout": "focus", "payload": { "session": "s", "target": "t" } }),
+        ),
+        ("dock_set_layout", mono),
+        ("dock_set_layout", turned),
+        ("dock_set_image", json!({})),
+        ("dock_set_image", json!({ "file_path": "../devices.json" })),
+        (
+            "dock_set_image",
+            json!({ "file_path": "art.png", "url": "https://example.com/a.png" }),
+        ),
+        (
+            "dock_set_image",
+            json!({ "image_base64": "aGk=", "media_type": "image/png" }),
+        ),
+        ("dock_playlist", json!({ "action": "set" })),
+        ("dock_playlist", json!({ "action": "advance" })),
+        ("dock_playlist", json!({ "action": "delete" })),
+        ("dock_status", json!({ "device_id": "NOT A SLUG" })),
+        ("dock_list_devices", json!({ "extra": true })),
+    ];
+    for (name, arguments) in cases {
+        let shown = arguments.to_string();
+        let message = host.tool_error(name, arguments).await;
+        assert!(!message.is_empty(), "{name} {shown}");
+    }
+    assert!(host.dock.status(None).unwrap().frame.is_none());
+
+    let unknown = json!({
+        "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+        "params": { "name": "device_rotate_token", "arguments": {} }
+    });
+    let (_, body) = host.post(&unknown, &[]).await;
+    assert_eq!(body["error"]["code"], -32602);
+    assert_eq!(
+        body["error"]["message"],
+        "Unknown tool: device_rotate_token"
+    );
+}
+
+#[tokio::test]
+async fn set_image_both_ways() {
+    let host = Host::new();
+    let by_path = host
+        .tool_ok(
+            "dock_set_image",
+            json!({ "file_path": "art.png", "presentation": "captioned", "title": "Art" }),
+        )
+        .await;
+    assert_eq!(by_path["layout"], "image");
+    assert_eq!(by_path["show_stamp"], false);
+
+    let encoded = {
+        use std::fmt::Write;
+        let table = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in PNG.chunks(3) {
+            let n =
+                chunk.iter().fold(0u32, |n, &b| n << 8 | u32::from(b)) << (8 * (3 - chunk.len()));
+            for i in 0..4 {
+                if i <= chunk.len() {
+                    write!(out, "{}", table[(n >> (18 - 6 * i) & 63) as usize] as char).unwrap();
+                } else {
+                    out.push('=');
+                }
+            }
+        }
+        out
+    };
+    let inline = host
+        .tool_ok(
+            "dock_set_image",
+            json!({ "image_base64": encoded, "media_type": "image/png", "fit": "contain", "show_stamp": true }),
+        )
+        .await;
+    assert_eq!(inline["show_stamp"], true);
+    assert_ne!(inline["hash"], by_path["hash"]);
+}
+
+#[tokio::test]
+async fn playlist_actions() {
+    let host = Host::new();
+    let empty = host
+        .tool_ok("dock_playlist", json!({ "action": "get" }))
+        .await;
+    assert_eq!(empty["entries"], json!([]));
+
+    let set = host
+        .tool_ok(
+            "dock_playlist",
+            json!({
+                "action": "set", "interval_seconds": 600,
+                "entries": [focus(), { "layout": "image", "file_path": "art.png" }]
+            }),
+        )
+        .await;
+    assert_eq!(set["entries"], json!(["focus", "image"]));
+    assert_eq!(set["index"], 0);
+    assert_eq!(set["frame"]["layout"], "focus");
+
+    let advanced = host
+        .tool_ok("dock_playlist", json!({ "action": "advance" }))
+        .await;
+    assert_eq!(advanced["index"], 1);
+    assert_eq!(advanced["frame"]["layout"], "image");
+    let got = host
+        .tool_ok("dock_playlist", json!({ "action": "get" }))
+        .await;
+    assert_eq!(got["index"], 1);
+    assert_eq!(
+        host.tool_ok("dock_status", json!({})).await["playlist"]["index"],
+        1
+    );
+}
+
+#[tokio::test]
+async fn tokens_never_leave() {
+    let host = Host::new();
+    host.tool_ok("dock_set_layout", focus()).await;
+    let mut seen = String::new();
+    for (name, arguments) in [
+        ("dock_list_devices", json!({})),
+        ("dock_status", json!({})),
+        ("dock_status", json!({ "device_id": "shelf" })),
+        ("dock_playlist", json!({ "action": "get" })),
+        ("dock_set_image", json!({ "file_path": "../devices.json" })),
+        (
+            "dock_set_image",
+            json!({ "file_path": host.data.devices_file().to_str().unwrap() }),
+        ),
+    ] {
+        seen.push_str(&host.tool(name, arguments).await.to_string());
+    }
+    let devices = host.tool_ok("dock_list_devices", json!({})).await;
+    assert_eq!(devices["devices"].as_array().unwrap().len(), 2);
+    assert_eq!(devices["devices"][0]["is_primary"], true);
+    for token in &host.tokens {
+        assert!(!seen.contains(token.as_str()));
+    }
+    assert!(!seen.contains("pull_token"));
+}
+
+#[tokio::test]
+async fn listeners_do_not_share_routes() {
+    let host = Host::new();
+    let pull = pull_router(
+        Arc::clone(&host.dock),
+        inkslate_server::PullConfig::default(),
+    );
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri("/mcp")
+        .header("content-type", "application/json")
+        .header("authorization", format!("Bearer {}", host.tokens[0]))
+        .body(Body::from(
+            r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#,
+        ))
+        .unwrap();
+    let status = pull.oneshot(request).await.unwrap().status();
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "the public listener has no MCP route"
+    );
+}

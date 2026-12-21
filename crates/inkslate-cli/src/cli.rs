@@ -30,7 +30,7 @@ pub(crate) enum Command {
         #[arg(long, value_name = "ID")]
         device: Option<DeviceId>,
     },
-    /// Run the frame pull listener on localhost.
+    /// Run the frame pull listener, the playlist scheduler, and optionally MCP.
     Serve(ServeArgs),
 }
 
@@ -169,6 +169,13 @@ pub(crate) struct ServeArgs {
     /// Requests allowed per client address per minute.
     #[arg(long, value_name = "N", default_value_t = 60)]
     pub(crate) rate_limit: u32,
+    /// Also run the MCP endpoint on this localhost port. Off when not given.
+    /// Publish it to the tailnet with tailscale serve, never with Funnel.
+    #[arg(long, value_name = "PORT")]
+    pub(crate) mcp_port: Option<u16>,
+    /// A browser origin allowed to call MCP, such as the tailnet HTTPS address.
+    #[arg(long, value_name = "ORIGIN", requires = "mcp_port")]
+    pub(crate) allow_origin: Vec<String>,
 }
 
 #[derive(Debug, Subcommand)]

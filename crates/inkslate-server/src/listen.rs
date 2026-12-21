@@ -1,0 +1,136 @@
+use std::future::Future;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use axum::extract::ConnectInfo;
+use axum::http::{Extensions, HeaderMap};
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+
+use crate::{Dock, Error, McpConfig, PullConfig, Result, clock, mcp_router, pull_router};
+
+const FORWARDED_FOR: &str = "x-forwarded-for";
+
+/// How often the scheduler looks for playlists that are due.
+const TICK: Duration = Duration::from_secs(15);
+
+/// Which listeners to run.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ServeConfig {
+    /// The frame pull listener.
+    pub pull: PullConfig,
+    /// The MCP listener, or `None` to leave it off.
+    pub mcp: Option<McpConfig>,
+}
+
+/// Runs the listeners and the playlist scheduler until Ctrl+C.
+///
+/// Every listener binds to the loopback address only. Tailscale is the one
+/// way in from outside this machine: Funnel for the frame pull, `serve` for
+/// MCP.
+///
+/// # Errors
+///
+/// [`Error::Bind`] when a port is taken, and [`Error::Serve`] when the
+/// runtime cannot start or a listener fails.
+pub fn serve(dock: Arc<Dock>, config: ServeConfig) -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(Error::Serve)?;
+    runtime.block_on(async {
+        let pull = bind(config.pull.port).await?;
+        let mcp = match &config.mcp {
+            Some(mcp) => Some(bind(mcp.port).await?),
+            None => None,
+        };
+        let (stop, stopped) = watch::channel(false);
+        tokio::spawn(async move {
+            let _ = tokio::signal::ctrl_c().await;
+            let _ = stop.send(true);
+        });
+        let scheduler = tokio::spawn(run_playlists(Arc::clone(&dock)));
+
+        let frames = run(
+            pull,
+            pull_router(Arc::clone(&dock), config.pull),
+            stopped.clone(),
+        );
+        let served = match (mcp, config.mcp) {
+            (Some(listener), Some(mcp)) => {
+                let control = run(listener, mcp_router(dock, mcp), stopped);
+                tokio::try_join!(frames, control).map(|_| ())
+            }
+            _ => frames.await,
+        };
+        scheduler.abort();
+        served
+    })
+}
+
+async fn bind(port: u16) -> Result<TcpListener> {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    TcpListener::bind(address)
+        .await
+        .map_err(|source| Error::Bind { address, source })
+}
+
+fn run(
+    listener: TcpListener,
+    router: Router,
+    mut stopped: watch::Receiver<bool>,
+) -> impl Future<Output = Result<()>> {
+    let app = router.into_make_service_with_connect_info::<SocketAddr>();
+    async move {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                let _ = stopped.wait_for(|stop| *stop).await;
+            })
+            .await
+            .map_err(Error::Serve)
+    }
+}
+
+/// Moves due playlists on, and writes one log line for each that moved.
+async fn run_playlists(dock: Arc<Dock>) {
+    let mut timer = tokio::time::interval(TICK);
+    loop {
+        timer.tick().await;
+        let dock = Arc::clone(&dock);
+        let ticks = tokio::task::spawn_blocking(move || dock.tick()).await;
+        let time = clock::log_time();
+        match ticks {
+            Ok(Ok(ticks)) => {
+                for tick in ticks {
+                    match tick.outcome {
+                        Ok(frame) => println!(
+                            "{time}  playlist  {} now shows {}",
+                            tick.device_id, frame.layout
+                        ),
+                        Err(e) => println!("{time}  playlist  {} failed: {e}", tick.device_id),
+                    }
+                }
+            }
+            Ok(Err(e)) => println!("{time}  playlist  failed: {e}"),
+            Err(e) => println!("{time}  playlist  failed: {e}"),
+        }
+    }
+}
+
+/// The address a request came from. Behind Tailscale the peer is the local
+/// proxy, which passes the real client in `X-Forwarded-For`.
+pub(crate) fn client_address(headers: &HeaderMap, extensions: &Extensions) -> IpAddr {
+    let forwarded = headers
+        .get(FORWARDED_FOR)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').next())
+        .and_then(|first| first.trim().parse().ok());
+    let peer = extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ConnectInfo(address)| address.ip());
+    forwarded
+        .or(peer)
+        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
+}

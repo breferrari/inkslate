@@ -183,7 +183,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 
 ## MCP tool schemas
 
-Transport: streamable HTTP on the tailnet. Every tool accepts optional `device_id` and defaults to the primary registered device. Unknown `device_id` fails closed.
+Transport: streamable HTTP on the tailnet, at `POST /mcp`, answering in plain JSON. The server speaks MCP revision `2026-07-28` and the handshake revisions `2025-11-25`, `2025-06-18`, and `2025-03-26`. It has no authentication of its own: it binds to localhost and is reached through `tailscale serve`. A request with a browser `Origin` other than this machine or a listed origin is refused. Every tool accepts optional `device_id` and defaults to the primary registered device. Unknown `device_id` fails closed.
 
 Shared render result:
 

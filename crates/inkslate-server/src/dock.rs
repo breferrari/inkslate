@@ -8,7 +8,7 @@ use inkslate_render::{
     Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Picture, Presentation,
     Renderer, Target,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{Error, ImageSource, Result, clock};
@@ -105,7 +105,7 @@ impl TryFrom<ImageFields> for ImageRequest {
 }
 
 /// What a reader will show after its next sleep, and when it last pulled.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Status {
     /// The reader.
     pub device_id: DeviceId,
