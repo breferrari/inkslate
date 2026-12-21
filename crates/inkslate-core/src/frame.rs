@@ -43,7 +43,7 @@ pub enum PullOutcome {
     Screen,
 }
 
-/// A reader's most recent authenticated pull.
+/// One authenticated pull by a reader.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRecord {
     /// When it happened, as an RFC 3339 UTC time.

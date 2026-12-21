@@ -3,7 +3,7 @@ use inkslate_render::{Fit, Layout, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Dock, IMAGE, ImageRequest, describe};
+use super::{Dock, IMAGE, ImageRequest, Slot, describe, readable};
 use crate::{Error, ImageSource, Result, clock};
 
 /// The shortest time a playlist may show one entry.
@@ -77,7 +77,7 @@ pub struct Tick {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct State {
+pub(super) struct State {
     interval_seconds: u64,
     index: usize,
     /// When the entries were set, as an RFC 3339 UTC time.
@@ -201,10 +201,8 @@ impl Dock {
             first.get_or_insert(frame);
         }
 
-        for index in 0..MAX_ENTRIES {
-            self.data
-                .remove_slot_file(&device.id, &inline_file(index))?;
-        }
+        let slot = self.hold_rendered(device)?;
+        self.drop_playlist(&slot)?;
         for (name, bytes) in inline {
             self.data.write_slot_file(&device.id, &name, bytes)?;
         }
@@ -216,20 +214,21 @@ impl Dock {
             next_at: clock::after(request.interval_seconds),
             entries,
         };
-        self.save(device, &state)?;
-        if let Some(frame) = first {
-            let show_stamp = shows_stamp(&state.entries[0]);
-            let screen = state.entries[0].screen();
-            self.publish(
-                device,
-                &frame,
-                state.entries[0].name(),
-                &state.set_at,
-                show_stamp,
-                screen.as_deref(),
-            )?;
-        }
-        self.view(device, &state)
+        self.save(&slot, &state)?;
+        let shown = &state.entries[0];
+        let frame = first
+            .map(|frame| {
+                self.publish(
+                    &slot,
+                    &frame,
+                    shown.name(),
+                    &state.set_at,
+                    shows_stamp(shown),
+                    shown.screen().as_deref(),
+                )
+            })
+            .transpose()?;
+        Ok(view(device, &state, frame))
     }
 
     /// A reader's playlist, or `None` when it has none.
@@ -239,7 +238,12 @@ impl Dock {
     /// [`Error::Core`] for an unknown device or an unreadable playlist.
     pub fn playlist(&self, device: Option<&DeviceId>) -> Result<Option<Playlist>> {
         let devices = self.devices()?;
-        self.playlist_of(devices.resolve(device)?)
+        let device = devices.resolve(device)?;
+        let Some(state) = self.load(device)? else {
+            return Ok(None);
+        };
+        let frame = readable(self.data.read_frame_meta(&device.id), &mut Vec::new())?;
+        Ok(Some(view(device, &state, frame)))
     }
 
     /// Shows the next entry of a reader's playlist now.
@@ -251,12 +255,13 @@ impl Dock {
     /// bad entry cannot hold it in place.
     pub fn advance_playlist(&self, device: Option<&DeviceId>) -> Result<Playlist> {
         let devices = self.devices()?;
-        let device = devices.resolve(device)?;
+        let slot = self.hold(&devices.resolve(device)?.id)?;
+        let device = &slot.device;
         let Some(state) = self.load(device)? else {
             return Err(Error::Playlist(format!("{} has no playlist", device.id)));
         };
-        let state = self.advance(device, state)?.0;
-        self.view(device, &state)
+        let (state, frame) = self.advance(&slot, state)?;
+        Ok(view(device, &state, Some(frame)))
     }
 
     /// Removes a reader's playlist. The frame it last showed stays. Returns
@@ -267,14 +272,16 @@ impl Dock {
     /// [`Error::Core`] for an unknown device or a storage failure.
     pub fn clear_playlist(&self, device: Option<&DeviceId>) -> Result<bool> {
         let devices = self.devices()?;
-        let device = devices.resolve(device)?;
+        let slot = self.hold(&devices.resolve(device)?.id)?;
+        let device = &slot.device;
         let existed = self.load(device)?.is_some();
-        self.drop_playlist(device)?;
+        self.drop_playlist(&slot)?;
         Ok(existed)
     }
 
     /// Removes a reader's playlist files, damaged or not.
-    pub(super) fn drop_playlist(&self, device: &Device) -> Result<()> {
+    pub(super) fn drop_playlist(&self, slot: &Slot) -> Result<()> {
+        let device = &slot.device;
         self.data.remove_slot_file(&device.id, STATE_FILE)?;
         for index in 0..MAX_ENTRIES {
             self.data
@@ -293,30 +300,34 @@ impl Dock {
         let devices = self.devices()?;
         let mut ticks = Vec::new();
         for device in devices.iter() {
-            let due = match self.load(device) {
-                Ok(Some(state)) if clock::is_due(&state.next_at) => Ok(state),
-                Ok(_) => continue,
-                Err(e) => Err(e),
-            };
-            ticks.push(Tick {
-                device_id: device.id.clone(),
-                outcome: due.and_then(|state| self.advance(device, state).map(|moved| moved.1)),
-            });
+            if let Some(outcome) = self.tick_one(device).transpose() {
+                ticks.push(Tick {
+                    device_id: device.id.clone(),
+                    outcome,
+                });
+            }
         }
         Ok(ticks)
     }
 
-    pub(super) fn playlist_of(&self, device: &Device) -> Result<Option<Playlist>> {
-        match self.load(device)? {
-            Some(state) => self.view(device, &state).map(Some),
-            None => Ok(None),
+    /// Moves a reader's playlist on if it is due.
+    fn tick_one(&self, device: &Device) -> Result<Option<FrameMeta>> {
+        let due = |state: &State| clock::is_due(&state.next_at);
+        if !self.load(device)?.is_some_and(|state| due(&state)) {
+            return Ok(None);
+        }
+        let slot = self.hold(&device.id)?;
+        match self.load(&slot.device)? {
+            Some(state) if due(&state) => self.advance(&slot, state).map(|moved| Some(moved.1)),
+            _ => Ok(None),
         }
     }
 
-    fn advance(&self, device: &Device, mut state: State) -> Result<(State, FrameMeta)> {
+    fn advance(&self, slot: &Slot, mut state: State) -> Result<(State, FrameMeta)> {
+        let device = &slot.device;
         state.index = (state.index + 1) % state.entries.len().max(1);
         state.next_at = clock::after(state.interval_seconds);
-        self.save(device, &state)?;
+        self.save(slot, &state)?;
 
         let Some(entry) = state.entries.get(state.index) else {
             return Err(Error::Playlist(format!(
@@ -334,7 +345,7 @@ impl Dock {
             }
         };
         let meta = self.publish(
-            device,
+            slot,
             &frame,
             entry.name(),
             &state.set_at,
@@ -364,37 +375,31 @@ impl Dock {
         })
     }
 
-    fn view(&self, device: &Device, state: &State) -> Result<Playlist> {
-        Ok(Playlist {
-            device_id: device.id.clone(),
-            index: state.index,
-            interval_seconds: state.interval_seconds,
-            next_at: state.next_at.clone(),
-            entries: state
-                .entries
-                .iter()
-                .map(|entry| entry.name().to_owned())
-                .collect(),
-            frame: self.data.read_frame_meta(&device.id)?,
-        })
+    pub(super) fn load(&self, device: &Device) -> Result<Option<State>> {
+        Ok(self.data.read_slot_json(&device.id, STATE_FILE)?)
     }
 
-    fn load(&self, device: &Device) -> Result<Option<State>> {
-        let Some(bytes) = self.data.read_slot_file(&device.id, STATE_FILE)? else {
-            return Ok(None);
-        };
-        serde_json::from_slice(&bytes).map(Some).map_err(|e| {
-            Error::Playlist(format!(
-                "the stored playlist for {} is damaged: {e}",
-                device.id
-            ))
-        })
-    }
-
-    fn save(&self, device: &Device, state: &State) -> Result<()> {
+    fn save(&self, slot: &Slot, state: &State) -> Result<()> {
         let text = serde_json::to_vec_pretty(state)
             .map_err(|e| Error::Playlist(format!("cannot store the playlist: {e}")))?;
-        Ok(self.data.write_slot_file(&device.id, STATE_FILE, &text)?)
+        Ok(self
+            .data
+            .write_slot_file(&slot.device.id, STATE_FILE, &text)?)
+    }
+}
+
+pub(super) fn view(device: &Device, state: &State, frame: Option<FrameMeta>) -> Playlist {
+    Playlist {
+        device_id: device.id.clone(),
+        index: state.index,
+        interval_seconds: state.interval_seconds,
+        next_at: state.next_at.clone(),
+        entries: state
+            .entries
+            .iter()
+            .map(|entry| entry.name().to_owned())
+            .collect(),
+        frame,
     }
 }
 

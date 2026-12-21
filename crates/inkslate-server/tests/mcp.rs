@@ -664,7 +664,7 @@ impl Host {
 async fn approval_asked_and_read() {
     let host = Host::new();
     let secret = host.enable_actions("desk");
-    let none = host.tool_error("dock_answer", json!({})).await;
+    let none = host.tool_error("dock_answer", json!({ "id": "x" })).await;
     assert!(none.contains("no approval has been asked"), "{none}");
 
     let asked = host
@@ -685,7 +685,8 @@ async fn approval_asked_and_read() {
     assert_eq!(asked["id"].as_str().unwrap().len(), 16);
     assert!(asked["expires_at"].is_string());
 
-    let read = host.tool_ok("dock_answer", json!({})).await;
+    let id = json!({ "id": asked["id"] });
+    let read = host.tool_ok("dock_answer", id.clone()).await;
     assert_eq!(read, asked);
     let second = host
         .tool_error("dock_ask", json!({ "asker": "a", "question": "b" }))
@@ -695,10 +696,10 @@ async fn approval_asked_and_read() {
         "{second}"
     );
 
-    let withdrawn = host.tool_ok("dock_withdraw", json!({})).await;
+    let withdrawn = host.tool_ok("dock_withdraw", id.clone()).await;
     assert_eq!(withdrawn["state"], "withdrawn");
     assert!(withdrawn.get("expires_at").is_none());
-    assert_eq!(host.tool_ok("dock_answer", json!({})).await, withdrawn);
+    assert_eq!(host.tool_ok("dock_answer", id).await, withdrawn);
     for shown in [asked.to_string(), withdrawn.to_string()] {
         assert!(!shown.contains(&secret));
         assert!(!shown.contains(&host.tokens[0]));
@@ -733,7 +734,33 @@ async fn approval_tools_refuse() {
         assert!(message.contains(expected), "{message}");
     }
     let none = host
-        .tool_error("dock_withdraw", json!({ "device_id": "shelf" }))
+        .tool_error("dock_withdraw", json!({ "device_id": "shelf", "id": "x" }))
         .await;
     assert!(none.contains("no pending approval"), "{none}");
+}
+
+#[tokio::test]
+async fn answers_belong_to_their_asker() {
+    let host = Host::new();
+    host.enable_actions("desk");
+    let ask = |asker: &str| json!({ "asker": asker, "question": "Go?" });
+    let first = host.tool_ok("dock_ask", ask("a")).await;
+    let first = json!({ "id": first["id"] });
+    host.tool_ok("dock_withdraw", first.clone()).await;
+    let second = host.tool_ok("dock_ask", ask("b")).await;
+
+    for tool in ["dock_answer", "dock_withdraw"] {
+        let message = host.tool_error(tool, json!({})).await;
+        assert!(message.contains("missing field `id`"), "{message}");
+        let message = host.tool_error(tool, first.clone()).await;
+        assert!(message.contains("no longer"), "{message}");
+    }
+    let read = host
+        .tool_ok("dock_answer", json!({ "id": second["id"] }))
+        .await;
+    assert_eq!(read, second);
+
+    let status = host.tool_ok("dock_status", json!({})).await;
+    assert_eq!(status["approval_pending"], true);
+    assert!(status.get("approval").is_none(), "{status}");
 }

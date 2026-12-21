@@ -24,7 +24,6 @@ pub(crate) fn run(command: DeviceCommand, host: &Host, out: &mut impl Write) -> 
 }
 
 fn add(args: AddArgs, host: &Host, out: &mut impl Write) -> Result<()> {
-    let mut devices = host.devices()?;
     let new = NewDevice {
         id: args.id,
         profile_id: args.profile,
@@ -32,8 +31,7 @@ fn add(args: AddArgs, host: &Host, out: &mut impl Write) -> Result<()> {
         orientation: args.orientation.into(),
         gray_levels: args.gray_levels,
     };
-    let device = devices.add(new, &host.profiles)?.clone();
-    host.save(&devices)?;
+    let device = host.change_devices(|devices| Ok(devices.add(new, &host.profiles)?.clone()))?;
 
     let role = if device.is_primary {
         " It is the primary device."
@@ -103,9 +101,7 @@ fn row(device: &Device) -> [String; 6] {
 }
 
 fn set_primary(id: &DeviceId, host: &Host, out: &mut impl Write) -> Result<()> {
-    let mut devices = host.devices()?;
-    devices.set_primary(id)?;
-    host.save(&devices)?;
+    host.change_devices(|devices| Ok(devices.set_primary(id)?))?;
     writeln!(out, "{id} is now the primary device.")?;
     Ok(())
 }
@@ -116,13 +112,15 @@ fn remove(
     host: &Host,
     out: &mut impl Write,
 ) -> Result<()> {
-    let mut devices = host.devices()?;
-    if let Some(new_primary) = new_primary {
-        devices.set_primary(new_primary)?;
-    }
-    devices.remove(id)?;
-    host.save(&devices)?;
+    let slot = host.change_devices(|devices| {
+        if let Some(new_primary) = new_primary {
+            devices.set_primary(new_primary)?;
+        }
+        devices.remove(id)?;
+        Ok(host.data.lock_slot(id)?)
+    })?;
     host.data.remove_frame_slot(id)?;
+    drop(slot);
 
     writeln!(out, "Removed {id}.")?;
     if let Some(new_primary) = new_primary {
@@ -137,10 +135,10 @@ fn set_gray_levels(
     host: &Host,
     out: &mut impl Write,
 ) -> Result<()> {
-    let mut devices = host.devices()?;
-    devices.set_gray_levels(id, levels)?;
-    host.save(&devices)?;
-    let [black, dark, light, white] = devices.get(id)?.dither_levels();
+    let [black, dark, light, white] = host.change_devices(|devices| {
+        devices.set_gray_levels(id, levels)?;
+        Ok(devices.get(id)?.dither_levels())
+    })?;
     let origin = if levels.is_some() {
         "measured"
     } else {
@@ -155,9 +153,7 @@ fn set_gray_levels(
 }
 
 fn rotate_token(id: &DeviceId, host: &Host, out: &mut impl Write) -> Result<()> {
-    let mut devices = host.devices()?;
-    let token = devices.rotate_token(id)?.clone();
-    host.save(&devices)?;
+    let token = host.change_devices(|devices| Ok(devices.rotate_token(id)?.clone()))?;
     writeln!(
         out,
         "Replaced the pull token for {id}. The old one no longer works."
@@ -166,17 +162,15 @@ fn rotate_token(id: &DeviceId, host: &Host, out: &mut impl Write) -> Result<()> 
 }
 
 fn actions(command: ActionsCommand, host: &Host, out: &mut impl Write) -> Result<()> {
-    let mut devices = host.devices()?;
     match command {
         ActionsCommand::Enable { id } => {
-            let secret = devices.enable_actions(&id)?.clone();
-            host.save(&devices)?;
+            let secret = host.change_devices(|devices| Ok(devices.enable_actions(&id)?.clone()))?;
             writeln!(out, "Actions are on for {id}.")?;
             print_secret(&secret, out)
         }
         ActionsCommand::Rotate { id } => {
-            let secret = devices.rotate_action_secret(&id)?.clone();
-            host.save(&devices)?;
+            let secret =
+                host.change_devices(|devices| Ok(devices.rotate_action_secret(&id)?.clone()))?;
             writeln!(
                 out,
                 "Replaced the action secret for {id}. Its buttons stay off until the reader has the new one."
@@ -184,8 +178,7 @@ fn actions(command: ActionsCommand, host: &Host, out: &mut impl Write) -> Result
             print_secret(&secret, out)
         }
         ActionsCommand::Disable { id } => {
-            devices.disable_actions(&id)?;
-            host.save(&devices)?;
+            host.change_devices(|devices| Ok(devices.disable_actions(&id)?))?;
             writeln!(out, "Actions are off for {id}.")?;
             Ok(())
         }

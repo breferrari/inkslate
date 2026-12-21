@@ -2,8 +2,8 @@ mod approval;
 mod playlist;
 
 use inkslate_core::{
-    DataDir, Device, DeviceId, DeviceRegistry, FrameMeta, Orientation, ProfileRegistry,
-    PullOutcome, PullRecord,
+    ApprovalState, DataDir, DataLock, Device, DeviceId, DeviceRegistry, FrameMeta, Orientation,
+    ProfileRegistry, PullOutcome, PullRecord,
 };
 use inkslate_render::{
     Content, DESCRIPTION_VERSION, Description, Dither, Fit, Frame, ImageContent, Layout,
@@ -33,6 +33,13 @@ pub struct Dock {
     data: DataDir,
     profiles: ProfileRegistry,
     renderer: Renderer,
+}
+
+/// A reader whose slot is held: what every change to its files takes, so none
+/// is made without the lock.
+struct Slot {
+    device: Device,
+    _lock: DataLock,
 }
 
 /// An image to show, and how.
@@ -133,13 +140,19 @@ pub struct Status {
     pub is_primary: bool,
     /// The stored frame, or `None` when the reader would get the placeholder.
     pub frame: Option<FrameMeta>,
-    /// Its most recent authenticated pull.
+    /// Its most recent authenticated pull of a frame.
     pub last_pull: Option<PullRecord>,
+    /// Its most recent authenticated pull of the screen's description.
+    pub last_screen_pull: Option<PullRecord>,
     /// Its playlist, when one is set.
     pub playlist: Option<Playlist>,
     /// The last approval asked on it, when one was.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<Outcome>,
+    /// The stored records that are damaged, each with the reason. What they
+    /// held is left out above.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
 }
 
 /// What the pull listener answers a request for a screen description.
@@ -166,6 +179,16 @@ pub(crate) struct ServedFrame {
     pub(crate) device: Device,
     /// `None` for the placeholder served before any content is set.
     pub(crate) rendered_at: Option<String>,
+}
+
+impl Status {
+    /// Whether an approval waits for its answer on this reader.
+    #[must_use]
+    pub fn approval_pending(&self) -> bool {
+        self.approval
+            .as_ref()
+            .is_some_and(|approval| approval.state == ApprovalState::Pending)
+    }
 }
 
 impl Dock {
@@ -195,6 +218,36 @@ impl Dock {
         )?)
     }
 
+    /// Holds a reader's slot. Fails when the reader was removed during the
+    /// wait, so nothing is stored for it.
+    fn hold(&self, id: &DeviceId) -> Result<Slot> {
+        let lock = self.data.lock_slot(id)?;
+        let device = self.devices()?.get(id)?.clone();
+        Ok(Slot {
+            device,
+            _lock: lock,
+        })
+    }
+
+    /// Holds the slot of a reader a frame was rendered for. Fails when the
+    /// reader is no longer registered as it was for the render.
+    fn hold_rendered(&self, rendered: &Device) -> Result<Slot> {
+        let look = |device: &Device| {
+            (
+                device.profile_id.clone(),
+                device.panel_variant.clone(),
+                device.gray_levels,
+                device.orientation,
+            )
+        };
+        let slot = self.hold(&rendered.id)?;
+        if look(&slot.device) == look(rendered) {
+            Ok(slot)
+        } else {
+            Err(Error::DeviceChanged(rendered.id.clone()))
+        }
+    }
+
     /// Renders a layout for a reader, or for the primary when none is named,
     /// and stores the frame for its next pull. The reader's playlist, if it
     /// has one, is removed so the frame stays.
@@ -213,9 +266,10 @@ impl Dock {
         let device = devices.resolve(device)?;
         let now = clock::now();
         let frame = self.render_layout(device, &layout, &now.stamp, output)?;
-        self.drop_playlist(device)?;
+        let slot = self.hold_rendered(device)?;
+        self.drop_playlist(&slot)?;
         let screen = describe(&layout);
-        self.publish(device, &frame, layout.name(), &now.utc, true, Some(&screen))
+        self.publish(&slot, &frame, layout.name(), &now.utc, true, Some(&screen))
     }
 
     /// Renders a caller's image for a reader, or for the primary when none is
@@ -236,8 +290,9 @@ impl Dock {
         let device = devices.resolve(device)?;
         let now = clock::now();
         let frame = self.render_image(device, request, &now.stamp)?;
-        self.drop_playlist(device)?;
-        self.publish(device, &frame, IMAGE, &now.utc, request.show_stamp, None)
+        let slot = self.hold_rendered(device)?;
+        self.drop_playlist(&slot)?;
+        self.publish(&slot, &frame, IMAGE, &now.utc, request.show_stamp, None)
     }
 
     /// Stores the gray calibration chart as a reader's frame, or the
@@ -250,8 +305,9 @@ impl Dock {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let frame = self.renderer.chart(&self.target(device)?)?;
-        self.drop_playlist(device)?;
-        self.publish(device, &frame, CHART, &clock::now().utc, false, None)
+        let slot = self.hold_rendered(device)?;
+        self.drop_playlist(&slot)?;
+        self.publish(&slot, &frame, CHART, &clock::now().utc, false, None)
     }
 
     fn render_layout(
@@ -305,13 +361,14 @@ impl Dock {
 
     fn publish(
         &self,
-        device: &Device,
+        slot: &Slot,
         frame: &Frame,
         layout: &str,
         data_updated_at: &str,
         show_stamp: bool,
         screen: Option<&str>,
     ) -> Result<FrameMeta> {
+        let device = &slot.device;
         let meta = FrameMeta {
             device_id: device.id.clone(),
             profile_id: device.profile_id.clone(),
@@ -346,16 +403,25 @@ impl Dock {
     pub fn status(&self, device: Option<&DeviceId>) -> Result<Status> {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
+        let mut problems = Vec::new();
+        let frame = readable(self.data.read_frame_meta(&device.id), &mut problems)?;
+        let last_pull = readable(self.data.read_pull(&device.id), &mut problems)?;
+        let last_screen_pull = readable(self.data.read_screen_pull(&device.id), &mut problems)?;
+        let playlist = readable(self.load(device), &mut problems)?
+            .map(|state| playlist::view(device, &state, frame.clone()));
+        let approval = readable(self.last_outcome(device), &mut problems)?;
         Ok(Status {
             device_id: device.id.clone(),
             profile_id: device.profile_id.clone(),
             panel_variant: device.panel_variant.clone(),
             orientation: device.orientation,
             is_primary: device.is_primary,
-            frame: self.data.read_frame_meta(&device.id)?,
-            last_pull: self.data.read_pull(&device.id)?,
-            playlist: self.playlist_of(device)?,
-            approval: self.approval(Some(&device.id))?,
+            frame,
+            last_pull,
+            last_screen_pull,
+            playlist,
+            approval,
+            problems,
         })
     }
 
@@ -415,7 +481,11 @@ impl Dock {
         let (bmp, rendered_at, outcome) = match (waiting, self.data.read_frame(&device.id)?) {
             (Some(bmp), _) => (bmp, None, PullOutcome::Frame),
             (None, Some(bmp)) => {
-                let meta = self.data.read_frame_meta(&device.id)?;
+                let mut problems = Vec::new();
+                let meta = readable(self.data.read_frame_meta(&device.id), &mut problems)?;
+                for problem in problems {
+                    eprintln!("error: {problem}");
+                }
                 (bmp, meta.map(|meta| meta.rendered_at), PullOutcome::Frame)
             }
             (None, None) => {
@@ -441,6 +511,26 @@ impl Dock {
     fn target(&self, device: &Device) -> Result<Target> {
         let profile = self.profiles.get(&device.profile_id)?;
         Ok(Target::for_device(device, profile))
+    }
+}
+
+/// Whether a stored record is there and cannot be understood.
+fn is_damage(e: &Error) -> bool {
+    matches!(e, Error::Core(inkslate_core::Error::Parse { .. }))
+}
+
+/// A stored record, or `None` with the reason added to `problems` when it is
+/// damaged. A file that cannot be read still fails.
+fn readable<T, E: Into<Error>>(
+    record: std::result::Result<Option<T>, E>,
+    problems: &mut Vec<String>,
+) -> Result<Option<T>> {
+    match record.map_err(Into::into) {
+        Err(e) if is_damage(&e) => {
+            problems.push(e.to_string());
+            Ok(None)
+        }
+        other => other,
     }
 }
 

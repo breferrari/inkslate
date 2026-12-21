@@ -381,7 +381,7 @@ Input:
 }
 ```
 
-Output: device id, profile id, layout, orientation, mode, panel variant, hash, `rendered_at`, `show_stamp`, playlist index, and last Funnel GET time and outcome if the origin server records pulls. Output MUST NOT include the pull token.
+Output: device id, profile id, layout, orientation, mode, panel variant, hash, `rendered_at`, `show_stamp`, playlist index, last Funnel GET time and outcome if the origin server records pulls, and whether an approval is pending. It MUST NOT give an approval's outcome, which is read by id with `dock_answer`. Output MUST NOT include the pull token.
 
 ### `dock_list_devices`
 

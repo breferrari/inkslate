@@ -116,6 +116,12 @@ Found on 2026-12-21, after the list above was written.
 - [ ] T161 [US1] On the X4 Pro one second tap on `Approve` was taken as a tap on the background. The buttons are the toolkit's capsules, about 50 px tall at the bottom edge. Decide whether to draw them larger, and by how much within the 3,008 bytes left
 - [ ] T162 Copy the current build to the owner's X4 Pro: its card holds the build of `b16489e`, where a disabled button is a square outline. The Tiles' card holds the current one. Then look at the dotted grey outline on both panels: a dither may print as a solid line
 
+Found in a review of the host on 2026-12-21:
+
+- [x] T163 [US1] Hold a lock for each change to a reader's slot and to the devices file, and give every staging file its own name. Before this, a press and a withdrawal at the same moment could each be told they had won, or damage `approval.json`
+- [x] T164 [US1] Take the approval's id in `dock_answer` and `dock_withdraw`, and refuse another approval's id. Before this, an agent could read a later approval's `approved` as its own
+- [x] T165 [US3] Serve the frame and the screen when `approval.json` cannot be read, and let the next approval replace it. Before this, both routes answered `500` until the file was deleted by hand
+
 ---
 
 ## A7 — Documents

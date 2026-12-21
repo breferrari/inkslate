@@ -11,7 +11,7 @@ The first line is `inkslate 3`. Every version 2 component keeps its meaning.
 | Line | Where | Meaning |
 |---|---|---|
 | `page ID` | Third line, after the band. Only on a page with buttons | The identity of the page: 16 lowercase hex digits the host chose at random when it made the page. For an approval it is the approval's id |
-| `count N` | Fourth line, with `page` | The highest press counter the host has accepted for this reader, `0` before the first. It is kept from one approval to the next |
+| `count N` | Fourth line, with `page` | The highest press counter the host has accepted for this reader, `0` before the first. It is kept from one approval to the next. A host whose record was damaged goes on from its clock, in Unix seconds, which is above any counter it had accepted |
 | `button KIND ACTION LABEL` | A component | A button. `KIND` is `fill` or `line`. `ACTION` is 1 to 24 characters of `a` to `z`, digits, and `-`. `LABEL` is the rest of the line |
 | `tag HEX` | The last line, after `now` | HMAC-SHA256 of every byte before this line, as 64 lowercase hex digits. The key is the action secret's 64 characters as written, not the 32 bytes they spell |
 

@@ -14,6 +14,7 @@ const OUTPUT_KEYS: [&str; 2] = ["mode", "dither"];
 pub(super) fn list() -> Value {
     let device_id =
         json!({ "type": "string", "description": "A registered reader. Defaults to the primary." });
+    let approval_id = json!({ "type": "string", "description": "The id dock_ask returned." });
     let orientation =
         json!({ "type": "string", "enum": ["portrait", "landscape-cw", "landscape-ccw"] });
     let mode = json!({ "type": "string", "enum": ["gray4", "mono1"], "default": "gray4", "description": "mono1 is ink and paper only, for text-heavy layouts." });
@@ -110,7 +111,7 @@ pub(super) fn list() -> Value {
             "name": "dock_status",
             "title": "Reader status",
             "description": "What a reader will show after its next sleep, its playlist position, \
-                and when it last pulled a frame.",
+                when it last pulled a frame, and whether an approval is waiting on it.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "device_id": device_id }
@@ -128,7 +129,7 @@ pub(super) fn list() -> Value {
             "description": "Ask the reader's owner to approve or reject something. The request \
                 takes the reader's screen until it is answered, withdrawn, or past its time limit. \
                 The reader is not told one is waiting: the owner sees it when they next look, so \
-                read the outcome with dock_answer and be ready for expired. One approval can be \
+                read the outcome with dock_answer and the id this returns, and be ready for expired. One approval can be \
                 pending per reader. The reader's actions must be turned on by its operator.",
             "inputSchema": {
                 "type": "object",
@@ -162,20 +163,24 @@ pub(super) fn list() -> Value {
         {
             "name": "dock_answer",
             "title": "Read an approval's outcome",
-            "description": "Where the last approval asked on a reader stands: pending, approved, \
-                rejected, withdrawn, or expired, and since when. Read-only.",
+            "description": "Where the approval you asked for stands: pending, approved, \
+                rejected, withdrawn, or expired, and since when. A reader keeps only the last \
+                approval asked on it, so an earlier id is refused. Read-only.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "device_id": device_id }
+                "properties": { "device_id": device_id, "id": approval_id },
+                "required": ["id"]
             }
         },
         {
             "name": "dock_withdraw",
             "title": "Withdraw an approval",
-            "description": "Take back a reader's pending approval. The reader shows what it showed before.",
+            "description": "Take back the approval you asked for, while it is pending. The reader \
+                shows what it showed before.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "device_id": device_id }
+                "properties": { "device_id": device_id, "id": approval_id },
+                "required": ["id"]
             }
         }
     ])
@@ -303,7 +308,15 @@ struct StatusArgs {
 
 fn status(dock: &Dock, arguments: Value) -> Result<Value, String> {
     let args: StatusArgs = parse(arguments)?;
-    serialized(&dock.status(args.device_id.as_ref()).map_err(text)?)
+    let status = dock.status(args.device_id.as_ref()).map_err(text)?;
+    let mut shown = serialized(&status)?;
+    // An outcome is read by its id, with dock_answer: here the caller could
+    // take another agent's for its own.
+    if let Some(fields) = shown.as_object_mut() {
+        fields.remove("approval");
+        fields.insert("approval_pending".into(), status.approval_pending().into());
+    }
+    Ok(shown)
 }
 
 #[derive(Deserialize)]
@@ -367,17 +380,30 @@ fn ask(dock: &Dock, arguments: Value) -> Result<Value, String> {
     serialized(&dock.ask(args.device_id.as_ref(), new).map_err(text)?)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ApprovalArgs {
+    device_id: Option<DeviceId>,
+    id: String,
+}
+
 fn answer(dock: &Dock, arguments: Value) -> Result<Value, String> {
-    let args: StatusArgs = parse(arguments)?;
-    match dock.approval(args.device_id.as_ref()).map_err(text)? {
+    let args: ApprovalArgs = parse(arguments)?;
+    match dock
+        .approval(args.device_id.as_ref(), Some(&args.id))
+        .map_err(text)?
+    {
         Some(outcome) => serialized(&outcome),
         None => Err("no approval has been asked on this reader".into()),
     }
 }
 
 fn withdraw(dock: &Dock, arguments: Value) -> Result<Value, String> {
-    let args: StatusArgs = parse(arguments)?;
-    serialized(&dock.withdraw(args.device_id.as_ref()).map_err(text)?)
+    let args: ApprovalArgs = parse(arguments)?;
+    let outcome = dock
+        .withdraw(args.device_id.as_ref(), Some(&args.id))
+        .map_err(text)?;
+    serialized(&outcome)
 }
 
 /// Splits the named fields out of a tool's arguments and parses them.

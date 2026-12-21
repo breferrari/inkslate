@@ -2,7 +2,7 @@ use inkslate_core::{Approval, ApprovalState, Device, DeviceId, NewApproval};
 use inkslate_render::{ACTION_APPROVE, ACTION_REJECT, Description, PageMark};
 use serde::{Deserialize, Serialize};
 
-use super::Dock;
+use super::{Dock, Slot, is_damage};
 use crate::sign::{self, TAG_DIGITS};
 use crate::{Error, Result, clock};
 
@@ -102,7 +102,8 @@ impl Dock {
     /// request over its limits, or a storage failure.
     pub fn ask(&self, device: Option<&DeviceId>, new: NewApproval) -> Result<Outcome> {
         let devices = self.devices()?;
-        let device = devices.resolve(device)?;
+        let slot = self.hold(&devices.resolve(device)?.id)?;
+        let device = &slot.device;
         if device.action_secret.is_none() {
             return Err(Error::Approval(format!(
                 "actions are off for {id}; turn them on with: inkslate device actions enable {id}",
@@ -110,65 +111,96 @@ impl Dock {
             )));
         }
         let now = clock::unix_now();
-        let held = self.held(&device.id)?;
-        if held
-            .as_ref()
-            .is_some_and(|held| held.approval.is_pending(now))
-        {
-            return Err(Error::Approval(format!(
-                "{} already has a pending approval; wait for its answer or withdraw it",
-                device.id
-            )));
-        }
+        let count = match self.stored(&device.id) {
+            Ok(None) => 0,
+            Ok(Some(held)) if held.approval.is_pending(now) => {
+                return Err(Error::Approval(format!(
+                    "{} already has a pending approval; wait for its answer or withdraw it",
+                    device.id
+                )));
+            }
+            Ok(Some(held)) => held.count,
+            // Counters go up by one a press, so the clock is above every one
+            // the lost record could have held.
+            Err(e) if is_damage(&e) => now,
+            Err(e) => return Err(e),
+        };
         let approval = Approval::ask(new, now)?;
         let frame =
             self.renderer
                 .waiting(&approval, &clock::hour_minute(now), &self.target(device)?)?;
         self.data
             .write_slot_file(&device.id, WAITING_FILE, &frame.bmp)?;
-        let held = Held {
-            approval,
-            count: held.map_or(0, |held| held.count),
-        };
-        self.keep(&device.id, &held)?;
+        let held = Held { approval, count };
+        self.keep(&slot, &held)?;
         Ok(outcome(device, &held.approval, now))
     }
 
     /// The last approval asked on a reader, or on the primary when none is
-    /// named, and where it stands. `None` when none was ever asked.
+    /// named, and where it stands. `None` when none was ever asked. With an
+    /// `id`, only that approval's outcome is given.
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Core`] for an unknown device or unreadable records.
-    pub fn approval(&self, device: Option<&DeviceId>) -> Result<Option<Outcome>> {
+    /// [`crate::Error::Approval`] when `id` is not the approval the reader
+    /// holds, and [`crate::Error::Core`] for an unknown device, a damaged
+    /// record, or a storage failure.
+    pub fn approval(&self, device: Option<&DeviceId>, id: Option<&str>) -> Result<Option<Outcome>> {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
-        let held = self.held(&device.id)?;
+        let last = self.last_outcome(device)?;
+        match (&last, id) {
+            (Some(last), _) => expect_id(device, &last.id, id)?,
+            (None, Some(id)) => {
+                return Err(Error::Approval(format!(
+                    "no approval has been asked on {}, so {id} is not one of its",
+                    device.id
+                )));
+            }
+            (None, None) => {}
+        }
+        Ok(last)
+    }
+
+    /// Where the last approval asked on a reader stands.
+    pub(super) fn last_outcome(&self, device: &Device) -> Result<Option<Outcome>> {
+        let held = self.stored(&device.id)?;
         Ok(held.map(|held| outcome(device, &held.approval, clock::unix_now())))
     }
 
     /// Takes back a reader's pending approval, or the primary's when none is
-    /// named. The reader shows what it showed before.
+    /// named. The reader shows what it showed before. With an `id`, only that
+    /// approval is taken back.
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Approval`] when none is pending, and
+    /// [`crate::Error::Approval`] when none is pending or the reader holds
+    /// another approval than `id`, and
     /// [`crate::Error::Core`] for an unknown device or a storage failure.
-    pub fn withdraw(&self, device: Option<&DeviceId>) -> Result<Outcome> {
+    pub fn withdraw(&self, device: Option<&DeviceId>, id: Option<&str>) -> Result<Outcome> {
         let devices = self.devices()?;
-        let device = devices.resolve(device)?;
+        let slot = self.hold(&devices.resolve(device)?.id)?;
+        let device = &slot.device;
         let now = clock::unix_now();
-        let Some(mut held) = self
-            .held(&device.id)?
-            .filter(|held| held.approval.is_pending(now))
-        else {
+        let Some(mut held) = self.held(&device.id)? else {
             return Err(Error::Approval(format!(
                 "{} has no pending approval",
                 device.id
             )));
         };
+        expect_id(device, held.approval.id(), id)?;
+        let (state, at) = held.approval.state(now);
+        if state != ApprovalState::Pending {
+            return Err(Error::Approval(format!(
+                "{} has no pending approval; {} is {} since {}",
+                device.id,
+                held.approval.id(),
+                state.name(),
+                clock::utc(at)
+            )));
+        }
         held.approval.settle(ApprovalState::Withdrawn, now)?;
-        self.keep(&device.id, &held)?;
+        self.keep(&slot, &held)?;
         Ok(outcome(device, &held.approval, now))
     }
 
@@ -178,6 +210,16 @@ impl Dock {
         let devices = self.devices()?;
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(Pressed::Denied);
+        };
+        let lock = self.data.lock_slot(&device.id)?;
+        // The token and the secret may have been replaced during the wait.
+        let devices = self.devices()?;
+        let Some(device) = devices.authenticate(device_id, token) else {
+            return Ok(Pressed::Denied);
+        };
+        let slot = Slot {
+            device: device.clone(),
+            _lock: lock,
         };
         let Some(secret) = &device.action_secret else {
             return Ok(Pressed::Denied);
@@ -203,7 +245,7 @@ impl Dock {
         };
         held.approval.settle(state, now)?;
         held.count = press.count;
-        self.keep(&device.id, &held)?;
+        self.keep(&slot, &held)?;
         let decided =
             Description::approval(&held.approval, state, &clock::hour_minute(now), None).to_text();
         Ok(Pressed::Accepted(served(device, &decided)))
@@ -245,19 +287,28 @@ impl Dock {
         Ok(self.data.read_slot_file(&device.id, WAITING_FILE)?)
     }
 
+    /// A reader's approval, or `None` without one that can be read. A damaged
+    /// record is logged and set aside, so the reader keeps its screen.
     fn held(&self, id: &DeviceId) -> Result<Option<Held>> {
-        let Some(bytes) = self.data.read_slot_file(id, APPROVAL_FILE)? else {
-            return Ok(None);
-        };
-        serde_json::from_slice(&bytes).map(Some).map_err(|e| {
-            Error::Approval(format!("the stored approval for {id} is unreadable: {e}"))
-        })
+        match self.stored(id) {
+            Err(e) if is_damage(&e) => {
+                eprintln!("error: {e}");
+                Ok(None)
+            }
+            stored => stored,
+        }
     }
 
-    fn keep(&self, id: &DeviceId, held: &Held) -> Result<()> {
+    fn stored(&self, id: &DeviceId) -> Result<Option<Held>> {
+        Ok(self.data.read_slot_json(id, APPROVAL_FILE)?)
+    }
+
+    fn keep(&self, slot: &Slot, held: &Held) -> Result<()> {
         let text = serde_json::to_vec_pretty(held)
             .map_err(|e| Error::Approval(format!("the approval cannot be stored: {e}")))?;
-        Ok(self.data.write_slot_file(id, APPROVAL_FILE, &text)?)
+        Ok(self
+            .data
+            .write_slot_file(&slot.device.id, APPROVAL_FILE, &text)?)
     }
 }
 
@@ -275,6 +326,17 @@ pub(super) fn served(device: &Device, stored: &str) -> String {
         text.push('\n');
     }
     text
+}
+
+/// Refuses when `id` names another approval than the one the reader holds.
+fn expect_id(device: &Device, held: &str, id: Option<&str>) -> Result<()> {
+    match id {
+        Some(id) if id != held => Err(Error::Approval(format!(
+            "{} no longer holds approval {id}; do not take it as approved",
+            device.id
+        ))),
+        _ => Ok(()),
+    }
 }
 
 fn outcome(device: &Device, approval: &Approval, now: u64) -> Outcome {

@@ -128,7 +128,7 @@ Rules:
 - The description and the frame are written in the same publish step, so they show the same content.
 - A playlist advances on the host's timer. A step publishes, so it writes or removes the description too. A request never advances a playlist.
 - A device with no content, or with an image, has no description. The route answers `404`.
-- A description request is recorded as the device's last pull, as a frame request is.
+- A description request is recorded as a frame request is, and apart from it, so opening the app does not hide whether the current frame was pulled.
 
 ## Contracts
 

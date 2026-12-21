@@ -95,7 +95,7 @@ Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integ
 
 MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, and since [spec 004](../specs/004-agent-approvals/spec.md) `dock_ask`, `dock_answer`, and `dock_withdraw`. Device, token, and action-secret management stays on the operator CLI: `inkslate device add|list|set-primary|remove|rotate-token` and `inkslate device actions enable|rotate|disable`. An MCP agent on the tailnet cannot rotate a pull token, delete a device, turn a reader's buttons on, or read a secret into agent context.
 
-Approvals got three tools of their own because an agent has to read the outcome back, and none of the five returns one. An agent can ask and withdraw. It cannot answer: only a press signed by the reader does that.
+Approvals got three tools of their own because an agent has to read the outcome back, and none of the five returns one. An agent can ask and withdraw. It must name the approval it means by id, because two agents can use one reader, and one must not read the other's `approved`. It cannot answer: only a press signed by the reader does that.
 
 A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader `GET /d/{device_id}/frame.bmp` stays read-only and idempotent.
 

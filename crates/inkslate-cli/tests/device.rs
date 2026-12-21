@@ -386,3 +386,16 @@ fn approval_fact_needs_a_value() {
     ]);
     assert!(stderr.contains("NAME=VALUE"));
 }
+
+#[test]
+fn concurrent_adds_all_kept() {
+    let sandbox = Sandbox::new();
+    std::thread::scope(|scope| {
+        for index in 0..8 {
+            let sandbox = &sandbox;
+            scope.spawn(move || sandbox.add(&format!("r{index}"), "xteink-x4"));
+        }
+    });
+    let listed = sandbox.ok(&["device", "list"]);
+    assert_eq!(listed.lines().count(), 9, "{listed}");
+}

@@ -5,6 +5,7 @@ use std::fs;
 use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
 use inkslate_render::{Layout, Output};
 use inkslate_server::{Dock, Error, MAX_ENTRIES, PlaylistRequest};
+use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
@@ -256,5 +257,91 @@ fn playlists_are_per_device() {
             .index,
         0
     );
+    assert!(host.dock.status(None).unwrap().frame.is_none());
+}
+
+#[test]
+fn concurrent_sets_leave_one_result() {
+    let host = Host::new();
+    let direct = r#"{ "layout": "focus", "payload": { "session": "Direct", "target": "x" } }"#;
+    std::thread::scope(|scope| {
+        for index in 0..6 {
+            let dock = &host.dock;
+            scope.spawn(move || {
+                if index % 2 == 0 {
+                    dock.set_playlist(None, &three_entries()).unwrap();
+                } else {
+                    let layout: Layout = serde_json::from_str(direct).unwrap();
+                    dock.set_layout(None, layout, Output::default()).unwrap();
+                }
+            });
+        }
+    });
+    let status = host.dock.status(None).unwrap();
+    let frame = fs::read(host.slot("frame.bmp")).unwrap();
+    let hash: String = Sha256::digest(&frame)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(status.frame.unwrap().hash, hash);
+    let screen = fs::read_to_string(host.slot("screen.txt")).unwrap();
+    assert_eq!(screen.contains("Direct"), status.playlist.is_none());
+}
+
+#[test]
+fn damaged_playlist_reported() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    fs::write(host.slot("playlist.json"), b"{}\n}").unwrap();
+
+    let status = host.dock.status(None).unwrap();
+    assert!(status.playlist.is_none());
+    assert_eq!(status.frame.unwrap().layout, "focus");
+    assert_eq!(status.problems.len(), 1);
+    assert!(
+        status.problems[0].contains("playlist.json"),
+        "{:?}",
+        status.problems
+    );
+}
+
+#[test]
+fn damaged_metadata_keeps_the_playlist() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    fs::write(host.slot("frame.json"), b"{").unwrap();
+
+    let status = host.dock.status(None).unwrap();
+    assert!(status.frame.is_none());
+    assert_eq!(status.playlist.unwrap().entries.len(), 3);
+    assert_eq!(status.problems.len(), 1, "{:?}", status.problems);
+}
+
+#[test]
+fn no_playlist_reads_no_metadata() {
+    let host = Host::new();
+    host.dock.set_chart(None).unwrap();
+    fs::write(host.slot("frame.json"), b"{").unwrap();
+    assert!(host.dock.playlist(None).unwrap().is_none());
+}
+
+#[test]
+fn frame_for_a_changed_reader_refused() {
+    let host = Host::new();
+    let desk = DeviceId::new("desk").unwrap();
+    let lock = host.data.lock_slot(&desk).unwrap();
+    let set = std::thread::scope(|scope| {
+        let set = scope.spawn(|| host.dock.set_playlist(None, &three_entries()));
+        // Longer than the render, so the change lands during the wait.
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let mut devices = host.dock.devices().unwrap();
+        devices
+            .set_gray_levels(&desk, Some([0, 50, 130, 255]))
+            .unwrap();
+        devices.save(&host.data.devices_file()).unwrap();
+        drop(lock);
+        set.join().unwrap()
+    });
+    assert!(set.unwrap_err().to_string().contains("changed"));
     assert!(host.dock.status(None).unwrap().frame.is_none());
 }

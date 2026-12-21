@@ -306,6 +306,11 @@ fn status_follows_the_frame() {
     let pulled = status(&sandbox);
     assert!(pulled.contains(", frame "), "{pulled}");
     assert!(!pulled.contains("has not pulled"));
+    let (code, _) = server.get("/d/desk/screen", Some(&token));
+    assert_eq!(code, 200);
+    let looked = status(&sandbox);
+    assert!(looked.contains("Last screen: "), "{looked}");
+    assert!(!looked.contains("has not pulled"), "{looked}");
 
     assert!(
         sandbox
@@ -313,7 +318,12 @@ fn status_follows_the_frame() {
             .status
             .success()
     );
+    server.get("/d/desk/screen", Some(&token));
     assert!(status(&sandbox).contains("has not pulled the current frame yet"));
+    fs::write(sandbox.frame_slot().join("frame.json"), "{").unwrap();
+    let damaged = status(&sandbox);
+    assert!(damaged.contains("Damaged: "), "{damaged}");
+    assert!(!damaged.contains("the placeholder"), "{damaged}");
     assert!(
         !sandbox
             .run(&["status", "--device", "nope"])

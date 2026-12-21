@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use crate::atomic::{self, Access};
 use serde::de::DeserializeOwned;
 
-use crate::{DeviceId, Error, FrameMeta, PullRecord, Result};
+use crate::lock::{self, DataLock};
+use crate::{DeviceId, Error, FrameMeta, PullOutcome, PullRecord, Result};
 
 const ENV_OVERRIDE: &str = "INKSLATE_DATA_DIR";
 const APP_DIR: &str = "inkslate";
@@ -47,6 +48,27 @@ impl DataDir {
     #[must_use]
     pub fn devices_file(&self) -> PathBuf {
         self.root.join("devices.json")
+    }
+
+    /// Holds the devices file, for a change that reads it and writes it back.
+    /// Take it before [`DataDir::lock_slot`] when both are needed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the lock file cannot be opened or locked.
+    pub fn lock_devices(&self) -> Result<DataLock> {
+        lock::acquire(&self.root.join("devices.lock"))
+    }
+
+    /// Holds a reader's slot, for a change to more than one of its files or
+    /// one that depends on what a file holds. Waits for the present holder,
+    /// so a thread that asks twice waits forever.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the lock file cannot be opened or locked.
+    pub fn lock_slot(&self, id: &DeviceId) -> Result<DataLock> {
+        lock::acquire(&self.root.join(format!("{id}.slot.lock")))
     }
 
     /// The directory for operator-supplied images.
@@ -130,6 +152,21 @@ impl DataDir {
         }
     }
 
+    /// A named JSON record from a reader's slot, or `None` when it does not
+    /// exist.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] when the record is damaged, and [`Error::Io`] when
+    /// `name` is not a plain file name or the file cannot be read.
+    pub fn read_slot_json<T: DeserializeOwned>(
+        &self,
+        id: &DeviceId,
+        name: &str,
+    ) -> Result<Option<T>> {
+        read_json(&self.slot_file(id, name)?)
+    }
+
     /// Deletes a named file from a reader's slot. A missing file is not an error.
     ///
     /// # Errors
@@ -144,25 +181,38 @@ impl DataDir {
         }
     }
 
-    /// Stores a reader's most recent pull.
+    /// Stores a reader's most recent pull. A pull of the screen is kept apart
+    /// from a pull of a frame, so neither hides the other.
     ///
     /// # Errors
     ///
     /// [`Error::Io`] when the file cannot be written.
     pub fn write_pull(&self, id: &DeviceId, record: &PullRecord) -> Result<()> {
-        let path = self.pull_file(id);
+        let path = self.pull_file(id, record.outcome);
         let text =
             serde_json::to_string_pretty(record).map_err(|e| Error::parse(path.display(), e))?;
         atomic::write(&path, text.as_bytes(), Access::Default)
     }
 
-    /// A reader's most recent pull, or `None` when it has never pulled.
+    /// A reader's most recent pull of a frame or the placeholder, or `None`
+    /// when it has never pulled one.
     ///
     /// # Errors
     ///
     /// [`Error::Io`] or [`Error::Parse`] when the file exists but cannot be read.
     pub fn read_pull(&self, id: &DeviceId) -> Result<Option<PullRecord>> {
-        read_json(&self.pull_file(id))
+        let record: Option<PullRecord> = read_json(&self.pull_file(id, PullOutcome::Frame))?;
+        Ok(record.filter(|record| record.outcome != PullOutcome::Screen))
+    }
+
+    /// A reader's most recent pull of its screen's description, or `None`
+    /// when it has never pulled one.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] or [`Error::Parse`] when the file exists but cannot be read.
+    pub fn read_screen_pull(&self, id: &DeviceId) -> Result<Option<PullRecord>> {
+        read_json(&self.pull_file(id, PullOutcome::Screen))
     }
 
     /// Deletes everything stored for a reader. A missing slot is not an error.
@@ -192,8 +242,11 @@ impl DataDir {
         }
     }
 
-    fn pull_file(&self, id: &DeviceId) -> PathBuf {
-        self.frame_slot(id).join("pull.json")
+    fn pull_file(&self, id: &DeviceId, outcome: PullOutcome) -> PathBuf {
+        self.frame_slot(id).join(match outcome {
+            PullOutcome::Frame | PullOutcome::Placeholder => "pull.json",
+            PullOutcome::Screen => "screen-pull.json",
+        })
     }
 
     fn frame_meta_file(&self, id: &DeviceId) -> PathBuf {
@@ -225,12 +278,12 @@ fn locate(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(Error::io(path, e)),
     };
-    serde_json::from_str(&text)
+    serde_json::from_slice(&bytes)
         .map(Some)
         .map_err(|e| Error::parse(path.display(), e))
 }

@@ -23,7 +23,16 @@ impl Host {
         )?)
     }
 
-    pub(crate) fn save(&self, devices: &DeviceRegistry) -> Result<()> {
-        Ok(devices.save(&self.data.devices_file())?)
+    /// Changes the devices file, held against every other change until the
+    /// result is saved. Nothing is saved when `change` fails.
+    pub(crate) fn change_devices<T>(
+        &self,
+        change: impl FnOnce(&mut DeviceRegistry) -> Result<T>,
+    ) -> Result<T> {
+        let _lock = self.data.lock_devices()?;
+        let mut devices = self.devices()?;
+        let changed = change(&mut devices)?;
+        devices.save(&self.data.devices_file())?;
+        Ok(changed)
     }
 }

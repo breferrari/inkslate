@@ -11,6 +11,7 @@ mod error;
 mod frame;
 mod gray;
 mod id;
+mod lock;
 mod orientation;
 mod profile;
 mod secret;
@@ -23,6 +24,7 @@ pub use error::{Error, Result};
 pub use frame::{FrameMeta, PullOutcome, PullRecord};
 pub use gray::{EVEN_LEVELS, GrayLevels, reference_levels};
 pub use id::DeviceId;
+pub use lock::DataLock;
 pub use orientation::Orientation;
 pub use profile::{
     DeviceProfile, Inputs, Mcu, Orientations, PowerDetect, ProfileRegistry, Size,

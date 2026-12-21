@@ -52,12 +52,18 @@ pub(crate) enum ApprovalCommand {
         /// The reader. Defaults to the primary.
         #[arg(long, value_name = "ID")]
         device: Option<DeviceId>,
+        /// Fail unless the last approval is this one, as `ask` printed it.
+        #[arg(long, value_name = "APPROVAL")]
+        id: Option<String>,
     },
     /// Take back a reader's pending approval.
     Withdraw {
         /// The reader. Defaults to the primary.
         #[arg(long, value_name = "ID")]
         device: Option<DeviceId>,
+        /// Fail unless the pending approval is this one, as `ask` printed it.
+        #[arg(long, value_name = "APPROVAL")]
+        id: Option<String>,
     },
 }
 

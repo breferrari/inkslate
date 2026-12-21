@@ -1,6 +1,8 @@
 use std::fmt;
 use std::net::SocketAddr;
 
+use inkslate_core::DeviceId;
+
 /// Result alias for every fallible operation in this crate.
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -15,6 +17,8 @@ pub enum Error {
     Image(String),
     /// A playlist request is invalid, or there is no playlist to act on.
     Playlist(String),
+    /// A reader's registration changed while its frame was being rendered.
+    DeviceChanged(DeviceId),
     /// An approval cannot be asked, read, or withdrawn.
     Approval(String),
     /// A listener could not take its address.
@@ -36,6 +40,10 @@ impl fmt::Display for Error {
             Self::Image(reason) => write!(f, "cannot use the image: {reason}"),
             Self::Playlist(reason) => write!(f, "playlist: {reason}"),
             Self::Approval(reason) => write!(f, "approval: {reason}"),
+            Self::DeviceChanged(id) => write!(
+                f,
+                "device {id} was changed while its frame was rendered; try again"
+            ),
             Self::Bind { address, source } => write!(f, "cannot listen on {address}: {source}"),
             Self::Serve(e) => write!(f, "the listener stopped: {e}"),
         }
@@ -47,7 +55,7 @@ impl std::error::Error for Error {
         match self {
             Self::Core(e) => Some(e),
             Self::Render(e) => Some(e),
-            Self::Image(_) | Self::Playlist(_) | Self::Approval(_) => None,
+            Self::Image(_) | Self::Playlist(_) | Self::Approval(_) | Self::DeviceChanged(_) => None,
             Self::Bind { source, .. } | Self::Serve(source) => Some(source),
         }
     }

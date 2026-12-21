@@ -288,7 +288,7 @@ async fn pull_is_recorded() {
     let host = Host::new();
     host.set_focus();
     host.get(SCREEN, Some(&host.token)).await;
-    let pull = host.dock.status(None).unwrap().last_pull.unwrap();
+    let pull = host.dock.status(None).unwrap().last_screen_pull.unwrap();
     assert_eq!(pull.outcome, PullOutcome::Screen);
 }
 
@@ -296,5 +296,5 @@ async fn pull_is_recorded() {
 async fn absent_is_not_recorded() {
     let host = Host::new();
     host.get(SCREEN, Some(&host.token)).await;
-    assert!(host.dock.status(None).unwrap().last_pull.is_none());
+    assert!(host.dock.status(None).unwrap().last_screen_pull.is_none());
 }

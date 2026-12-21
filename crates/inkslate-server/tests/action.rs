@@ -93,7 +93,7 @@ impl Host {
     }
 
     fn state(&self) -> ApprovalState {
-        self.dock.approval(None).unwrap().unwrap().state
+        self.dock.approval(None, None).unwrap().unwrap().state
     }
 
     fn sign(&self, signed: &str) -> String {
@@ -249,7 +249,7 @@ async fn press_approves_once() {
     assert!(decided.starts_with("inkslate 3\nband APPROVED\ncard REQUEST\n"));
     assert!(!decided.contains("button"));
     assert!(host.tagged(&decided));
-    let outcome = host.dock.approval(None).unwrap().unwrap();
+    let outcome = host.dock.approval(None, None).unwrap().unwrap();
     assert_eq!(outcome.state, ApprovalState::Approved);
     assert_eq!(outcome.expires_at, None);
 
@@ -258,7 +258,7 @@ async fn press_approves_once() {
     let current = text(again).await;
     assert!(current.starts_with("inkslate 3\nband FOCUS\n"));
     assert!(host.tagged(&current));
-    assert_eq!(host.dock.approval(None).unwrap().unwrap(), outcome);
+    assert_eq!(host.dock.approval(None, None).unwrap().unwrap(), outcome);
 }
 
 #[tokio::test]
@@ -333,7 +333,7 @@ async fn long_body_refused() {
 async fn earlier_page_is_stale() {
     let host = Host::new();
     let first = host.ask();
-    host.dock.withdraw(None).unwrap();
+    host.dock.withdraw(None, None).unwrap();
     let second = host.ask();
     assert_ne!(first, second);
 
@@ -349,7 +349,7 @@ async fn earlier_page_is_stale() {
 async fn withdrawn_page_is_stale() {
     let host = Host::new();
     let id = host.ask();
-    host.dock.withdraw(None).unwrap();
+    host.dock.withdraw(None, None).unwrap();
     let response = host.send(host.press(&id, "approve", 1)).await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
     assert!(text(response).await.is_empty(), "nothing is set underneath");
@@ -494,7 +494,7 @@ async fn playlist_keeps_stepping() {
     host.dock.advance_playlist(None).unwrap();
     assert!(host.screen().await.contains("band APPROVAL"));
 
-    host.dock.withdraw(None).unwrap();
+    host.dock.withdraw(None, None).unwrap();
     assert!(host.screen().await.contains("text bold Second\n"));
 }
 
@@ -527,9 +527,9 @@ fn one_approval_at_a_time() {
             .contains("already has a pending approval")
     );
 
-    host.dock.withdraw(None).unwrap();
+    host.dock.withdraw(None, None).unwrap();
     assert!(matches!(
-        host.dock.withdraw(None).unwrap_err(),
+        host.dock.withdraw(None, None).unwrap_err(),
         Error::Approval(_)
     ));
     host.ask();
@@ -538,21 +538,21 @@ fn one_approval_at_a_time() {
 #[test]
 fn asking_needs_actions() {
     let host = Host::without_actions();
-    assert_eq!(host.dock.approval(None).unwrap(), None);
+    assert_eq!(host.dock.approval(None, None).unwrap(), None);
     let refused = host.dock.ask(None, question(None)).unwrap_err();
     assert!(
         refused
             .to_string()
             .contains("inkslate device actions enable desk")
     );
-    assert_eq!(host.dock.approval(None).unwrap(), None);
+    assert_eq!(host.dock.approval(None, None).unwrap(), None);
 }
 
 #[test]
 fn outcome_reads_pending() {
     let host = Host::new();
     let id = host.ask();
-    let outcome = host.dock.approval(None).unwrap().unwrap();
+    let outcome = host.dock.approval(None, None).unwrap().unwrap();
     assert_eq!(outcome.id, id);
     assert_eq!(outcome.state, ApprovalState::Pending);
     assert!(outcome.expires_at.is_some());
@@ -565,7 +565,7 @@ fn secrets_stay_out_of_text() {
     let host = Host::new();
     host.ask();
     let devices = host.dock.devices().unwrap();
-    let outcome = host.dock.approval(None).unwrap();
+    let outcome = host.dock.approval(None, None).unwrap();
     let status = serde_json::to_string(&host.dock.status(None).unwrap()).unwrap();
     let refused = host.dock.ask(None, question(None)).unwrap_err();
     for shown in [
@@ -577,4 +577,102 @@ fn secrets_stay_out_of_text() {
         assert!(!shown.contains(&host.secret), "{shown}");
         assert!(!shown.contains(&host.token), "{shown}");
     }
+}
+
+#[test]
+fn withdraw_and_press_agree() {
+    let host = Host::new();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    for count in 1..=12 {
+        let id = host.ask();
+        let body = host.press(&id, "approve", count);
+        let (withdrawn, pressed) = std::thread::scope(|scope| {
+            let withdraw = scope.spawn(|| host.dock.withdraw(None, None).is_ok());
+            let press = runtime.block_on(host.send(body)).status();
+            (withdraw.join().unwrap(), press)
+        });
+        let expected = if withdrawn {
+            (StatusCode::CONFLICT, ApprovalState::Withdrawn)
+        } else {
+            (StatusCode::OK, ApprovalState::Approved)
+        };
+        assert_eq!((pressed, host.state()), expected);
+    }
+}
+
+#[tokio::test]
+async fn damaged_approval_is_set_aside() {
+    let host = Host::new();
+    host.set_focus();
+    let plain = bytes(host.get(FRAME).await).await;
+    let old = host.ask();
+    host.data
+        .write_slot_file(&desk(), "approval.json", b"{}\n}")
+        .unwrap();
+
+    assert_eq!(bytes(host.get(FRAME).await).await, plain);
+    assert!(host.screen().await.contains("Deep work"));
+    let status = host.dock.status(None).unwrap();
+    assert!(status.approval.is_none());
+    assert!(status.problems[0].contains("approval.json"));
+    let late = host.send(host.press(&old, "approve", 1)).await;
+    assert_eq!(late.status(), StatusCode::CONFLICT);
+    assert!(host.dock.approval(None, None).is_err());
+
+    let id = host.ask();
+    let (page, count) = host.mark().await;
+    assert_eq!(page, id);
+    let taken = host.send(host.press(&id, "approve", count + 1)).await;
+    assert_eq!(taken.status(), StatusCode::OK);
+}
+
+#[test]
+fn revoked_secret_loses_to_the_lock() {
+    let host = Host::new();
+    let id = host.ask();
+    let body = host.press(&id, "approve", 1);
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let lock = host.data.lock_slot(&desk()).unwrap();
+    let status = std::thread::scope(|scope| {
+        let press = scope.spawn(|| runtime.block_on(host.send(body)).status());
+        std::thread::sleep(Duration::from_millis(300));
+        let mut devices = host.dock.devices().unwrap();
+        devices.disable_actions(&desk()).unwrap();
+        devices.save(&host.data.devices_file()).unwrap();
+        drop(lock);
+        press.join().unwrap()
+    });
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(host.state(), ApprovalState::Pending);
+}
+
+#[tokio::test]
+async fn late_withdrawal_names_the_answer() {
+    let host = Host::new();
+    let id = host.ask();
+    host.send(host.press(&id, "approve", 1)).await;
+    let error = host.dock.withdraw(None, Some(&id)).unwrap_err().to_string();
+    assert!(error.contains(&format!("{id} is approved")), "{error}");
+}
+
+#[test]
+fn unknown_id_without_a_record() {
+    let host = Host::new();
+    let error = host.dock.approval(None, Some("x")).unwrap_err();
+    assert!(matches!(error, Error::Approval(_)), "{error}");
+}
+
+#[tokio::test]
+async fn damaged_metadata_still_serves() {
+    let host = Host::new();
+    host.set_focus();
+    let whole = bytes(host.get(FRAME).await).await;
+    host.data
+        .write_slot_file(&desk(), "frame.json", b"\xff")
+        .unwrap();
+    let response = host.get(FRAME).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response.headers().get("x-inkslate-rendered-at").is_none());
+    assert_eq!(bytes(response).await, whole);
+    assert_eq!(host.dock.status(None).unwrap().problems.len(), 1);
 }

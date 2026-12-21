@@ -105,11 +105,15 @@ pub(crate) fn approval(command: ApprovalCommand, out: &mut impl Write) -> Result
             };
             show_outcome(&dock.ask(args.device.as_ref(), new)?, out)
         }
-        ApprovalCommand::Status { device } => match dock.approval(device.as_ref())? {
-            Some(outcome) => show_outcome(&outcome, out),
-            None => Ok(writeln!(out, "No approval has been asked.")?),
-        },
-        ApprovalCommand::Withdraw { device } => show_outcome(&dock.withdraw(device.as_ref())?, out),
+        ApprovalCommand::Status { device, id } => {
+            match dock.approval(device.as_ref(), id.as_deref())? {
+                Some(outcome) => show_outcome(&outcome, out),
+                None => Ok(writeln!(out, "No approval has been asked.")?),
+            }
+        }
+        ApprovalCommand::Withdraw { device, id } => {
+            show_outcome(&dock.withdraw(device.as_ref(), id.as_deref())?, out)
+        }
     }
 }
 
@@ -142,6 +146,10 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
         "{} ({}, panel {}, {}{role})",
         status.device_id, status.profile_id, status.panel_variant, status.orientation,
     )?;
+    let waiting = status.approval_pending();
+    if waiting {
+        writeln!(out, "Next sleep shows: the waiting approval. Under it:")?;
+    }
     match &status.frame {
         Some(frame) => {
             writeln!(
@@ -154,6 +162,9 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
             )?;
             writeln!(out, "Rendered: {}", frame.rendered_at)?;
         }
+        None if !status.problems.is_empty() => {
+            writeln!(out, "Next sleep shows: not known, for the damage below.")?;
+        }
         None => writeln!(out, "Next sleep shows: the placeholder. No content is set.")?,
     }
     match &status.last_pull {
@@ -165,11 +176,17 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
             };
             writeln!(out, "Last pull: {}, {what} {}", pull.at, short(&pull.hash))?;
             let current = status.frame.as_ref().map(|frame| frame.hash.as_str());
-            if current.is_some_and(|hash| hash != pull.hash) {
+            if !waiting && current.is_some_and(|hash| hash != pull.hash) {
                 writeln!(out, "The reader has not pulled the current frame yet.")?;
             }
         }
         None => writeln!(out, "Last pull: never")?,
+    }
+    if let Some(pull) = &status.last_screen_pull {
+        writeln!(out, "Last screen: {}, {}", pull.at, short(&pull.hash))?;
+    }
+    for problem in &status.problems {
+        writeln!(out, "Damaged: {problem}")?;
     }
     if let Some(approval) = &status.approval {
         show_outcome(approval, out)?;
