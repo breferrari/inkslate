@@ -219,6 +219,23 @@ Measured with a prototype app, [`inkslate-dock`](https://github.com/breferrari/i
 | Frontlight | `backlight_get` answers the brightness in its low byte and the warmth above it. Setting the brightness works |
 | Memory | Not measured beyond this app, which needs no heap and 11 KB of stack |
 
+### Described screens on a reader (2026-12-21)
+
+The app in `apps/dock/` on the same X4 Pro, against the host over Funnel, with the reader in dark mode. The owner photographed each of the four layouts (T074).
+
+| Subject | Result |
+| --- | --- |
+| Fetch | The app fetched `/d/{device_id}/screen` with the pull token. The host logged `200` for each request |
+| Layout | Command, Focus, Agent Feed, and Now Playing all drew as described. Nothing was cut off at an edge |
+| Card | The first Agent Feed item is an outlined box with readable text. As a frame it was a solid block |
+| Bold | Draws, and is clearly heavier than body text |
+| Type scale | Nearly flat. `title` is the same size as `body`. `small` is a little smaller. A layout cannot lean on size for its headline |
+| Appearance | The firmware applied the reader's dark mode |
+| Ghosting | Traces of the previous screen stayed after a redraw, clearest on Now Playing, which is mostly empty. The app never asks for a full refresh |
+| Unchanged screen | A tap that finds nothing new redraws nothing, and nothing else on the panel changed that the owner noticed. It reads as a dead tap |
+| Speed | The owner called a tap that brought a new screen quick. Not timed |
+| Grouping | In Command, the gap between one feed's detail and the next feed's name equals the gap inside a feed, so three feeds read as six lines |
+
 ## Proposal: described screens
 
 Status: accepted in principle on 2026-12-21. Constitution 1.7.0 allows it. The vocabulary and the format are not final until a prototype answers the unknowns below.

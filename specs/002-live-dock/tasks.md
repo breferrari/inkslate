@@ -83,7 +83,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** Replace each assumption in the plan with a measurement.
 
-- [ ] T074 [US1] Install the app on the X4 Pro. With the host running and Funnel on, open it for each of the four layouts and photograph each screen. Record in `spec.md`, under "Hardware findings", how each reads and whether bold draws
+- [x] T074 [US1] Install the app on the X4 Pro. With the host running and Funnel on, open it for each of the four layouts and photograph each screen. Record in `spec.md`, under "Hardware findings", how each reads and whether bold draws
 - [ ] T075 [US1] Time five taps from tap to drawn screen on home Wi-Fi and record the times against the plan's 2-second goal
 - [ ] T076 [US1] Turn Funnel off and open the app: the kept screen appears. Set an image on the host, turn Funnel on, and tap: the frame appears
 - [ ] T077 [P] [US1] Run the app in the emulator with keys only and confirm Confirm on the focused button refreshes
