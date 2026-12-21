@@ -260,12 +260,18 @@ impl Dock {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let existed = self.load(device)?.is_some();
+        self.drop_playlist(device)?;
+        Ok(existed)
+    }
+
+    /// Removes a reader's playlist files, damaged or not.
+    pub(super) fn drop_playlist(&self, device: &Device) -> Result<()> {
         self.data.remove_slot_file(&device.id, STATE_FILE)?;
         for index in 0..MAX_ENTRIES {
             self.data
                 .remove_slot_file(&device.id, &inline_file(index))?;
         }
-        Ok(existed)
+        Ok(())
     }
 
     /// Moves every playlist that is due to its next entry. Called by the

@@ -3,6 +3,7 @@
 use std::fs;
 
 use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
+use inkslate_render::{Layout, Output};
 use inkslate_server::{Dock, Error, MAX_ENTRIES, PlaylistRequest};
 use tempfile::TempDir;
 
@@ -184,6 +185,41 @@ fn malformed_entries_do_not_parse() {
             "{entry}"
         );
     }
+}
+
+#[test]
+fn direct_set_ends_the_playlist() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    let bad: Layout =
+        serde_json::from_str(r#"{"layout":"focus","payload":{"session":"s","target":"t","sessions":{"done":9,"total":4}}}"#).unwrap();
+    assert!(host.dock.set_layout(None, bad, Output::default()).is_err());
+    assert!(
+        host.dock.playlist(None).unwrap().is_some(),
+        "a failed set keeps it"
+    );
+
+    let focus: Layout = serde_json::from_str(
+        r#"{"layout":"focus","payload":{"session":"Deep work","target":"Hold"}}"#,
+    )
+    .unwrap();
+    host.dock
+        .set_layout(None, focus, Output::default())
+        .unwrap();
+    assert!(host.dock.playlist(None).unwrap().is_none());
+    assert!(!host.slot("playlist.json").exists());
+    assert!(host.dock.tick().unwrap().is_empty());
+    assert_eq!(host.layout(), "focus");
+
+    let shelf = DeviceId::new("shelf").unwrap();
+    host.dock
+        .set_playlist(Some(&shelf), &three_entries())
+        .unwrap();
+    host.dock.set_chart(None).unwrap();
+    assert!(
+        host.dock.playlist(Some(&shelf)).unwrap().is_some(),
+        "other readers keep theirs"
+    );
 }
 
 #[test]

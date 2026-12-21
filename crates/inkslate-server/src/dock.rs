@@ -173,7 +173,8 @@ impl Dock {
     }
 
     /// Renders a layout for a reader, or for the primary when none is named,
-    /// and stores the frame for its next pull.
+    /// and stores the frame for its next pull. The reader's playlist, if it
+    /// has one, is removed so the frame stays.
     ///
     /// # Errors
     ///
@@ -189,11 +190,13 @@ impl Dock {
         let device = devices.resolve(device)?;
         let now = clock::now();
         let frame = self.render_layout(device, &layout, &now.stamp, output)?;
+        self.drop_playlist(device)?;
         self.publish(device, &frame, layout.name(), &now.utc, true)
     }
 
     /// Renders a caller's image for a reader, or for the primary when none is
-    /// named, and stores the frame for its next pull.
+    /// named, and stores the frame for its next pull. The reader's playlist,
+    /// if it has one, is removed so the frame stays.
     ///
     /// # Errors
     ///
@@ -209,11 +212,12 @@ impl Dock {
         let device = devices.resolve(device)?;
         let now = clock::now();
         let frame = self.render_image(device, request, &now.stamp)?;
+        self.drop_playlist(device)?;
         self.publish(device, &frame, IMAGE, &now.utc, request.show_stamp)
     }
 
     /// Stores the gray calibration chart as a reader's frame, or the
-    /// primary's when none is named.
+    /// primary's when none is named, and removes the reader's playlist.
     ///
     /// # Errors
     ///
@@ -222,6 +226,7 @@ impl Dock {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let frame = self.renderer.chart(&self.target(device)?)?;
+        self.drop_playlist(device)?;
         self.publish(device, &frame, CHART, &clock::now().utc, false)
     }
 

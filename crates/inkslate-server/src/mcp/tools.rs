@@ -26,7 +26,8 @@ pub(super) fn list() -> Value {
         {
             "name": "dock_set_layout",
             "title": "Set a layout",
-            "description": "Render a layout for a reader. It appears after the reader's next sleep. \
+            "description": "Render a layout for a reader. It appears after the reader's next sleep \
+                and replaces the reader's playlist, if any. \
                 Payloads: command {up_next?: {title, detail}, feeds: [{name, detail, badge}] (max 3)}; \
                 focus {session, target, progress?, sessions?: {done, total}, next?}; \
                 agent_feed {items: [{sender, timestamp, summary}] (max 3)}; \
@@ -47,7 +48,8 @@ pub(super) fn list() -> Value {
         {
             "name": "dock_set_image",
             "title": "Set an image",
-            "description": "Show an image on a reader after its next sleep. Give exactly one of \
+            "description": "Show an image on a reader after its next sleep. It replaces the \
+                reader's playlist, if any. Give exactly one of \
                 file_path (inside the host media directory) or image_base64 with media_type. \
                 At most 10 MB.",
             "inputSchema": {
