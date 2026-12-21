@@ -81,7 +81,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
 - [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443 **Status:** `inkslate serve` binds to localhost only. Publishing with Funnel is an operator step.
 - [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
-- [ ] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin
+- [x] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin **Result (2026-12-21, X4 Pro, UC8279):** the reader pulled the Command frame rendered by the Rust host through Funnel and showed it on that sleep. `/sleep.bmp` on the card was byte-identical to the host's stored frame.
 - [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep
 - [ ] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds
 - [ ] T028 Confirm a bad token or stopped host leaves the previous sleep image in place
