@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It decides what every screen shows, and the device pulls it over Tailscale from any Wi-Fi network: a finished frame for the sleep screen, and a short description that a small reader app draws while the reader is awake.
 
-> **Status: early build.** Tested on one reader, an Xteink X4 Pro. **Asleep:** the host registers readers, renders its layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame behind a bearer token. Playlists rotate frames on a timer, and an MCP endpoint lets agents on the tailnet set what a reader shows. This works on stock CrossPoint. **Awake:** a reader app draws the same four layouts from a description the host writes, and asks again on a tap. It ran on the X4 Pro on 2026-12-21, on a firmware build with the dessen runtime, which is not in a CrossPoint release yet. **Approvals:** an agent can ask the owner for a decision, and the owner answers on the reader with two taps on a signed button. This is built on the host and in the app, and ran on the X4 Pro on 2026-12-21: an approval and a rejection, each read back on the host. The sleep frame of a waiting request has been seen in the emulator and not yet on the panel. On a BOOX Tiles the same day the app drew and `Approve` worked, and `Reject` did not take a tap, which is open. The macropad and the frame deck are designed and not built. The dock app has also been opened once on a BOOX Tiles. The other readers are untested. See [`ROADMAP.md`](ROADMAP.md).
+> **Status: early build.** The sleep frame, playlists, the CLI, and the MCP endpoint work with stock CrossPoint. The reader app and agent approvals work on a firmware build with the dessen runtime, which is not in a CrossPoint release yet. One reader, an Xteink X4 Pro, has been tested. What has run on which reader, and what is open, is in the [roadmap](ROADMAP.md#current-status).
 
 ## Preview
 
@@ -29,7 +29,7 @@ While it is awake, the dock app draws the same four layouts on the reader, with 
 <img src="docs/mockup/previews/frame-deck.png" width="24%" alt="Frame deck in the dock app">
 </p>
 
-Left to right: [Now Playing](docs/ui-ux-mockup.md#now-playing), [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck). Their buttons need signed actions, which are not built.
+Left to right: [Now Playing](docs/ui-ux-mockup.md#now-playing), [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck). Only the buttons of Agent Approvals are built.
 
 ## How it works
 
@@ -65,7 +65,7 @@ sequenceDiagram
 - Neither face has a timer, so a screen never counts time by itself. The app's corner says when the host last answered, and a sleep frame says when its content was set.
 - CLI and MCP stay on the private tailnet. The public side is three URLs per device behind one bearer token: the frame and the description, both read-only, and one route that takes a button press.
 - A press is signed with a secret that never travels, names the page it came from, and is taken once. The host signs every page it serves to a reader with that secret, and the app enables a button only on a page that verifies.
-- An agent asks for an approval with `dock_ask` and reads the outcome with `dock_answer`. The request takes the reader's screen and its sleep frame until it is answered, withdrawn, or past its time limit. The reader is not told when one is waiting: the owner sees it when they next look.
+- An agent asks for an approval with `dock_ask` and reads the outcome with `dock_answer` and the id it was given. The request takes the reader's screen and its sleep frame until it is answered, withdrawn, or past its time limit. The reader is not told when one is waiting: the owner sees it when they next look.
 - Still to come: the macropad, and a deck of frames the reader flips with no network round-trip. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Supported devices

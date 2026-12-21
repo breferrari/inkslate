@@ -12,6 +12,17 @@ The full rationale is in [`docs/decisions.md`](docs/decisions.md). Phases 0–1 
 
 The Phase 0–1 host is built: device registry, renderer, frame listener, playlists, CLI, and the MCP endpoint. One Xteink X4 Pro has pulled and shown all five layouts over Funnel. The open work is in the [task list](specs/001-smart-dock-mvp/tasks.md): tests on other networks and other readers, and timing and ghosting checks. The host stack is Rust: one self-contained binary for macOS, Linux, Raspberry Pi, and Windows, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
 
+What has run on a reader, as of 2026-12-21:
+
+| Part | Xteink X4 Pro | BOOX Tiles |
+| --- | --- | --- |
+| Sleep frame | All five layouts, over Funnel | Not tried |
+| Dock app | The four layouts, on a firmware build with the dessen runtime | Opened and drew |
+| Approvals | An approval and a rejection, each read back on the host | `Approve` worked. `Reject` took no tap, which is open as `T160` in the [approval tasks](specs/004-agent-approvals/tasks.md) |
+| `WAITING` sleep frame | Seen in the emulator only | Not tried |
+
+The other readers are untested. The macropad and the frame deck are designed and not built.
+
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
 ## Capability tiers
@@ -104,7 +115,7 @@ The requirements, acceptance scenarios, and open questions are in [`specs/002-li
 - Built on 2026-12-21 by [spec 004](specs/004-agent-approvals/spec.md), with Agent Approvals as the one page that uses it. Run on an X4 Pro the same day: an approval and a rejection, each read back on the host.
 - The frame GET stays read-only. Presses go to a separate `POST /d/{device_id}/action`, limited to the actions of the active page and signed with a per-device secret that never travels.
 - Every page the host serves to a reader with a secret is integrity-checked before the app enables a button.
-- An agent asks with `dock_ask`, reads the outcome with `dock_answer`, and takes a request back with `dock_withdraw`. The reader is not told an approval is waiting; a request ends by itself at its time limit.
+- An agent asks with `dock_ask`, reads the outcome with `dock_answer`, and takes a request back with `dock_withdraw`, both by the id it was given. The reader is not told an approval is waiting; a request ends by itself at its time limit.
 - A press settles in about 0.5–3 seconds over Wi-Fi and e-ink: right for approvals and toggles, wrong for push-to-talk.
 
 The full contract is in [architecture](docs/architecture.md#phase-2-device-runtime--dessen-app), and the reasoning is in [decisions](docs/decisions.md#interactive-dock-primitives).
