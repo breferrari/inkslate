@@ -11,11 +11,11 @@ Add buttons to the screen description, a signed route for presses, and one page 
 | In this plan | Left for later plans |
 |---|---|
 | Description version 3: `button`, `page`, `count`, `tag` | Macropad pages and tiles |
-| `POST /d/{device_id}/action` with token, signature, page, and counter | The local frame deck |
-| Action token and secret on the operator CLI | Pictures in a page |
-| One pending approval per device: ask, outcome, withdraw | A queue or a history of approvals |
+| `POST /d/{device_id}/action` with the pull token, a signature, the page, and a counter | The local frame deck |
+| An action secret on the operator CLI | Pictures in a page |
+| One pending approval per device, with a time limit: ask, outcome, withdraw | A queue or a history of approvals |
 | The approval page in the app, with two-tap buttons | Interval refresh, and waking a sleeping reader |
-| The `WAITING` and decided sleep frames | A `Diff` button |
+| The `WAITING` sleep frame | A `Diff` button, and telling the owner one is waiting |
 
 ## Decisions
 
@@ -23,8 +23,8 @@ Each answers an open question of [spec 002](../002-live-dock/spec.md#open-questi
 
 | Question | Decision | Why |
 |---|---|---|
-| 5. How does the secret reach the card? | `inkslate device actions enable <id>` makes the token and the secret and prints them once. The operator adds them as lines 3 and 4 of the `dock` file | The card already holds the pull token the same way. No new mechanism |
-| 5. Rotation | `inkslate device actions rotate <id>` replaces both at once. Until the card is updated, pages draw without enabled buttons | A window with two valid secrets costs code on both sides and guards nothing an operator at the desk needs |
+| 5. How does the secret reach the card? | `inkslate device actions enable <id>` makes the secret and prints it once. The operator adds it as line 3 of the `dock` file | The card already holds the pull token the same way. No new mechanism |
+| 5. Rotation | `inkslate device actions rotate <id>` replaces it. Until the card is updated, pages draw without enabled buttons | A window with two valid secrets costs code on both sides and guards nothing an operator at the desk needs |
 | 6. Where does the counter live? | On the host only. Each signed page carries the last counter the host accepted, and the app sends that plus one | The reader writes nothing per press, and a reset reader needs no recovery. The host still refuses any counter it has seen |
 | 9. Which MCP tools? | Three more: `dock_ask`, `dock_answer`, and `dock_withdraw`. The rule in `AGENTS.md` that fixes five tools is updated in the same change | An approval is not a layout a caller sets and forgets. It has an identity and an outcome the caller must read back |
 | 10. One secret, two uses | One secret. A page's signed text begins `inkslate 3` and a press's begins `press 1` | The first line makes the two messages different by construction. Derived keys would cost the app a second HMAC and more code |
@@ -36,14 +36,17 @@ Other decisions:
 
 | Subject | Decision | Why |
 |---|---|---|
+| A second token? | No. The pull token gates the route and the signature authorizes the press. [Spec 002](../002-live-dock/spec.md)'s FR-008 asked for an action token, and is amended | The signature already proves who pressed. A second bearer adds a line to the card and bytes to the app, and stops nothing the signature does not |
+| Which pages are tagged | Every page served to a reader that has a secret | A decided page has no buttons. Untagged, someone on the Wi-Fi could show the owner a decision the host never made |
 | Where the approval lives | In the host's data directory, one file per device, beside the frame slot. `inkslate-core` holds the model, `inkslate-server` the state changes | The same pattern as the playlist |
-| What the reader shows while one is pending | The approval page takes the screen and the sleep frame. Setting a layout or an image while one is pending is refused with a clear error, until it is answered or withdrawn | An approval that a playlist step can bury is not an approval. One rule, no layering |
-| After the answer | The decided page stays until the next layout, image, or playlist is set | It is the record the owner sees |
-| The answer's shape | `approve` or `reject`, the time, and the approval's id | The agent needs no more |
+| What the reader shows while one is pending | The approval is on top: it takes the screen and the sleep frame. Layouts, images, and playlist steps are still accepted and stored underneath, and show again once it is no longer pending | Refusing them would break every other caller and the playlist for as long as the owner does not answer. The host already stores the layout and its frame, so "on top" is a choice made when serving |
+| After the answer | The decided page is the answer to the press. The next fetch, and the next sleep, show what is underneath | The owner sees the decision once, where they pressed. Nothing has to be cleared by hand |
+| A time limit | Every approval has one: 15 minutes unless the caller says otherwise, 24 hours at most. Past it the outcome is `expired`. The host checks the time when the approval is read, served, or pressed, and runs no timer for it | The reader cannot be told one is waiting, so an unanswered approval must end by itself |
+| The outcome's shape | The approval's id, its state (pending, approved, rejected, withdrawn, or expired), and the time it reached it | The agent needs no more |
 | Tag over the answer time | The tag covers the `now` line too, so it is computed when the page is served | A page cannot be replayed with a later time on it |
 | Two taps | In the app: the first tap arms and relabels the button `Tap again`, any other input disarms | FR-009. The host never sees the first tap |
 | Keys | Up and Down move the focus between the buttons, and Confirm presses the one in focus. With no button on the screen, Confirm asks the host again as today | FR-013, with what every board has |
-| Secrets at rest | The host stores the action secret as it stores the pull token, in the device registry, readable by the owner only. Its type prints nothing in `Debug` | The host must compute the HMAC, so it cannot keep a hash alone |
+| Secrets at rest | The host stores the action secret as it stores the pull token, in the devices file, which it writes for the owner only where the system allows. Its type prints nothing in `Debug` | The host must compute the HMAC, so it cannot keep a hash alone |
 | Pill and button | `button` is a new component. The `fill` pill stays a label | A control must not look like a status |
 
 ## What is measured and what is assumed
@@ -63,6 +66,10 @@ Assumed, and checked by the first tasks before anything is built on them:
 
 If the app comes out over 61,440 bytes, things leave in this order: the 1-bit picture fallback's message screen folds into the other problem screens, then `Reject` loses its second tap, then the owner is asked.
 
+## What the owner should know before approving
+
+The reader cannot be told that an approval is waiting. It asks the host when the app is opened or tapped, and when it goes to sleep. Nothing in this plan changes that, because the runtime has no timer. An approval is answered when the owner next looks at the dock, or it expires.
+
 ## Constitution check
 
 Constitution 1.7.1.
@@ -71,7 +78,7 @@ Constitution 1.7.1.
 |---|---|
 | I. E-ink physics | Still pages. A press changes the corner, then the page once |
 | II. Thin device, smart host | The host chooses the page, its buttons, and every state. The app refuses a version it does not know |
-| III. Remote-first | One action route, on the pull listener, token-gated and rate-limited. A press is signed and carries a counter. A page is verified before a button is enabled. The secret is never in a URL or on the wire. Token and secret management stays on the CLI |
+| III. Remote-first | One action route, on the pull listener, gated by the pull token and rate-limited. A press is signed and carries a counter. A page is verified before a button is enabled. The secret is never in a URL or on the wire. Secret management stays on the CLI |
 | IV. Upstream hygiene | A `/plugins/` app. No fork |
 | V. Spec-driven | This plan follows its spec and precedes its tasks |
 | VI. Device profiles and devices | Tools take an optional `device_id`. Sleep frames render per profile and orientation |
@@ -81,8 +88,8 @@ Constitution 1.7.1.
 ## Order of work
 
 1. **A0, checks.** Answer the assumptions above in a throwaway build and in the emulator. Stop and report if one fails.
-2. **A1, the model.** Tokens, secrets, and the approval in `inkslate-core`, with the CLI commands.
-3. **A2, the page.** Description version 3 on the host, with the tag, and the approval's two sleep frames.
+2. **A1, the model.** The action secret and the approval in `inkslate-core`, with the CLI commands.
+3. **A2, the page.** Description version 3 on the host, with the tag on every page, and the `WAITING` sleep frame.
 4. **A3, the route.** The action route and its refusals.
 5. **A4, the tools.** The three MCP tools and their CLI twins.
 6. **A5, the app.** Version 3, the tag, buttons, two taps, the press, and the corner's new states.

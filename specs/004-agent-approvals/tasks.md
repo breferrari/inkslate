@@ -26,16 +26,16 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 
 ---
 
-## A1 — Tokens, secrets, and the approval
+## A1 — The secret and the approval
 
 **Goal:** The host can hold an action secret and one approval per device.
 
-- [ ] T128 In `crates/inkslate-core/src/token.rs`, or a module beside it, add `ActionToken` and `ActionSecret`: generated from the system's randomness, checked at the boundary, silent in `Debug`, compared in constant time. Unit tests beside the code
-- [ ] T129 In `crates/inkslate-core/src/device.rs`, give a `Device` an optional action token and secret, absent in every existing devices file, which must still load (NFR-003). Tests with a file written before this change
-- [ ] T130 [P] In `crates/inkslate-core`, add the `Approval` model: an id, who asks, the question, the context, up to three facts, up to three change lines, and a state of pending, approved, rejected, or withdrawn with its time. Limits are checked once, in its constructor (FR-001)
-- [ ] T131 In `crates/inkslate-cli`, add `inkslate device actions enable`, `rotate`, and `disable`. `enable` and `rotate` print the token and the secret once, with the two lines to add to the `dock` file. Nothing else prints them (FR-011). Tests of the public API in `tests/`
+- [ ] T128 In `crates/inkslate-core/src/token.rs`, or a module beside it, add `ActionSecret`: 32 bytes from the system's randomness, written as 64 hex digits, checked at the boundary, and silent in `Debug`. Unit tests beside the code
+- [ ] T129 In `crates/inkslate-core/src/device.rs`, give a `Device` an optional action secret, absent in every existing devices file, which must still load (NFR-003). Tests with a file written before this change
+- [ ] T130 [P] In `crates/inkslate-core`, add the `Approval` model: an id, who asks, the question, the context, up to three facts, up to three change lines, a time limit of 15 minutes by default and 24 hours at most, and a state of pending, approved, rejected, withdrawn, or expired with its time. Limits are checked once, in its constructor. A pending approval past its limit reads as expired, with no timer (FR-001, NFR-005)
+- [ ] T131 In `crates/inkslate-cli`, add `inkslate device actions enable`, `rotate`, and `disable`. `enable` and `rotate` print the secret once, with the line to add to the `dock` file. Nothing else prints it (FR-011). Tests of the public API in `tests/`
 
-**Checkpoint:** `inkslate device actions enable desk` prints two secrets once, and `inkslate device list` shows only that actions are on.
+**Checkpoint:** `inkslate device actions enable desk` prints the secret once, and `inkslate device list` shows only that actions are on.
 
 ---
 
@@ -44,12 +44,12 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 **Goal:** A pending approval has a description with a tag, and a sleep frame.
 
 - [ ] T132 [US1] In `crates/inkslate-render/src/describe.rs`, write version 3: `page`, `count`, and `button`, by [the contract](./contracts/actions.md). Every version 2 test passes with only its version line changed
-- [ ] T133 [US1] Describe an approval in `crates/inkslate-render`: the band `APPROVAL`, the card with who asks, the question in bold, and the context, the facts as ruled rows, the change lines, and `Reject` and `Approve` in one row with `Approve` filled. A decided approval has the band `APPROVED` or `REJECTED`, what was decided, when, and no buttons. Tests for each state and for the 1,024-byte limit with the tag's room kept
-- [ ] T134 [US2] In `crates/inkslate-server`, compute the tag when a page is served: HMAC-SHA256 under the device's action secret over the body with its `now` line. A device without a secret is served the page without `page`, `count`, `tag`, or buttons. Add the HMAC dependency once, in `[workspace.dependencies]`
-- [ ] T135 [P] [US3] In `crates/inkslate-render/src/layout/`, draw the two sleep frames with the shared parts: `WAITING` with `Wake the reader to answer`, and the decided page. Tests at two sizes and both orientations, and no control on either (FR-012)
-- [ ] T136 Render both sleep frames for the reference profile in portrait and landscape and open each
+- [ ] T133 [US1] Describe an approval in `crates/inkslate-render`: the band `APPROVAL`, the card with who asks, the question in bold, and the context, the facts as ruled rows, the change lines, and `Reject` and `Approve` in one row with `Approve` filled. A decided approval has the band `APPROVED` or `REJECTED`, what was decided, when, and no buttons. An approval that is withdrawn or expired has no page: the reader gets what is underneath. Tests for each state and for the 1,024-byte limit with the tag's room kept
+- [ ] T134 [US2] In `crates/inkslate-server`, compute the tag when any description is served to a device with an action secret: HMAC-SHA256 over the body with its `now` line. This covers the four layouts too (FR-007). A device without a secret is served every page without `page`, `count`, `tag`, or buttons, and the four layouts keep fitting 1,024 bytes with the tag. Add the HMAC dependency once, in `[workspace.dependencies]`
+- [ ] T135 [P] [US3] In `crates/inkslate-render/src/layout/`, draw the `WAITING` sleep frame with the shared parts: the request, and `Wake the reader to answer` where the buttons would be. Tests at two sizes and both orientations, and no control on it (FR-012)
+- [ ] T136 Render the `WAITING` frame for the reference profile in portrait and landscape and open both
 
-**Checkpoint:** The four host commands pass, and both sleep frames have been looked at.
+**Checkpoint:** The four host commands pass, and the sleep frame has been looked at.
 
 ---
 
@@ -57,8 +57,8 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 
 **Goal:** A signed press changes an approval once, and nothing else changes it.
 
-- [ ] T137 [US1] In `crates/inkslate-server/src/pull.rs`, add `POST /d/{device_id}/action`: token, body, signature, page, counter, and action, in that order, by the contract's table of responses. An accepted press settles the approval, stores the counter, and answers with the next page
-- [ ] T138 [US2] Tests in `crates/inkslate-server/tests/`: `200` once; the same request again is `409` and records nothing; a wrong signature, a malformed body, and an action not on the page are each `403`; an earlier page is `409` with the current page; no token and a wrong token are `401` with the same body; the rate limit answers `429`; a GET on the route is not found (SC-002)
+- [ ] T137 [US1] In `crates/inkslate-server/src/pull.rs`, add `POST /d/{device_id}/action`: the pull token, the body, the signature, the page, the counter, the approval's time limit, and the action, in that order, by the contract's table of responses. An accepted press settles the approval, stores the counter, and answers with the decided page
+- [ ] T138 [US2] Tests in `crates/inkslate-server/tests/`: `200` once; the same request again is `409` and records nothing; a wrong signature, a malformed body, and an action not on the page are each `403`; an earlier page is `409` with the current page; a press after the time limit is `409`; a reader with no secret is `401`; no token and a wrong token are `401` with the same body; the rate limit answers `429`; a GET on the route is not found (SC-002)
 - [ ] T139 [US2] A test that a page's tag sent as a press's `mac`, and a press's `mac` set as a page's tag, are both refused (FR-008)
 - [ ] T140 Confirm no log line, error, or `Debug` output in the route holds a token, a secret, or a signature, with a test that captures them
 
@@ -70,7 +70,7 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 
 **Goal:** An agent can ask, read the answer, and withdraw.
 
-- [ ] T141 [US1] In `crates/inkslate-server/src/dock.rs`, add ask, outcome, and withdraw. Asking while one is pending is refused. Setting a layout, an image, or a playlist while one is pending is refused with an error that says how to withdraw
+- [ ] T141 [US1] In `crates/inkslate-server/src/dock.rs`, add ask, outcome, and withdraw. Asking while one is pending is refused. While one is pending, the screen route serves its page and the frame route its `WAITING` frame, and a layout, an image, or a playlist step is stored underneath as usual. When it is answered, withdrawn, or expired, both routes serve what is underneath again (FR-002). Tests: a layout set while pending shows after the answer, a playlist keeps stepping, and an expired approval gives way with no call from anyone
 - [ ] T142 [US1] In `crates/inkslate-server/src/mcp/`, add `dock_ask`, `dock_answer`, and `dock_withdraw`, each with an optional `device_id`. None returns a token or a secret. Tests beside the existing tool tests
 - [ ] T143 [P] In `crates/inkslate-cli`, add `inkslate approval ask`, `status`, and `withdraw`
 - [ ] T144 Update the MCP tool list in `AGENTS.md` and in `specs/001-smart-dock-mvp/spec.md` to eight tools, and say in the commit message that this plan decided it
@@ -83,12 +83,12 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 
 **Goal:** The app verifies a page, presses, and says what happened.
 
-- [ ] T145 [US2] In `apps/dock/src/host.rs`, read the two optional lines of the settings file, and add HMAC-SHA256 over the runtime's `hash` call. A file with two lines works as before. Reuse from the throwaway build of T122 is allowed here
-- [ ] T146 [US2] In `apps/dock/src/describe.rs`, read version 3. Verify the tag before building views. Without a good tag or a secret, buttons are drawn outlined and inert and the corner says `Not verified` (FR-007)
+- [ ] T145 [US2] In `apps/dock/src/host.rs`, read the optional third line of the settings file, and add HMAC-SHA256 over the runtime's `hash` call. A file with two lines works as before. Reuse from the throwaway build of T122 is allowed here
+- [ ] T146 [US2] In `apps/dock/src/describe.rs`, read version 3. An app with a secret verifies the tag of every page before building views, with buttons or without. On a missing or wrong tag it draws the page with buttons outlined and inert, and the corner says `Not verified`. An app without a secret ignores the tag and enables nothing (FR-007)
 - [ ] T147 [US1] In `apps/dock/src/screen.rs`, add the two-tap button: the first tap arms and relabels it, a second sends, any other input disarms (FR-009). Up and Down move the focus and Confirm presses, by what T125 found
 - [ ] T148 [US1] In `apps/dock/src/host.rs` and `screen.rs`, post the press and draw the answer: `Sending...` in the corner, then the page from a `200` or a `409`, or `Not sent` with the buttons kept (FR-010)
 - [ ] T149 Rewrite the fixtures under `apps/dock/tests/fixtures/` to version 3, and add a pending page, a decided page, a page with a wrong tag, and a settings file with a test secret that exists nowhere else
-- [ ] T150 Add walks to `apps/dock/tests/inkslate-dock.scenarios`: the pending page; one tap arms; a tap elsewhere disarms; the wrong tag shows no enabled button; no secret shows none; and, if T126 allows, two taps reach the decided page and a failed press says `Not sent`
+- [ ] T150 Add walks to `apps/dock/tests/inkslate-dock.scenarios`: the pending page; one tap arms; a tap elsewhere disarms; the wrong tag shows no enabled button and `Not verified`; a layout with a wrong tag says `Not verified` too; no secret shows no enabled button; and, if T126 allows, two taps reach the decided page and a failed press says `Not sent`
 - [ ] T151 Run the app's three checks, open every reference screen that is new or changed, update the budget, and record the memory numbers in `specs/004-agent-approvals/plan.md`
 
 **Checkpoint:** SC-003, SC-004, and SC-005 hold in the test runner.
@@ -100,8 +100,8 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 **Goal:** An approval asked by an agent is answered on a reader.
 
 - [ ] T152 [US1] In the emulator against the host on this machine: ask over MCP, tap twice, read the outcome. Then replay the recorded press and confirm the host refuses it. Keep the screenshots outside the repository and record the result in the spec
-- [ ] T153 [US1] On the owner's reader, with the host and the Funnel up by the owner's leave: enable actions, put the two lines on the card, ask, approve, and read the outcome (SC-001). Then ask again and reject
-- [ ] T154 [US3] Sleep the reader with an approval pending, and again once it is decided. Record what each sleep frame showed
+- [ ] T153 [US1] On the owner's reader, with the host and the Funnel up by the owner's leave: enable actions, put the line on the card, ask, approve, and read the outcome (SC-001). Then ask again and reject
+- [ ] T154 [US3] Sleep the reader with an approval pending, and again once it is decided. Record that the first sleep frame was `WAITING` and the second the layout underneath. Then ask with a one-minute limit, leave it, and record that the agent read `expired` and the reader showed the layout again
 - [ ] T155 [US2] Rotate the secret on the host without updating the card, and record that the page drew with no enabled button
 
 **Checkpoint:** The owner has answered an approval on the reader and seen the agent read it.
@@ -111,8 +111,8 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 ## A7 — Documents
 
 - [ ] T156 [P] Update `docs/architecture.md`, `docs/decisions.md`, and `ROADMAP.md` for the action route, the tag, and the approval. Mark version 2 of the contract as replaced
-- [ ] T157 [P] Update `README.md`, `apps/dock/README.md`, and `docs/ui-ux-mockup.md`: what is built, the two new lines of the settings file with placeholder values, and how to enable actions
-- [ ] T158 In `specs/002-live-dock/spec.md`, mark open questions 5, 6, and 9 to 13 as answered here, and User Story 3 as built by this spec
+- [ ] T157 [P] Update `README.md`, `apps/dock/README.md`, and `docs/ui-ux-mockup.md`: what is built, the new line of the settings file with a placeholder value, how to enable actions, and that the reader is not told when an approval is waiting
+- [ ] T158 In `specs/002-live-dock/spec.md`, mark open questions 5, 6, and 9 to 13 as answered here, amend FR-008 and the `action_token` entity to say the pull token gates the route, and mark User Story 3 as built by this spec
 - [ ] T159 Set the status lines of this spec and plan, and tick this list
 
 ---
