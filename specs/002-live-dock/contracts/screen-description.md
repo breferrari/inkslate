@@ -70,6 +70,7 @@ Version 1 defines one action, `refresh`: the reader fetches the description agai
 ## Rules for the host
 
 - It MUST NOT put a secret in a description.
-- It MUST replace a line break inside a payload string with a space.
+- It MUST replace a line break inside a payload string with a space, and leave out a text or a badge that is then empty.
+- It MUST cut a text, a label, or a title to 240 bytes, at a character boundary.
 - It MUST keep a description within 4,096 bytes, by dropping whole items from the end of a list.
 - It MUST use only ASCII and Latin-1 punctuation the reader's interface font draws. The payload-age stamp uses a comma, not a middle dot.

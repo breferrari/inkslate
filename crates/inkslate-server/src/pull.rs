@@ -10,7 +10,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 
-use crate::dock::ServedFrame;
+use crate::dock::{ServedFrame, ServedScreen};
 use crate::limit::RateLimiter;
 use crate::listen::client_address;
 use crate::{Dock, clock};
@@ -41,8 +41,8 @@ struct PullState {
     limiter: Arc<RateLimiter>,
 }
 
-/// The public frame listener: `GET` and `HEAD` on `/d/{device_id}/frame.bmp`
-/// behind a bearer token, and nothing else.
+/// The public pull listener: `GET` and `HEAD` on `/d/{device_id}/frame.bmp`
+/// and `/d/{device_id}/screen` behind a bearer token, and nothing else.
 pub fn pull_router(dock: Arc<Dock>, config: PullConfig) -> Router {
     let state = PullState {
         dock,
@@ -50,6 +50,7 @@ pub fn pull_router(dock: Arc<Dock>, config: PullConfig) -> Router {
     };
     Router::new()
         .route("/d/{device_id}/frame.bmp", get(frame))
+        .route("/d/{device_id}/screen", get(screen))
         .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state.clone(), guard))
         .with_state(state)
@@ -89,6 +90,38 @@ async fn frame(
     match pulled {
         Ok(Ok(Some(served))) => frame_response(served),
         Ok(Ok(None)) => StatusCode::UNAUTHORIZED.into_response(),
+        Ok(Err(error)) => {
+            eprintln!("error: {error}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn screen(
+    State(state): State<PullState>,
+    Path(device_id): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(token) = bearer_token(&headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let pulled =
+        tokio::task::spawn_blocking(move || state.dock.pull_screen(&device_id, &token)).await;
+    match pulled {
+        Ok(Ok(ServedScreen::Text(text))) => (
+            [
+                (
+                    CONTENT_TYPE,
+                    HeaderValue::from_static("text/plain; charset=utf-8"),
+                ),
+                (CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            ],
+            text,
+        )
+            .into_response(),
+        Ok(Ok(ServedScreen::Absent)) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Ok(ServedScreen::Denied)) => StatusCode::UNAUTHORIZED.into_response(),
         Ok(Err(error)) => {
             eprintln!("error: {error}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()

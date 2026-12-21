@@ -118,6 +118,7 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
             let what = match pull.outcome {
                 PullOutcome::Frame => "frame",
                 PullOutcome::Placeholder => "placeholder",
+                PullOutcome::Screen => "screen",
             };
             writeln!(out, "Last pull: {}, {what} {}", pull.at, short(&pull.hash))?;
             let current = status.frame.as_ref().map(|frame| frame.hash.as_str());

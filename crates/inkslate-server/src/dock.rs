@@ -5,8 +5,8 @@ use inkslate_core::{
     PullOutcome, PullRecord,
 };
 use inkslate_render::{
-    Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Mode, Output, Picture,
-    Presentation, Renderer, Target,
+    Content, Description, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Mode, Output,
+    Picture, Presentation, Renderer, Target,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -19,6 +19,7 @@ pub use playlist::{
 
 const CHART: &str = "chart";
 pub(crate) const IMAGE: &str = "image";
+const SCREEN_FILE: &str = "screen.txt";
 
 /// The dock's operations, shared by the CLI and the listeners.
 ///
@@ -135,6 +136,22 @@ pub struct Status {
     pub playlist: Option<Playlist>,
 }
 
+/// What the pull listener answers a request for a screen description.
+#[derive(Debug)]
+pub(crate) enum ServedScreen {
+    /// An unknown reader or a wrong token.
+    Denied,
+    /// The reader has no description: nothing is set, or an image is.
+    Absent,
+    /// The description.
+    Text(String),
+}
+
+/// The description of a layout, as the reader fetches it.
+pub(crate) fn describe(layout: &Layout, stamp: &str) -> String {
+    Description::of(layout, Some(stamp)).to_text()
+}
+
 /// A frame as the pull listener serves it.
 #[derive(Debug)]
 pub(crate) struct ServedFrame {
@@ -191,7 +208,8 @@ impl Dock {
         let now = clock::now();
         let frame = self.render_layout(device, &layout, &now.stamp, output)?;
         self.drop_playlist(device)?;
-        self.publish(device, &frame, layout.name(), &now.utc, true)
+        let screen = describe(&layout, &now.stamp);
+        self.publish(device, &frame, layout.name(), &now.utc, true, Some(&screen))
     }
 
     /// Renders a caller's image for a reader, or for the primary when none is
@@ -213,7 +231,7 @@ impl Dock {
         let now = clock::now();
         let frame = self.render_image(device, request, &now.stamp)?;
         self.drop_playlist(device)?;
-        self.publish(device, &frame, IMAGE, &now.utc, request.show_stamp)
+        self.publish(device, &frame, IMAGE, &now.utc, request.show_stamp, None)
     }
 
     /// Stores the gray calibration chart as a reader's frame, or the
@@ -227,7 +245,7 @@ impl Dock {
         let device = devices.resolve(device)?;
         let frame = self.renderer.chart(&self.target(device)?)?;
         self.drop_playlist(device)?;
-        self.publish(device, &frame, CHART, &clock::now().utc, false)
+        self.publish(device, &frame, CHART, &clock::now().utc, false, None)
     }
 
     fn render_layout(
@@ -286,6 +304,7 @@ impl Dock {
         layout: &str,
         data_updated_at: &str,
         show_stamp: bool,
+        screen: Option<&str>,
     ) -> Result<FrameMeta> {
         let meta = FrameMeta {
             device_id: device.id.clone(),
@@ -303,6 +322,12 @@ impl Dock {
         };
         self.data.write_frame(&device.id, &frame.bmp)?;
         self.data.write_frame_meta(&meta)?;
+        match screen {
+            Some(text) => self
+                .data
+                .write_slot_file(&device.id, SCREEN_FILE, text.as_bytes())?,
+            None => self.data.remove_slot_file(&device.id, SCREEN_FILE)?,
+        }
         Ok(meta)
     }
 
@@ -325,6 +350,29 @@ impl Dock {
             last_pull: self.data.read_pull(&device.id)?,
             playlist: self.playlist_of(device)?,
         })
+    }
+
+    /// The screen description for the reader named `device_id`, if `token` is
+    /// its pull token.
+    ///
+    /// A served description is recorded for [`Dock::status`]. A reader still
+    /// gets it when that record cannot be written.
+    pub(crate) fn pull_screen(&self, device_id: &str, token: &str) -> Result<ServedScreen> {
+        let devices = self.devices()?;
+        let Some(device) = devices.authenticate(device_id, token) else {
+            return Ok(ServedScreen::Denied);
+        };
+        let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
+        let Some(text) = stored.and_then(|bytes| String::from_utf8(bytes).ok()) else {
+            return Ok(ServedScreen::Absent);
+        };
+        let record = PullRecord {
+            at: clock::now().utc,
+            outcome: PullOutcome::Screen,
+            hash: sha256_hex(text.as_bytes()),
+        };
+        let _ = self.data.write_pull(&device.id, &record);
+        Ok(ServedScreen::Text(text))
     }
 
     /// The frame for the reader named `device_id`, if `token` is its pull

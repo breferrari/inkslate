@@ -39,6 +39,8 @@ pub enum PullOutcome {
     Frame,
     /// The placeholder, because no content had been set.
     Placeholder,
+    /// The description of the screen, in place of a frame.
+    Screen,
 }
 
 /// A reader's most recent authenticated pull.
@@ -48,6 +50,6 @@ pub struct PullRecord {
     pub at: String,
     /// What the reader was given.
     pub outcome: PullOutcome,
-    /// SHA-256 of the BMP served, in lowercase hex.
+    /// SHA-256 of what was served, in lowercase hex.
     pub hash: String,
 }

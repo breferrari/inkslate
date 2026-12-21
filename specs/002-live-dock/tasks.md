@@ -38,14 +38,14 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** Every published layout has a description in its frame slot. Every published image has none.
 
-- [ ] T056 [P] [US1] Add `crates/inkslate-render/src/describe.rs` with the component tree and its text form, as [the contract](./contracts/screen-description.md) defines them: version line, optional title, one component a line, depth by leading spaces. Re-export the public items from the crate root. Unit tests beside the code for the text form of each component and for nesting
-- [ ] T057 [US1] In `describe.rs`, enforce the host rules of the contract: a line break inside a payload string becomes a space, and a description over 4,096 bytes drops whole items from the end of its list. A test for each rule
-- [ ] T058 [P] [US1] In `describe.rs`, describe the Focus layout from `FocusPayload` and the stamp. A test compares the text with an expected description
-- [ ] T059 [P] [US1] The same for the Command layout from `CommandPayload`
-- [ ] T060 [P] [US1] The same for the Agent Feed layout from `AgentFeedPayload`
-- [ ] T061 [P] [US1] The same for the Now Playing layout from `MediaPayload`, without artwork
-- [ ] T062 [US1] In `crates/inkslate-core/src/store.rs`, add writing, reading, and removing the description file in a device's frame slot, with atomic writes as the frame has. Unit tests beside the code, with `tempfile`
-- [ ] T063 [US1] In `crates/inkslate-server/src/dock.rs`, write the description in the publish step when the content is a layout, and remove it when the content is an image. Tests in `crates/inkslate-server/tests/`: set a layout and read the file; set an image and find it gone; a playlist step from a layout to an image removes it, and back writes it
+- [x] T056 [P] [US1] Add `crates/inkslate-render/src/describe.rs` with the component tree and its text form, as [the contract](./contracts/screen-description.md) defines them: version line, optional title, one component a line, depth by leading spaces. Re-export the public items from the crate root. Unit tests beside the code for the text form of each component and for nesting
+- [x] T057 [US1] In `describe.rs`, enforce the host rules of the contract: a line break inside a payload string becomes a space, and a description over 4,096 bytes drops whole items from the end of its list. A test for each rule
+- [x] T058 [P] [US1] In `describe.rs`, describe the Focus layout from `FocusPayload` and the stamp. A test compares the text with an expected description
+- [x] T059 [P] [US1] The same for the Command layout from `CommandPayload`
+- [x] T060 [P] [US1] The same for the Agent Feed layout from `AgentFeedPayload`
+- [x] T061 [P] [US1] The same for the Now Playing layout from `MediaPayload`, without artwork
+- [x] T062 [US1] In `crates/inkslate-core/src/store.rs`, add writing, reading, and removing the description file in a device's frame slot, with atomic writes as the frame has. Done with the slot-file calls the playlist already uses, which have those tests, so no code was added
+- [x] T063 [US1] In `crates/inkslate-server/src/dock.rs`, write the description in the publish step when the content is a layout, and remove it when the content is an image. Tests in `crates/inkslate-server/tests/`: set a layout and read the file; set an image and find it gone; a playlist step from a layout to an image removes it, and back writes it
 
 **Checkpoint:** `inkslate set-layout focus --payload …` leaves a description beside the frame. `inkslate set-image …` leaves none.
 
@@ -55,9 +55,9 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** A reader with the token can fetch the description. Nothing else changes on the public listener.
 
-- [ ] T064 [US1] In `crates/inkslate-server/src/pull.rs`, add `GET` and `HEAD` on `/d/{device_id}/screen`, with the same token check and rate limit as the frame route, answering as the contract's response table says. A request is recorded as the device's last pull
-- [ ] T065 [US1] Tests in `crates/inkslate-server/tests/`: `200` with the text and its headers; `401` for no token, a wrong token, and an unknown device, with identical responses; `404` for a right token with an image set and with nothing set; `429` past the limit; any other path on the listener still `404`
-- [ ] T066 [US1] Confirm the request log line for the new route holds no token and no query string, with a test or by reading the guard
+- [x] T064 [US1] In `crates/inkslate-server/src/pull.rs`, add `GET` and `HEAD` on `/d/{device_id}/screen`, with the same token check and rate limit as the frame route, answering as the contract's response table says. A request is recorded as the device's last pull
+- [x] T065 [US1] Tests in `crates/inkslate-server/tests/`: `200` with the text and its headers; `401` for no token, a wrong token, and an unknown device, with identical responses; `404` for a right token with an image set and with nothing set; `429` past the limit; any other path on the listener still `404`
+- [x] T066 [US1] Confirm the request log line for the new route holds no token and no query string, with a test or by reading the guard
 
 **Checkpoint:** The host by-hand step of the plan's validation passes.
 

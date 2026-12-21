@@ -8,6 +8,7 @@
 
 mod bmp;
 mod canvas;
+mod describe;
 mod error;
 mod font;
 mod frame;
@@ -20,6 +21,7 @@ pub use bmp::{
     encoded_len_1bit,
 };
 pub use canvas::{Canvas, Rect, Tone};
+pub use describe::{Component, DESCRIPTION_VERSION, Description, MAX_DESCRIPTION_BYTES, TextRole};
 pub use error::{Error, Result};
 pub use font::{Align, Fonts, TextStyle, Weight};
 pub use frame::{Frame, Rotation, Target};

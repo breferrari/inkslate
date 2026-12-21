@@ -3,7 +3,7 @@ use inkslate_render::{Fit, Layout, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Dock, IMAGE, ImageRequest};
+use super::{Dock, IMAGE, ImageRequest, describe};
 use crate::{Error, ImageSource, Result, clock};
 
 /// The shortest time a playlist may show one entry.
@@ -123,6 +123,13 @@ impl Entry {
             Self::Image(_) => IMAGE,
         }
     }
+
+    fn screen(&self, stamp: &str) -> Option<String> {
+        match self {
+            Self::Layout { content } => Some(describe(content, stamp)),
+            Self::Image(_) => None,
+        }
+    }
 }
 
 fn inline_file(index: usize) -> String {
@@ -212,12 +219,14 @@ impl Dock {
         self.save(device, &state)?;
         if let Some(frame) = first {
             let show_stamp = shows_stamp(&state.entries[0]);
+            let screen = state.entries[0].screen(&state.stamp);
             self.publish(
                 device,
                 &frame,
                 state.entries[0].name(),
                 &state.set_at,
                 show_stamp,
+                screen.as_deref(),
             )?;
         }
         self.view(device, &state)
@@ -330,6 +339,7 @@ impl Dock {
             entry.name(),
             &state.set_at,
             shows_stamp(entry),
+            entry.screen(&state.stamp).as_deref(),
         )?;
         Ok((state, meta))
     }
