@@ -96,16 +96,19 @@ fn portrait_regions() {
         .compose(&content(payload()), Size::new(480, 800))
         .unwrap();
 
-    assert!(ink_in(&canvas, 18..140, 14..36) > 200, "title");
-    assert_eq!(
-        ink_in(&canvas, 0..480, 48..51),
-        480 * 3,
-        "rule under the title"
+    assert_eq!(ink_in(&canvas, 0..480, 0..4), 480 * 4, "band");
+    assert!(
+        ink_in(&canvas, 0..480, 4..50) < 480 * 46,
+        "name in the band"
     );
-    assert!(ink_in(&canvas, 20..460, 110..162) > 2000, "headline");
-    assert!(ink_in(&canvas, 380..460, 240..760) > 3000, "badges");
-    assert!(ink_in(&canvas, 20..200, 760..785) > 100, "stamp");
-    assert_eq!(ink_in(&canvas, 0..480, 790..800), 0, "bottom margin");
+    assert_eq!(
+        ink_in(&canvas, 16..19, 100..180),
+        3 * 80,
+        "card's left edge"
+    );
+    assert!(ink_in(&canvas, 28..460, 100..200) > 2000, "next event");
+    assert!(ink_in(&canvas, 380..464, 240..500) > 1000, "pills");
+    assert_eq!(ink_in(&canvas, 0..480, 784..800), 0, "bottom margin");
 }
 
 #[test]
@@ -116,23 +119,31 @@ fn landscape_columns() {
         .unwrap();
 
     assert!(
-        ink_in(&canvas, 20..360, 180..300) > 2000,
-        "headline in the left column"
+        ink_in(&canvas, 16..392, 60..300) > 2000,
+        "next event in the left column"
     );
     assert!(
-        ink_in(&canvas, 390..780, 60..470) > 5000,
+        ink_in(&canvas, 408..784, 60..470) > 3000,
         "rows in the right column"
     );
-    assert_eq!(canvas.gray_at(368, 240), Some(170), "column divider");
+    assert_eq!(ink_in(&canvas, 394..406, 60..480), 0, "gutter");
 }
 
 #[test]
 fn stamp_is_optional() {
     let renderer = Renderer::new().unwrap();
+    let paper = |canvas: &inkslate_render::Canvas| {
+        (0..54)
+            .flat_map(|y| (240..480).map(move |x| (x, y)))
+            .filter(|&(x, y)| canvas.gray_at(x, y) != Some(0))
+            .count()
+    };
     let mut content = content(payload());
+    let stamped = renderer.compose(&content, Size::new(480, 800)).unwrap();
+    assert!(paper(&stamped) > 200, "the corner says when");
     content.stamp = None;
-    let canvas = renderer.compose(&content, Size::new(480, 800)).unwrap();
-    assert_eq!(ink_in(&canvas, 0..480, 755..800), 0);
+    let bare = renderer.compose(&content, Size::new(480, 800)).unwrap();
+    assert_eq!(paper(&bare), 0, "an empty corner");
 }
 
 #[test]

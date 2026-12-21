@@ -2,8 +2,9 @@
 
 use inkslate_core::{EVEN_LEVELS, ProfileRegistry, Size};
 use inkslate_render::{
-    AgentFeedPayload, Canvas, Content, Error, FeedItem, FocusPayload, Layout, MediaPayload, Mode,
-    Output, Picture, Renderer, Rotation, Sessions, Target, encoded_len_1bit,
+    AgentFeedPayload, Canvas, CommandPayload, Content, Error, Feed, FeedItem, FocusPayload, Layout,
+    MediaPayload, Mode, Output, Picture, Renderer, Rotation, Sessions, Target, UpNext,
+    encoded_len_1bit,
 };
 
 const PORTRAIT: Size = Size::new(480, 800);
@@ -138,20 +139,16 @@ fn names_match_the_spec() {
 #[test]
 fn focus_squares() {
     let canvas = compose(Layout::Focus(focus()), PORTRAIT);
-    let rows: Vec<u32> = (60..740)
-        .filter(|&y| count(&canvas, 24..60, y..y + 1, 0) == 36)
+    let rows: Vec<u32> = (60..400)
+        .filter(|&y| count(&canvas, 16..38, y..y + 1, 0) == 22)
         .collect();
-    assert!(rows.len() >= 36, "a filled square 36 px tall");
+    assert!(rows.len() >= 22, "a filled square 22 px tall");
     let y = rows[rows.len() / 2];
-    assert_eq!(count(&canvas, 72..108, y..y + 1, 0), 36, "second is filled");
+    assert_eq!(count(&canvas, 48..70, y..y + 1, 0), 22, "second is filled");
+    assert_eq!(count(&canvas, 80..102, y..y + 1, 0), 4, "third is outlined");
     assert_eq!(
-        count(&canvas, 120..156, y..y + 1, 0),
-        6,
-        "third is outlined"
-    );
-    assert_eq!(
-        count(&canvas, 168..204, y..y + 1, 0),
-        6,
+        count(&canvas, 112..134, y..y + 1, 0),
+        4,
         "fourth is outlined"
     );
 }
@@ -163,7 +160,98 @@ fn focus_without_squares() {
     payload.next = None;
     payload.progress = "2 of 4 sessions".into();
     let canvas = compose(Layout::Focus(payload), PORTRAIT);
-    assert!(count(&canvas, 24..300, 60..740, 0) > 2000);
+    assert!(count(&canvas, 16..300, 60..740, 0) > 800);
+}
+
+#[test]
+fn focus_end_time_drawn() {
+    for size in [PORTRAIT, LANDSCAPE] {
+        let without = compose(Layout::Focus(focus()), size);
+        let mut payload = focus();
+        payload.ends = Some("14:35".into());
+        let with = compose(Layout::Focus(payload), size);
+        let ink = |canvas: &Canvas| count(canvas, 0..size.width, 0..size.height, 0);
+        assert!(ink(&with) > ink(&without) + 8000, "digits at {size}");
+    }
+}
+
+#[test]
+fn focus_long_text_stays_inside() {
+    let long = "A task named at far greater length than any reader is wide ".repeat(6);
+    let mut payload = focus();
+    payload.target = long.clone();
+    payload.session = long.clone();
+    payload.next = Some(long);
+    payload.ends = Some("9:05".into());
+    for size in [PORTRAIT, LANDSCAPE, Size::new(240, 240)] {
+        let canvas = compose(Layout::Focus(payload.clone()), size);
+        let margin = size.width.min(size.height) / 40;
+        let (right, bottom) = (size.width - margin, size.height - margin);
+        assert_eq!(non_paper(&canvas, 0..margin, 60..size.height), 0, "{size}");
+        assert_eq!(non_paper(&canvas, right..size.width, 60..size.height), 0);
+        assert_eq!(non_paper(&canvas, 0..size.width, bottom..size.height), 0);
+    }
+}
+
+#[test]
+fn no_gray_fill() {
+    let command = Layout::Command(CommandPayload {
+        up_next: Some(UpNext {
+            title: "Release review".into(),
+            detail: "22:00, 25 min".into(),
+        }),
+        feeds: vec![Feed {
+            name: "ci-runner".into(),
+            detail: "Job 1842 packing".into(),
+            badge: "SYNC".into(),
+        }],
+    });
+    let mut timed = focus();
+    timed.ends = Some("14:35".into());
+    let layouts = samples().into_iter().chain([command, Layout::Focus(timed)]);
+    for layout in layouts {
+        for size in [PORTRAIT, LANDSCAPE] {
+            let canvas = compose(layout.clone(), size);
+            for y in 0..size.height {
+                let mut run = 0;
+                for x in 0..size.width {
+                    let gray = canvas.gray_at(x, y).unwrap();
+                    run = if (40..216).contains(&gray) {
+                        run + 1
+                    } else {
+                        0
+                    };
+                    assert!(run < 24, "{} at {size}, row {y}", layout.name());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn stamp_in_the_band() {
+    let renderer = Renderer::new().unwrap();
+    for size in [PORTRAIT, LANDSCAPE] {
+        let corner = size.width * 3 / 5..size.width;
+        for layout in samples() {
+            let name = layout.name();
+            let mut content = Content {
+                layout,
+                stamp: Some("Dec 20 · 14:32".into()),
+                artwork: None,
+            };
+            let stamped = renderer.compose(&content, size).unwrap();
+            let band = corner.len() * 54;
+            let lit = |canvas: &Canvas| band - count(canvas, corner.clone(), 0..54, 0);
+            assert!(lit(&stamped) > 200, "{name}");
+            let last = size.height - 60..size.height;
+            assert_eq!(non_paper(&stamped, 0..size.width, last), 0, "{name}");
+
+            content.stamp = None;
+            let bare = renderer.compose(&content, size).unwrap();
+            assert_eq!(lit(&bare), 0, "{name}");
+        }
+    }
 }
 
 #[test]
@@ -200,30 +288,27 @@ fn focus_without_times_accepted() {
 }
 
 #[test]
-fn feed_highlights_newest() {
+fn feed_frames_newest() {
+    let edge =
+        |canvas: &Canvas, x: u32, rows: std::ops::Range<u32>| count(canvas, x..x + 1, rows, 0);
+
     let portrait = compose(Layout::AgentFeed(feed()), PORTRAIT);
+    assert!(edge(&portrait, 17, 60..300) > 100, "card's left edge");
+    assert!(edge(&portrait, 462, 60..300) > 100, "card's right edge");
+    assert!(edge(&portrait, 462, 300..800) < 20, "no card lower down");
     assert!(
-        count(&portrait, 0..480, 60..280, LIGHT) > 60_000,
-        "first card"
-    );
-    assert!(
-        count(&portrait, 0..480, 310..500, LIGHT) < 3000,
-        "second card"
+        count(&portrait, 0..480, 60..800, LIGHT) < 500,
+        "no gray fill"
     );
 
     let landscape = compose(Layout::AgentFeed(feed()), LANDSCAPE);
+    assert!(edge(&landscape, 17, 60..300) > 100, "card on the left");
+    assert!(edge(&landscape, 782, 60..480) < 20, "no card on the right");
     assert!(
-        count(&landscape, 0..400, 60..420, LIGHT) > 100_000,
-        "left half"
+        non_paper(&landscape, 408..784, 60..300) > 500,
+        "older items on the right"
     );
-    assert!(
-        count(&landscape, 420..800, 60..240, LIGHT) < 3000,
-        "right half"
-    );
-    assert!(
-        non_paper(&landscape, 420..800, 60..240) > 500,
-        "an older card"
-    );
+    assert_eq!(non_paper(&landscape, 394..406, 60..480), 0, "gutter");
 }
 
 #[test]
@@ -256,12 +341,12 @@ fn feed_empty_and_too_many() {
 }
 
 #[test]
-fn media_is_centred() {
+fn media_reads_from_the_left() {
     let canvas = compose(Layout::Media(media()), PORTRAIT);
     let left = non_paper(&canvas, 0..240, 60..740);
     let right = non_paper(&canvas, 240..480, 60..740);
-    assert!(left > 3000);
-    assert!(left.abs_diff(right) < left / 4, "{left} against {right}");
+    assert!(left > 1500, "{left}");
+    assert_eq!(right, 0);
 }
 
 #[test]
@@ -289,20 +374,24 @@ fn media_draws_artwork() {
     let portrait = renderer.compose(&content, PORTRAIT).unwrap();
     let art = count(&portrait, 0..480, 60..740, 120);
     assert!(art > 300 * 300, "a large square, got {art} pixels");
-    assert_eq!(count(&portrait, 0..24, 60..740, 120), 0, "left margin");
-    assert_eq!(count(&portrait, 456..480, 60..740, 120), 0, "right margin");
+    assert_eq!(count(&portrait, 0..16, 60..740, 120), 0, "left margin");
+    assert_eq!(count(&portrait, 464..480, 60..740, 120), 0, "right margin");
+    assert!(
+        count(&portrait, 0..480, 540..800, 0) > 1000,
+        "text under the art"
+    );
 
     let landscape = renderer.compose(&content, LANDSCAPE).unwrap();
     assert!(
-        count(&landscape, 0..400, 60..420, 120) > 250 * 250,
+        count(&landscape, 0..400, 60..480, 120) > 250 * 250,
         "art on the left"
     );
     assert!(
-        count(&landscape, 400..800, 60..420, 120) < 100,
+        count(&landscape, 400..800, 60..480, 120) < 100,
         "no art on the right"
     );
     assert!(
-        count(&landscape, 400..800, 60..420, 0) > 1000,
+        count(&landscape, 400..800, 60..480, 0) > 1000,
         "text on the right"
     );
 }

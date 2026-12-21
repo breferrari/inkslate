@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::painter::Painter;
-use crate::{Error, Rect, Result, Tone, Weight};
+use super::parts::{Face, Trailing};
+use crate::{Error, Result};
 
 /// The most status rows a Command frame shows.
 pub const MAX_FEEDS: usize = 3;
@@ -61,94 +62,29 @@ impl CommandPayload {
 }
 
 pub(super) fn draw(painter: &mut Painter<'_>, payload: &CommandPayload, stamp: Option<&str>) {
-    let top = painter.status_bar("COMMAND");
-    if painter.is_landscape() {
-        landscape(painter, payload, stamp, top);
+    let top = painter.band("COMMAND", stamp);
+    let split = painter.is_landscape() && payload.up_next.is_some() && !payload.feeds.is_empty();
+    let (mut main, mut side) = if split {
+        painter.halves(top)
     } else {
-        portrait(painter, payload, stamp, top);
-    }
-}
-
-fn portrait(painter: &mut Painter<'_>, payload: &CommandPayload, stamp: Option<&str>, top: i32) {
-    let pad = painter.px(20.0);
-    let inner = painter.width() - pad * 2;
+        (painter.page(top), painter.page(top))
+    };
 
     if let Some(up_next) = &payload.up_next {
-        let headline = Headline {
-            label: top + painter.px(46.0),
-            title: (top + painter.px(108.0), 54.0),
-            detail: (top + painter.px(154.0), 30.0),
-        };
-        headline.draw(painter, up_next, pad, inner);
+        painter.card(&mut main, "NEXT", |painter, inner| {
+            painter.says(inner, &up_next.title, Face::Bold, 2);
+            painter.says(inner, &up_next.detail, Face::Body, 2);
+        });
     }
-
-    let rows_top = top + painter.px(190.0);
-    let rows_bottom = painter.height() - painter.px(60.0);
-    painter.feed_rows(
-        &payload.feeds,
-        Rect::new(pad, rows_top, inner, rows_bottom - rows_top),
-    );
-    if let Some(stamp) = stamp {
-        painter.stamp(stamp, pad);
+    let column = if split { &mut side } else { &mut main };
+    if !payload.feeds.is_empty() {
+        painter.says(column, "WHEN IT SLEPT", Face::Small, 1);
     }
-}
-
-fn landscape(painter: &mut Painter<'_>, payload: &CommandPayload, stamp: Option<&str>, top: i32) {
-    let pad = painter.px(20.0);
-    let (width, height) = (painter.width(), painter.height());
-    let column = (width as f32 * 0.46).round() as i32;
-
-    if let Some(up_next) = &payload.up_next {
-        let block = painter.px(120.0);
-        let start = top + (height - painter.px(60.0) - top - block) / 2;
-        let headline = Headline {
-            label: start + painter.px(16.0),
-            title: (start + painter.px(76.0), 48.0),
-            detail: (start + block, 28.0),
-        };
-        headline.draw(painter, up_next, pad, column - pad * 2);
-    }
-    if let Some(stamp) = stamp {
-        painter.stamp(stamp, pad);
-    }
-
-    let gap = painter.px(16.0);
-    painter.fill(
-        Rect::new(column, top + gap, 2, height - top - gap * 2),
-        Tone::Light,
-    );
-    painter.feed_rows(
-        &payload.feeds,
-        Rect::new(
-            column + pad,
-            top + gap / 2,
-            width - column - pad * 2,
-            height - top - gap,
-        ),
-    );
-}
-
-/// Baselines and reference sizes of the `UP NEXT` block.
-struct Headline {
-    label: i32,
-    title: (i32, f32),
-    detail: (i32, f32),
-}
-
-impl Headline {
-    fn draw(&self, painter: &mut Painter<'_>, up_next: &super::UpNext, x: i32, room: i32) {
-        let label = painter.style(Weight::Bold, 16.0, Tone::Dark);
-        painter.text("UP NEXT", x, self.label, label);
-
-        let (baseline, size) = self.title;
-        let style = painter.style(Weight::Bold, size, Tone::Ink);
-        let style = painter.fit(&up_next.title, style, room);
-        let title = painter.clip(&up_next.title, style, room);
-        painter.text(&title, x, baseline, style);
-
-        let (baseline, size) = self.detail;
-        let style = painter.style(Weight::SemiBold, size, Tone::Ink);
-        let detail = painter.clip(&up_next.detail, style, room);
-        painter.text(&detail, x, baseline, style);
+    for (index, feed) in payload.feeds.iter().enumerate() {
+        if index > 0 {
+            painter.rule(column);
+        }
+        painter.heading(column, &feed.name, &Trailing::Pill(&feed.badge));
+        painter.says_close(column, &feed.detail, Face::Small, 1);
     }
 }

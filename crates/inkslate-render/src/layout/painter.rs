@@ -80,17 +80,6 @@ impl<'a> Painter<'a> {
         self.fonts.width(text, style.weight, style.px).ceil() as i32
     }
 
-    /// `style`, shrunk until `text` fits `max_width` or reaches the smallest
-    /// headline size.
-    pub(crate) fn fit(&self, text: &str, style: TextStyle, max_width: i32) -> TextStyle {
-        let floor = self.px(20.0) as f32;
-        let step = self.px(2.0).max(1) as f32;
-        let px = self
-            .fonts
-            .fitted_px(text, style.weight, style.px, max_width as f32, floor, step);
-        TextStyle { px, ..style }
-    }
-
     /// `text` as at most `max_lines` lines that fit `max_width`. Text that
     /// does not fit ends in an ellipsis.
     pub(crate) fn wrap(

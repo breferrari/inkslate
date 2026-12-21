@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::painter::Painter;
-use crate::{Error, Rect, Result, Tone, Weight};
+use super::parts::Face;
+use crate::{Error, Result};
 
 /// The most session squares a Focus frame draws.
 pub const MAX_SESSIONS: u32 = 8;
@@ -84,72 +85,31 @@ impl FocusPayload {
 }
 
 pub(super) fn draw(painter: &mut Painter<'_>, payload: &FocusPayload, stamp: Option<&str>) {
-    let top = painter.status_bar("FOCUS");
-    let pad = painter.px(24.0);
-    let room = painter.width() - pad * 2;
-
-    let headline = painter.style(Weight::Bold, 56.0, Tone::Ink);
-    let max_lines = if painter.is_landscape() { 2 } else { 3 };
-    let rows = painter.wrap(&payload.target, headline, room, max_lines);
-    let line_height = painter.px(64.0);
-    let square = painter.px(36.0);
-
-    let label_height = painter.px(46.0);
-    let headline_height = rows.len() as i32 * line_height + painter.px(24.0);
-    let block = label_height + headline_height + square + painter.px(52.0);
-    let free = painter.height() - painter.px(60.0) - top - block;
-    let mut y = top + (free / 2).max(painter.px(20.0));
-
-    let label = painter.style(Weight::Bold, 16.0, Tone::Dark);
-    let session = painter.clip(&payload.session.to_uppercase(), label, room);
-    painter.text(&session, pad, y + painter.px(16.0), label);
-    y += label_height;
-
-    for (row, line) in (0..).zip(&rows) {
-        painter.text(
-            line,
-            pad,
-            y + painter.px(46.0) + row * line_height,
-            headline,
-        );
-    }
-    y += headline_height;
-
-    let progress_x = squares(painter, payload.sessions, pad, y, square);
-    let progress = painter.style(Weight::Bold, 28.0, Tone::Ink);
-    let words = painter.clip(&payload.progress, progress, pad + room - progress_x);
-    painter.text(&words, progress_x, y + painter.px(28.0), progress);
-
-    if let Some(next) = &payload.next {
-        let style = painter.style(Weight::Medium, 22.0, Tone::Dark);
-        let line = painter.clip(&format!("Next: {next}"), style, room);
-        painter.text(&line, pad, y + square + painter.px(46.0), style);
-    }
-    if let Some(stamp) = stamp {
-        painter.stamp(stamp, pad);
-    }
-}
-
-/// Draws one square per planned session, filled when done. Returns the x
-/// where the progress words start.
-fn squares(
-    painter: &mut Painter<'_>,
-    sessions: Option<Sessions>,
-    x: i32,
-    y: i32,
-    side: i32,
-) -> i32 {
-    let Some(Sessions { done, total }) = sessions else {
-        return x;
+    let top = painter.band("FOCUS", stamp);
+    let ends = payload.ends.as_deref().and_then(clock_time);
+    let (mut main, mut side) = match ends {
+        Some(_) if painter.is_landscape() => painter.halves(top),
+        _ => (painter.page(top), painter.page(top)),
     };
-    let pitch = side + painter.px(12.0);
-    for (slot, index) in (0..).zip(0..total) {
-        let area = Rect::new(x + slot * pitch, y, side, side);
-        if index < done {
-            painter.fill(area, Tone::Ink);
-        } else {
-            painter.outline(area, painter.px(3.0), Tone::Ink);
-        }
+
+    painter.says(&mut main, &payload.session, Face::Small, 1);
+    painter.says(&mut main, &payload.target, Face::Bold, 3);
+    match payload.sessions {
+        Some(sessions) => painter.squares(&mut main, sessions),
+        None => painter.says(&mut main, &payload.progress, Face::Small, 1),
     }
-    x + total as i32 * pitch + painter.px(8.0)
+    if let Some((hours, minutes)) = ends {
+        let column = if painter.is_landscape() {
+            &mut side
+        } else {
+            &mut main
+        };
+        painter.says(column, "ENDS AT", Face::Small, 1);
+        painter.digits(column, hours, minutes);
+    }
+    if let Some(next) = &payload.next {
+        painter.card(&mut main, "NEXT", |painter, inner| {
+            painter.says(inner, next, Face::Body, 2);
+        });
+    }
 }

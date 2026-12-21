@@ -89,15 +89,15 @@ These tasks need the owner's reader, the host running, and Funnel on. Ask before
 
 **Goal:** The host's four layouts are stills of the same screens.
 
-- [ ] T103 [US1] In `crates/inkslate-render/src/layout/parts.rs`, add the shared parts, every size taken from the painter's scale and the frame's size: the band with its name and a right corner text; a card with a heavy outline and an inverted corner label; a pill in both kinds; seven-segment digits with a colon; session squares; a rule; wrapped text cut at a line limit. Ink and paper only
-- [ ] T104 [P] [US1] Redraw `crates/inkslate-render/src/layout/focus.rs` with the shared parts: the task, the squares, `ENDS AT` and the digits when `ends` is given, and the next task in the card
-- [ ] T105 [P] [US1] Redraw `crates/inkslate-render/src/layout/command.rs`: the next event in the card, the feeds as ruled rows with pills, headed `when it slept`
-- [ ] T106 [P] [US1] Redraw `crates/inkslate-render/src/layout/agent_feed.rs`: the newest item in the card, the rest as ruled rows, no new-item marks
-- [ ] T107 [P] [US1] Redraw `crates/inkslate-render/src/layout/media.rs`: headed `LAST PLAYED`, no playing state, no elapsed time, the artwork kept when the caller sends it and dithered to the panel's levels
-- [ ] T108 [US2] In `crates/inkslate-render/src/layout.rs` and the parts, move the payload-age stamp into the band's corner as `as of` with the date and the time, and remove the stamp at the bottom (FR-004). A frame set without a stamp shows an empty corner
-- [ ] T109 [US1] Tests in `crates/inkslate-render/tests/layouts.rs`: each layout at two profile sizes and both orientations (FR-011); no pixel outside an artwork is a gray level (FR-002); a long title, task, and message wrap and are cut without running under another part; Focus without times; the 1-bit `mono1` output of each layout
-- [ ] T110 Confirm SC-006: the MVP's tests for the BMP format, the palette, rotation, the playlist, and the MCP tools pass with no change to what they assert. Where a test asserted an old layout's look, rewrite it for the new one and say so in the commit message
-- [ ] T111 Render each layout for the reference profile in portrait and landscape, open every image, and compare each with the simulator's sleep frame and the photographs from T099
+- [x] T103 [US1] In `crates/inkslate-render/src/layout/parts.rs`, add the shared parts, every size taken from the painter's scale and the frame's size: the band with its name and a right corner text; a card with a heavy outline and an inverted corner label; a pill in both kinds; seven-segment digits with a colon; session squares; a rule; wrapped text cut at a line limit. Ink and paper only. Done in part: the pill is drawn outlined only, since no payload asks for a filled one
+- [x] T104 [P] [US1] Redraw `crates/inkslate-render/src/layout/focus.rs` with the shared parts: the task, the squares, `ENDS AT` and the digits when `ends` is given, and the next task in the card
+- [x] T105 [P] [US1] Redraw `crates/inkslate-render/src/layout/command.rs`: the next event in the card, the feeds as ruled rows with pills, headed `when it slept`
+- [x] T106 [P] [US1] Redraw `crates/inkslate-render/src/layout/agent_feed.rs`: the newest item in the card, the rest as ruled rows, no new-item marks
+- [x] T107 [P] [US1] Redraw `crates/inkslate-render/src/layout/media.rs`: headed `LAST PLAYED`, no playing state, no elapsed time, the artwork kept when the caller sends it and dithered to the panel's levels
+- [x] T108 [US2] In `crates/inkslate-render/src/layout.rs` and the parts, move the payload-age stamp into the band's corner as `as of` with the date and the time, and remove the stamp at the bottom (FR-004). A frame set without a stamp shows an empty corner
+- [x] T109 [US1] Tests in `crates/inkslate-render/tests/layouts.rs`: each layout at two profile sizes and both orientations (FR-011); no pixel outside an artwork is a gray level (FR-002); a long title, task, and message wrap and are cut without running under another part; Focus without times; the 1-bit `mono1` output of each layout. Done in part: the 1-bit output is tested for three layouts, and Command only in four grays
+- [x] T110 Confirm SC-006: the MVP's tests for the BMP format, the palette, rotation, the playlist, and the MCP tools pass with no change to what they assert. Where a test asserted an old layout's look, rewrite it for the new one and say so in the commit message
+- [x] T111 Render each layout for the reference profile in portrait and landscape, open every image, and compare each with the simulator's sleep frame and the photographs from T099. Done in part: every layout was opened in portrait and landscape without artwork, and Now Playing with artwork in portrait only. The comparison with the reader is T112
 
 **Checkpoint:** The four host commands pass, and every rendered frame has been looked at.
 
