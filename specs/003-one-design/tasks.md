@@ -118,10 +118,10 @@ These tasks need the owner's reader, the host running, and Funnel on. Ask before
 
 **Goal:** Every document says what is built.
 
-- [ ] T114 [P] In `docs/mockup/index.html`, make the body size the default title setting and label the large one as the test runner's. Recapture any preview under `docs/mockup/previews/` that changes, and open each
-- [ ] T115 [P] Update `docs/ui-ux-mockup.md`: the status note says which parts both renderers now draw, and anything the reader checks changed. Mark `docs/frame-layouts-mvp.md` as a record of the earlier look
-- [ ] T116 [P] Update `docs/architecture.md`, `docs/decisions.md`, `ROADMAP.md`, `README.md`, `apps/dock/README.md`, and `AGENTS.md` for version 2, the band, and the redrawn sleep layouts. Mark version 1 of the contract as replaced
-- [ ] T117 Set the status lines of `specs/003-one-design/spec.md` and `plan.md`, tick this list, and note in `specs/002-live-dock/tasks.md` which of T075 to T077 this work answered
+- [x] T114 [P] In `docs/mockup/index.html`, make the body size the default title setting and label the large one as the test runner's. Recapture any preview under `docs/mockup/previews/` that changes, and open each. The body size was already the default, so no preview changed
+- [x] T115 [P] Update `docs/ui-ux-mockup.md`: the status note says which parts both renderers now draw, and anything the reader checks changed. Mark `docs/frame-layouts-mvp.md` as a record of the earlier look
+- [x] T116 [P] Update `docs/architecture.md`, `docs/decisions.md`, `ROADMAP.md`, `README.md`, `apps/dock/README.md`, and `AGENTS.md` for version 2, the band, and the redrawn sleep layouts. Mark version 1 of the contract as replaced
+- [x] T117 Set the status lines of `specs/003-one-design/spec.md` and `plan.md`, tick this list, and note in `specs/002-live-dock/tasks.md` which of T075 to T077 this work answered
 
 ---
 

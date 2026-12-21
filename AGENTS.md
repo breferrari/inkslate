@@ -16,15 +16,15 @@ Read these before specifying, planning, or implementing:
 - [`ROADMAP.md`](ROADMAP.md) — phased delivery and milestones
 - [`docs/architecture.md`](docs/architecture.md) — system design, Tailscale Funnel and serve ports, rendering, and the device model
 - [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) — 11-device CrossPoint matrix, panel notes, and simulators
-- [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — the proposed design for the dock app and the sleep frame, panel rules, and the interactive simulator
-- [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) — the sleep-frame layouts the host renders today
+- [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — the design the dock app and the sleep frame share, panel rules, and the interactive simulator
+- [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) — the sleep-frame layouts the host rendered before that design, on record
 - [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html))
 - [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) — MVP specification
 - [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) — MVP implementation plan
 - [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — MVP task list
 - [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) — Phase 2 live dock specification (draft)
 - [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) — plan for its first increment, described screens
-- [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame (draft)
+- [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame
 - [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) — its plan
 - [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) — its task list
 

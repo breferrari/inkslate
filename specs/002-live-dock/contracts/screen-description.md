@@ -2,6 +2,8 @@
 
 The host describes a screen in this format. The reader app lays it out and draws it. Version 1.
 
+> **Replaced.** The host writes and the app reads [version 2](../../003-one-design/contracts/screen-description.md) since 2026-12-21. This version stays on record.
+
 ## Request
 
 ```text

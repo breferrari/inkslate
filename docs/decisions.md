@@ -83,7 +83,7 @@ So there is one design, made of what the app can draw, and both renderers draw i
 
 The design gets its hierarchy from an inverted band, large seven-segment digits, bold, and one outlined card, because type size is not available. It shows an end time and never a countdown, because nothing on either face ticks. The app answers every tap in the corner of the band, because a tap that found nothing new looked like a dead screen.
 
-The requirements are in [spec 003](../specs/003-one-design/spec.md), the design in [`ui-ux-mockup.md`](ui-ux-mockup.md), and the layouts it replaces in [`frame-layouts-mvp.md`](frame-layouts-mvp.md). Dropping the sleep frame was considered and rejected for the two reasons above.
+The requirements are in [spec 003](../specs/003-one-design/spec.md), the design in [`ui-ux-mockup.md`](ui-ux-mockup.md), and the layouts it replaced in [`frame-layouts-mvp.md`](frame-layouts-mvp.md). Grays stay only in pictures: the owner chose on 2026-12-21 to draw everything else on the sleep frame in ink and paper, so the two faces match. Dropping the sleep frame was considered and rejected for the two reasons above.
 
 ## TLS trade-off
 

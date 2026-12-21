@@ -203,9 +203,9 @@ The app uses `dessen` drawing, unified input, Wi-Fi, HTTP/HTTPS with headers, an
 
 Phase 2 keeps picture rendering on the host and adds a described screen and two device primitives.
 
-**Two faces, one design.** The reader shows the host's sleep frame while it sleeps and the dock app while it is awake. Neither changes by itself: the app has no timer, and a sleep frame changes only when the reader sleeps again. [Spec 003](../specs/003-one-design/spec.md) proposes one design for both, made only of what the app can draw, and [the UI/UX mockup](ui-ux-mockup.md#two-faces) shows it. It is not built. Today the host draws [the MVP layouts](frame-layouts-mvp.md) and the app draws plain described screens.
+**Two faces, one design.** The reader shows the host's sleep frame while it sleeps and the dock app while it is awake. Neither changes by itself: the app has no timer, and a sleep frame changes only when the reader sleeps again. [Spec 003](../specs/003-one-design/spec.md) sets one design for both, made only of what the app can draw, and [the UI/UX mockup](ui-ux-mockup.md#two-faces) shows it. Both renderers draw its four layouts. A sleep frame carries the date and time its payload was set in the band's corner, and the app's corner says when the host last answered.
 
-**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side and the app are built. The app has not run on a reader yet.
+**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary, [version 2 of the contract](../specs/003-one-design/contracts/screen-description.md). It holds nothing that changes with time alone, and the host adds the time it answered as the last line of what it serves. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side and the app are built, and ran together on an X4 Pro on 2026-12-21.
 
 **Phase 2A, Local Frame Deck.** The host pre-renders a small deck of read-only frames and the `dessen` app stores them locally. Page keys or taps flip Today, Agenda detail, Agent and CI feed, Reading Queue, Ambient Art, and Focus without a network round-trip. Focus may draw a light countdown overlay on the host frame. The deck never posts an action.
 
@@ -279,13 +279,13 @@ TRMNL BYOS is a useful contract analogy: the device wakes, requests a display im
 
 | Layout | Purpose | Typical cadence |
 | --- | --- | --- |
-| `Command` | Snapshot: host health, playlist position, short notices, and one `MMM DD · HH:MM` stamp from payload age. Not a live clock | On change, or every sleep |
+| `Command` | Snapshot: the next event in a card, then feeds as ruled rows with a pill each. The band's corner carries `as of MMM DD · HH:MM` from payload age. Not a live clock | On change, or every sleep |
 | `AI Art` | Full-bleed caller-supplied artwork. Gallery presentation omits the stamp | Hours, or on request |
-| `Focus` | Snapshot: focus target and session summary, `MMM DD · HH:MM`. Not a live countdown | Tens of minutes |
-| `Agent Feed` | Short list of recent agent or job events, large type, `MMM DD · HH:MM` | On new events, bounded rate |
-| `Now Playing` | Snapshot `LAST PLAYED`: dithered album art, title, artist, album, source badge, `MMM DD · HH:MM`. No progress bar | Host renders on track change; the reader shows it on the next sleep |
+| `Focus` | Snapshot: the task, session squares, the time the session ends in large digits when the payload gives it, and the next task in a card. Not a live countdown | Tens of minutes |
+| `Agent Feed` | The newest agent or job event in a card, older ones as ruled rows | On new events, bounded rate |
+| `Now Playing` | Snapshot `LAST PLAYED`: dithered album art, source, title, artist, album. No progress bar | Host renders on track change; the reader shows it on the next sleep |
 
-All five layouts render for every supported orientation of the active profile. Lyra metrics (header band, 3 px underline, row heights, 6 px radius, Noto Sans / Ubuntu) scale to the panel.
+All five layouts render for every supported orientation of the active profile. Every measure scales with the panel's short side, and landscape splits a layout into two columns. The host sets text in Noto Sans. The app uses the reader's own Ubuntu faces.
 
 ### Orientation
 

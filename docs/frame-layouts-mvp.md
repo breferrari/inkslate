@@ -1,6 +1,6 @@
-# MVP frame layouts, as built
+# MVP frame layouts, as first built
 
-The sleep-frame layouts the host renders today, from [the MVP spec](../specs/001-smart-dock-mvp/spec.md). This is the record of what is built. The design proposed to replace it, for the sleep frame and the dock app alike, is in [the UI/UX mockup](ui-ux-mockup.md) and [spec 003](../specs/003-one-design/spec.md).
+The sleep-frame layouts the host rendered until 2026-12-21, from [the MVP spec](../specs/001-smart-dock-mvp/spec.md). This is a record of the earlier look. The host no longer draws Command, Focus, Agent Feed, or Now Playing this way. Image frames, the placeholder's content, the palette, and the BMP format are unchanged. The design that replaced it, for the sleep frame and the dock app alike, is in [the UI/UX mockup](ui-ux-mockup.md) and [spec 003](../specs/003-one-design/spec.md).
 
 The interactive simulator no longer draws these layouts. The previews below were captured before it changed. The Phase 2 sections describe pages that were designed and never built.
 

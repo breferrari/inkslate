@@ -87,7 +87,7 @@ Three hardware checks come before renderer work: same-sleep display of a newly d
 
 ## Phase 2 — Live dock as a `dessen` app
 
-The requirements, acceptance scenarios, and open questions are in [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md). Its first increment, described screens, is built and ran on an X4 Pro on 2026-12-21. How the dock looks, awake and asleep, is in [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md): one design for the dock app and the sleep frame, drafted and not yet planned.
+The requirements, acceptance scenarios, and open questions are in [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md). Its first increment, described screens, is built and ran on an X4 Pro on 2026-12-21. How the dock looks, awake and asleep, is in [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md): one design for the dock app and the sleep frame. Its four layouts are built on both sides. The app's were checked on an X4 Pro on 2026-12-21, and the sleep frames wait for the same check.
 
 **What `dessen` is:** [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader and the FreeInk SDK. The name is the Free-Ink project name. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is currently pre-release v0.2.0. A `dessen` app compiles to a `.bin` in `/plugins/` and runs inside the reader firmware. inkslate does not fork CrossPoint to ship the live dock.
 

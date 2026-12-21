@@ -63,7 +63,7 @@ Phase 0 and Phase 1 run on every one of them, including ESP32-C3 readers without
 
 ## Design
 
-The frames the host renders today are built for a glance from across the desk: one headline per screen, four flat gray levels, and dithering only inside images. Their rules are in the [MVP frame layouts](docs/frame-layouts-mvp.md#visual-language). The design proposed to replace them, shared by the sleep frame and the dock app, is in the [layout notes](docs/ui-ux-mockup.md#two-faces).
+The sleep frame and the dock app share one design, made only of what the app can draw: a band across the top, one labelled card, pills, session squares, large digits, ink and paper. Only pictures are dithered. The host renders the four layouts in it, the app draws them from a description the host writes, and both ran on an X4 Pro on 2026-12-21. The design is in the [layout notes](docs/ui-ux-mockup.md#two-faces). The earlier look is on record in the [MVP frame layouts](docs/frame-layouts-mvp.md).
 
 ## Development
 
@@ -101,8 +101,8 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`docs/architecture.md`](docs/architecture.md) | System design, Tailscale Funnel and serve ports, rendering, and the device model |
 | [`docs/decisions.md`](docs/decisions.md) | Why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators |
 | [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | The 11-device CrossPoint matrix, panel notes, and simulators |
-| [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | The proposed design for the dock app and the sleep frame, panel rules, and the interactive simulator |
-| [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host renders today |
+| [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | The design the dock app and the sleep frame share, panel rules, and the interactive simulator |
+| [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host rendered before that design, on record |
 | [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator source ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html)) |
 | [`ROADMAP.md`](ROADMAP.md) | Phasing and milestones |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | MVP specification |
@@ -110,7 +110,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) | MVP task list |
 | [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) | Phase 2 live dock specification (draft) |
 | [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) | Plan for its first increment, described screens |
-| [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame (draft) |
+| [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame |
 | [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) | Its plan |
 | [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) | Its task list |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |

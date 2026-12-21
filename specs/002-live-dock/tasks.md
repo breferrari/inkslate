@@ -111,4 +111,4 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 Signed actions, approvals, macropad pages, the local deck, interval refresh, staying awake, pictures inside a described screen, and a host-set frontlight. Each needs its own plan.
 
-How the screens look, the band that answers a tap, and the sleep frame in the same design are in [`003-one-design`](../003-one-design/spec.md), which has no plan yet. T075 to T077 still measure the app as built.
+How the screens look, the band that answers a tap, and the sleep frame in the same design are in [`003-one-design`](../003-one-design/spec.md), which is planned and built in part. Its reader check on 2026-12-21 answered some of T075 to T077: a tap took three to four seconds from tap to answer, read from a video and not timed tap by tap, which is over the plan's 2-second goal (T075); with the host stopped the app kept its screen and said so (the first half of T076). The image half of T076, and T077, are open.

@@ -6,7 +6,7 @@ Agent-readable design specification for the inkslate dock. GitHub shows these PN
 
 Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md), [live dock spec](../specs/002-live-dock/spec.md), [one design spec](../specs/003-one-design/spec.md), [MVP frame layouts](frame-layouts-mvp.md).
 
-> **Status: proposed design, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Neither renderer draws it yet. The host still renders the earlier frame layouts, and the app in [`apps/dock/`](../apps/dock) still draws plain described screens. Its requirements are in [spec 003](../specs/003-one-design/spec.md), which has no plan yet. What the host draws today is in [MVP frame layouts](frame-layouts-mvp.md).
+> **Status, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The sleep frames were checked as rendered images and not yet on a reader. Not built on either side: the cover, new-item marks, the buttons, Agent Approvals, Macropad, and Frame Deck. A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
 
 <a id="two-faces"></a>
 
