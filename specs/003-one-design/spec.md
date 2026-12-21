@@ -175,6 +175,25 @@ What it shows:
 - **What is not measured yet:** the corner's three states, a full-width band, and a card with its label in the corner. Each adds code. The plan must budget them and say what goes if they do not fit. Candidates: the full-page problem screens, the generic stack vocabulary of version 1, and the picture fallback.
 - **Heap** peaked at 3,632 bytes on the walks as they stand, below the 5,400 of the longest version 1 description.
 
+## Signed presses, measured in a throwaway build (2026-12-21)
+
+A copy of the app after tasks T082 to T090, outside this repository, with what [spec 002](../002-live-dock/spec.md) needs for one signed press added: a button component, a two-tap confirm, a press counter kept on the card, HMAC-SHA256 over the runtime's own SHA-256 call, and a POST. No host route exists for it, so it was built and sized, not run.
+
+| Build | Asks | Against 61,440 |
+| --- | --- | --- |
+| The app with the design and the corner | 60,256 | 1,184 spare |
+| Plus signed presses | 64,192 | 2,752 over |
+| The same without the picture fallback | 61,920 | 480 over |
+| For scale: the earlier app that drew with the runtime's own calls and no toolkit | 24,288 | 37,152 spare |
+
+What it shows:
+
+- **Signed presses do not fit beside the toolkit.** They cost about 3.9 KB. Cutting the picture fallback does not make room, and the deck and the macropad would come on top.
+- **The runtime is not the limit.** It has SHA-256, a POST with a body, and a place for keys. The toolkit's share of the app's memory is.
+- **The design does not depend on the toolkit.** One type size, no grays, and fast refreshes are the firmware's limits. A band, a card, digits, squares, and pills are rectangles and text, which the runtime's own calls draw.
+
+So the app's toolkit is a choice to make before spec 002's signed actions are planned: keep it and stay display-only, or draw with the runtime's calls. The host's side of this spec is the same either way.
+
 ## Open questions
 
 1. **What is cut if the design does not fit?** See the measurements above. The owner decides.
