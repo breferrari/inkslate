@@ -110,10 +110,10 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 
 ## A7 — Documents
 
-- [ ] T156 [P] Update `docs/architecture.md`, `docs/decisions.md`, and `ROADMAP.md` for the action route, the tag, and the approval. Mark version 2 of the contract as replaced
-- [ ] T157 [P] Update `README.md`, `apps/dock/README.md`, and `docs/ui-ux-mockup.md`: what is built, the new line of the settings file with a placeholder value, how to enable actions, and that the reader is not told when an approval is waiting
-- [ ] T158 In `specs/002-live-dock/spec.md`, mark open questions 5, 6, and 9 to 13 as answered here, amend FR-008 and the `action_token` entity to say the pull token gates the route, and mark User Story 3 as built by this spec
-- [ ] T159 Set the status lines of this spec and plan, and tick this list
+- [x] T156 [P] Update `docs/architecture.md`, `docs/decisions.md`, and `ROADMAP.md` for the action route, the tag, and the approval. Mark version 2 of the contract as replaced
+- [x] T157 [P] Update `README.md`, `apps/dock/README.md`, and `docs/ui-ux-mockup.md`: what is built, the new line of the settings file with a placeholder value, how to enable actions, and that the reader is not told when an approval is waiting
+- [x] T158 In `specs/002-live-dock/spec.md`, mark open questions 5, 6, and 9 to 13 as answered here, amend FR-008 and the `action_token` entity to say the pull token gates the route, and mark User Story 3 as built by this spec
+- [x] T159 Set the status lines of this spec and plan, and tick this list
 
 ---
 

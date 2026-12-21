@@ -2,11 +2,11 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It decides what every screen shows, and the device pulls it over Tailscale from any Wi-Fi network: a finished frame for the sleep screen, and a short description that a small reader app draws while the reader is awake.
 
-> **Status: early build.** Tested on one reader, an Xteink X4 Pro. **Asleep:** the host registers readers, renders its layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame behind a bearer token. Playlists rotate frames on a timer, and an MCP endpoint lets agents on the tailnet set what a reader shows. This works on stock CrossPoint. **Awake:** a reader app draws the same four layouts from a description the host writes, and asks again on a tap. It ran on the X4 Pro on 2026-12-21, on a firmware build with the dessen runtime, which is not in a CrossPoint release yet. Buttons, approvals, the macropad, and the frame deck are designed and not built. Other readers are untested. See [`ROADMAP.md`](ROADMAP.md).
+> **Status: early build.** Tested on one reader, an Xteink X4 Pro. **Asleep:** the host registers readers, renders its layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame behind a bearer token. Playlists rotate frames on a timer, and an MCP endpoint lets agents on the tailnet set what a reader shows. This works on stock CrossPoint. **Awake:** a reader app draws the same four layouts from a description the host writes, and asks again on a tap. It ran on the X4 Pro on 2026-12-21, on a firmware build with the dessen runtime, which is not in a CrossPoint release yet. **Approvals:** an agent can ask the owner for a decision, and the owner answers on the reader with two taps on a signed button. This is built on the host and in the app, and has run on the X4 Pro's firmware in an emulator, not yet on a reader. The macropad and the frame deck are designed and not built. Other readers are untested. See [`ROADMAP.md`](ROADMAP.md).
 
 ## Preview
 
-These screens are 1:1 captures from the e-ink simulator, not photographs. The host and the reader app draw Command, Focus, Agent Feed, and Now Playing in this design. The cover, the buttons, and the last three screens of the second row are designed and not built. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
+These screens are 1:1 captures from the e-ink simulator, not photographs. The host and the reader app draw Command, Focus, Agent Feed, and Now Playing in this design. Agent Approvals is built too, with plainer buttons than its capture. The cover, the transport buttons on Now Playing, the Macropad, and the Frame Deck are designed and not built. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
 
 While the reader sleeps, it shows a frame the host rendered:
 
@@ -20,7 +20,7 @@ While the reader sleeps, it shows a frame the host rendered:
 
 Left to right: [Command](docs/ui-ux-mockup.md#command), [AI Art](docs/ui-ux-mockup.md#ai-art), [Focus](docs/ui-ux-mockup.md#focus), [Agent Feed](docs/ui-ux-mockup.md#agent-feed), and [Now Playing](docs/ui-ux-mockup.md#now-playing).
 
-While it is awake, the dock app draws the same four layouts on the reader, with a corner that says when the host last answered. The screens below are the designed next step, where the app also takes input:
+While it is awake, the dock app draws the same four layouts on the reader, with a corner that says when the host last answered. The screens below are where the app also takes input. Agent Approvals is built, and the others are the designed next step:
 
 <p>
 <img src="docs/mockup/previews/media-interactive.png" width="24%" alt="Now Playing in the dock app, with transport buttons">
@@ -63,14 +63,16 @@ sequenceDiagram
 - The host owns layouts, dithering, playlists, and control. A new screen is a change on the host, not in the reader app.
 - The reader has two faces. Asleep, it shows the frame the host rendered, which works on every CrossPoint reader with the stock firmware. Awake, the dock app in [`apps/dock/`](apps/dock) draws the screen the host describes and asks again on a tap. The app needs a firmware with [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen), which no stable CrossPoint release has yet.
 - Neither face has a timer, so a screen never counts time by itself. The app's corner says when the host last answered, and a sleep frame says when its content was set.
-- CLI and MCP stay on the private tailnet. The public side is two read-only URLs per device, the frame and the description, gated by one bearer token.
-- Still to come: buttons that act on the host over a signed channel, and a deck of frames the reader flips with no network round-trip. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
+- CLI and MCP stay on the private tailnet. The public side is three URLs per device behind one bearer token: the frame and the description, both read-only, and one route that takes a button press.
+- A press is signed with a secret that never travels, names the page it came from, and is taken once. The host signs every page it serves to a reader with that secret, and the app enables a button only on a page that verifies.
+- An agent asks for an approval with `dock_ask` and reads the outcome with `dock_answer`. The request takes the reader's screen and its sleep frame until it is answered, withdrawn, or past its time limit. The reader is not told when one is waiting: the owner sees it when they next look.
+- Still to come: the macropad, and a deck of frames the reader flips with no network round-trip. The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Supported devices
 
 inkslate targets all 11 CrossPoint Reader devices in the latest stable release, and later stable releases: Xteink X4, Xteink X3, Xteink X4 Pro, Xteink X4 Classic, Seeed reTerminal Sticky, M5Stack Paper Mono, Metalio E-Ink 4, EEGO Reader A4, Onyx Picco / BOOX Tiles, Waveshare ESP32-S3-ePaper-3.97, and OnePage Reader.
 
-The sleep frame is built for every one of them, including ESP32-C3 readers without PSRAM, because the host does the rendering. The dock app is held to the memory every board gives an app, 61,440 bytes, and asks for 50,816. Only the Xteink X4 Pro has been tested, for either face. Resolutions, panel notes, and simulators are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
+The sleep frame is built for every one of them, including ESP32-C3 readers without PSRAM, because the host does the rendering. The dock app is held to the memory every board gives an app, 61,440 bytes, and asks for 58,272. Only the Xteink X4 Pro has been tested, for either face. Resolutions, panel notes, and simulators are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
 
 ## Design
 
@@ -103,6 +105,8 @@ inkslate serve                                     # pull listener on 127.0.0.1:
 inkslate serve --mcp-port 8787                     # also MCP, for tailscale serve
 inkslate playlist set rotation.json                # rotate layouts and images on a timer
 inkslate status                                    # what shows next, and the last pull
+inkslate device actions enable desk                # turn buttons on: prints the secret once
+inkslate approval ask --asker ci --question "Ship it?" # ask the owner; also status, withdraw
 ```
 
 The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-payloads). Setting a layout stores both the sleep frame and the description the dock app reads. The listener is reachable from outside only through `tailscale funnel`. Reader setup, with the Funnel command, is in the [plugin README](plugins/inkslate/README.md).
@@ -126,8 +130,9 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame |
 | [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) | Its plan |
 | [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) | Its task list |
-| [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) | Agent Approvals: buttons, signed presses, and one page that uses them (approved, with its [plan](specs/004-agent-approvals/plan.md) and [tasks](specs/004-agent-approvals/tasks.md)) |
+| [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) | Agent Approvals: buttons, signed presses, and one page that uses them (built, with its [plan](specs/004-agent-approvals/plan.md) and [tasks](specs/004-agent-approvals/tasks.md)) |
 | [`specs/003-one-design/contracts/screen-description.md`](specs/003-one-design/contracts/screen-description.md) | The format of a described screen, version 2 |
+| [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) | What version 3 adds: buttons, a page's tag, and the signed press |
 | [`apps/dock/README.md`](apps/dock/README.md) | The reader app: settings, tools, checks, and running it without a reader |
 | [`plugins/inkslate/README.md`](plugins/inkslate/README.md) | Setting up a reader for the sleep frame, with the Funnel command |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |

@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart dock display platform for all 11 CrossPoint Reader devices, targeting the latest stable CrossPoint release forward. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader, with its own `panel_variant`, optional `gray_levels`, orientation, `is_primary`, pull token, and frame slot. The Xteink X4 Pro is one reference profile; its default panel preset is SSD1677. The host stack is Rust. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback is allowed only through an ADR in `docs/adr/NNNN-<slug>.md`.
 
-The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. In Phase 2 the reader may also lay out a screen the host describes from a fixed component vocabulary; pictures stay host-rendered. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
+The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. In Phase 2 the reader may also lay out a screen the host describes from a fixed component vocabulary, and send the host a signed press of a button on it; pictures stay host-rendered. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
 
 This file is the entry point for contributors. [`README.md`](README.md) is the short project overview. Decisions, architecture, hardware, layouts, the roadmap, and the MVP specs live in the documents below.
 
@@ -27,8 +27,9 @@ Read these before specifying, planning, or implementing:
 - [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame
 - [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) — its plan
 - [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) — its task list
-- [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) — Agent Approvals: buttons, signed presses, and one page that uses them (draft)
-- [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan, approved
+- [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) — Agent Approvals: buttons, signed presses, and one page that uses them
+- [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan
+- [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) — the screen description, version 3, and the signed press
 - [`specs/004-agent-approvals/tasks.md`](specs/004-agent-approvals/tasks.md) — its task list
 
 ## Spec Kit workflow
@@ -62,6 +63,7 @@ These rules come from the constitution. A change that violates a principle needs
 - Implement the host as one Rust Cargo workspace. The crates are in [`plan.md`](specs/001-smart-dock-mvp/plan.md#host-stack).
 - Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback requires an ADR in `docs/adr/NNNN-<slug>.md` with Context, Decision, and Consequences. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
 - Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`, `dock_ask`, `dock_answer`, and `dock_withdraw`. The action secret is managed with `inkslate device actions`, never over MCP.
+- The public listener has three routes per device and no others: the frame, the screen description, and `POST /d/{device_id}/action`. A press is accepted only with a valid signature under the device's action secret.
 - Publish the public frame pull with Tailscale Funnel on HTTPS 443. Publish tailnet MCP/CLI with `tailscale serve` on HTTPS 8443.
 - Keep secrets (Funnel tokens, Tailscale auth keys) out of git.
 

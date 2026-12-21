@@ -101,8 +101,10 @@ The requirements, acceptance scenarios, and open questions are in [`specs/002-li
 
 **Hardened action channel:**
 
-- The frame GET stays read-only. Presses go to a separate `POST /d/{device_id}/action`, limited to action ids on the active page and signed with a per-device secret that never travels.
-- Interactive frames are integrity-checked before the app enables a key.
+- Built on 2026-12-21 by [spec 004](specs/004-agent-approvals/spec.md), with Agent Approvals as the one page that uses it. Run on the X4 Pro firmware in an emulator; not yet on a reader.
+- The frame GET stays read-only. Presses go to a separate `POST /d/{device_id}/action`, limited to the actions of the active page and signed with a per-device secret that never travels.
+- Every page the host serves to a reader with a secret is integrity-checked before the app enables a button.
+- An agent asks with `dock_ask`, reads the outcome with `dock_answer`, and takes a request back with `dock_withdraw`. The reader is not told an approval is waiting; a request ends by itself at its time limit.
 - A press settles in about 0.5–3 seconds over Wi-Fi and e-ink: right for approvals and toggles, wrong for push-to-talk.
 
 The full contract is in [architecture](docs/architecture.md#phase-2-device-runtime--dessen-app), and the reasoning is in [decisions](docs/decisions.md#interactive-dock-primitives).

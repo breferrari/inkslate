@@ -1,6 +1,6 @@
 # Contract: screen description, version 2
 
-The host describes a screen in this format. The reader app lays it out and draws it. Version 2 replaces [version 1](../../002-live-dock/contracts/screen-description.md). The host writes it and the reader app reads it. The two have not yet run together on a reader.
+The host describes a screen in this format. The reader app lays it out and draws it. Version 2 replaces [version 1](../../002-live-dock/contracts/screen-description.md). The host now writes [version 3](../../004-agent-approvals/contracts/actions.md), which keeps everything here and adds to it. The app reads version 3 only.
 
 ## Request and response
 

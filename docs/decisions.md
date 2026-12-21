@@ -93,7 +93,9 @@ Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integ
 
 ## Control surface
 
-MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Device and token management stays on the operator CLI: `inkslate device add|list|set-primary|remove|rotate-token`. An MCP agent on the tailnet cannot rotate a pull token, delete a device, or read pull secrets into agent context.
+MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, and since [spec 004](../specs/004-agent-approvals/spec.md) `dock_ask`, `dock_answer`, and `dock_withdraw`. Device, token, and action-secret management stays on the operator CLI: `inkslate device add|list|set-primary|remove|rotate-token` and `inkslate device actions enable|rotate|disable`. An MCP agent on the tailnet cannot rotate a pull token, delete a device, turn a reader's buttons on, or read a secret into agent context.
+
+Approvals got three tools of their own because an agent has to read the outcome back, and none of the five returns one. An agent can ask and withdraw. It cannot answer: only a press signed by the reader does that.
 
 A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader `GET /d/{device_id}/frame.bmp` stays read-only and idempotent.
 
@@ -130,9 +132,15 @@ Phase 1 stays a set of host-rendered snapshots. The layouts already specified co
 
 **Declarative Macropad (Phase 2B).** The host renders one grid of labeled, stateful keys. That grid is the interactive surface for Agent Approvals, media control, task triage, home or lab toggles, meeting replies, and habit check-ins. Agent Approvals is the first page to ship: a pending decision with Approve, Show Diff, and Reject.
 
-**Hardened action channel.** The frame GET stays read-only and keeps the pull token. Presses use a separate `action_token`, also sent as a bearer header, on `POST /d/{device_id}/action`. The host honors only action ids declared on the active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature and a monotonic counter so a captured POST cannot be replayed. The signing key is a per-device `action_secret`. It is provisioned on the SD card, is distinct from both tokens, and is never sent over the network. The `action_token` only gates and rate-limits the route; it is not the signing key.
+**Hardened action channel.** Built by [spec 004](../specs/004-agent-approvals/spec.md). The frame GET stays read-only. Presses go to `POST /d/{device_id}/action`, behind the pull token. The host honors only the actions of the reader's active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature, the identity of its page, and a counter, so a captured POST cannot be replayed. The signing key is a per-device `action_secret`. It is provisioned on the SD card and is never sent over the network.
 
-A signed press is only as trustworthy as the prompt the reader showed. Frames arrive over unverified HTTPS, so an on-path attacker could swap the picture and leave the action ids intact. Every interactive frame and its action map therefore carry an HMAC-SHA256 tag under the same `action_secret`. The app verifies that tag before it draws the page or enables a key. A frame that fails the check is not shown as interactive. The reader inverts the pressed tile immediately, then draws the host’s updated frame.
+The design first had a separate `action_token` for the route. It was dropped on 2026-12-21: the signature already proves who pressed, so a second bearer token added a line to the card and bytes to an app with few to spare, and stopped nothing the signature does not. The pull token gates and rate-limits the route.
+
+The counter lives on the host and travels in the signed page, not on the card. A reader that is reset or re-flashed therefore needs no repair, and the host is the only place that has to remember.
+
+A signed press is only as trustworthy as the prompt the reader showed. Frames arrive over unverified HTTPS, so an on-path attacker could swap the picture and leave the action ids intact. Every page the host serves to a reader with a secret therefore carries an HMAC-SHA256 tag under the same `action_secret`, with buttons or without: a page that only says `APPROVED` is as worth forging as one that asks. The app verifies that tag before it enables a button. A page that fails the check is drawn with dead buttons and says it was not verified. A press takes two taps, and the app shows no decision until the host has answered.
+
+**An approval sits on top, and ends by itself.** A pending approval takes the screen and the sleep frame, and layouts, images, and playlist steps are still accepted underneath. Refusing them would have broken every other caller for as long as the owner did not answer. Every approval has a time limit, 15 minutes by default, because the reader cannot be told one is waiting: the app has no timer, so the owner sees a request only when they next look at the dock. An agent that asks must be ready for `expired`.
 
 The honest limits stay in the design. A press takes about 0.5–3 seconds to settle on e-ink over Wi-Fi. That fits approvals and toggles. It does not fit push-to-talk. `dessen` is not a USB or Bluetooth keyboard, so workstation keystrokes need a small optional tailnet helper. Signed frames stop tampering. They do not stop an observer on untrusted Wi-Fi from reading the image, so private previews belong on trusted networks.
 

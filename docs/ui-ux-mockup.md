@@ -6,7 +6,7 @@ Agent-readable design specification for the inkslate dock. GitHub shows these PN
 
 Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md), [live dock spec](../specs/002-live-dock/spec.md), [one design spec](../specs/003-one-design/spec.md), [MVP frame layouts](frame-layouts-mvp.md).
 
-> **Status, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The owner then compared each layout awake and asleep on that reader and accepted all four. Not built on either side: the cover, new-item marks, the buttons, Agent Approvals, Macropad, and Frame Deck. A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
+> **Status, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The owner then compared each layout awake and asleep on that reader and accepted all four. Agent Approvals is built on both sides by [spec 004](../specs/004-agent-approvals/spec.md), and has run on the X4 Pro firmware in an emulator, not yet on a reader. Not built on either side: the cover, new-item marks, the transport buttons on Now Playing, Macropad, and Frame Deck. A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
 
 <a id="two-faces"></a>
 
@@ -76,7 +76,7 @@ Left to right: Command, AI Art, Focus, Agent Feed, and Now Playing as `LAST PLAY
 <img src="mockup/previews/frame-deck.png" width="13.5%" alt="Frame deck in the dock app">
 </p>
 
-Left to right: Command, Focus, Agent Feed with its new-item marks, Now Playing with transport buttons, Agent Approvals, Macropad, and Frame Deck. The last four need signed actions, a later increment of [spec 002](../specs/002-live-dock/spec.md).
+Left to right: Command, Focus, Agent Feed with its new-item marks, Now Playing with transport buttons, Agent Approvals, Macropad, and Frame Deck. Agent Approvals is built. The transport buttons, Macropad, and Frame Deck are later increments of [spec 002](../specs/002-live-dock/spec.md).
 
 **Landscape**
 
@@ -145,6 +145,8 @@ A card names who asks and when, with the question in bold and one line of contex
 Approving takes two taps. After an answer the screen says `APPROVED` or `REJECTED`, what was decided, and when the host took it.
 
 The sleep frame is `WAITING`: the same request, with `Wake the reader to answer` in place of the buttons.
+
+As built, it differs from the capture in four ways. A request carries at most three facts and three change lines, with no file name row. The buttons are the toolkit's capsules at their natural width, side by side at the bottom left, not full-width with `Approve` twice as wide. The button in focus has a ring around it, and an armed one reads `Tap again`. The answered screen says `Approved at 19:16` under the question, and is shown once: the next refresh returns to the layout underneath. On a page that fails its check, and on a reader without a secret, the buttons are square outlines that take no tap.
 
 ### Macropad
 

@@ -62,14 +62,13 @@ X4 Pro supports `SSD1677` / `UC8179` / `UC8279`. The default reference preset is
 | `gray_levels` | Optional host-side perceptual levels used while dithering; otherwise the table keyed by `profile_id` and `panel_variant`. Not written into the BMP palette |
 | `orientation` | `portrait`, `landscape-cw`, or `landscape-ccw` |
 | `is_primary` | True for exactly one registered device; the default tool target |
-| `pull_token` | Per-device Funnel secret; maps the read-only frame pull to this `Device` |
-| `action_token` | Phase 2 bearer token that gates the action POST; separate from `pull_token` |
-| `action_secret` | Phase 2 HMAC key for presses and interactive frames; stored on the SD card and never sent over the network |
+| `pull_token` | Per-device Funnel secret; maps the frame pull, and the action POST, to this `Device` |
+| `action_secret` | Optional. HMAC key for presses and for the tag on served pages; stored on the SD card and in the devices file, never sent over the network. A reader without one has no buttons |
 | frame slot | This unit’s latest BMP and metadata |
 
 Two readers of the same model are two `Device` records. Each pull token returns only that unit’s frame.
 
-Device management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token`. Removing the primary device requires naming a new primary. MCP may list devices read-only through `dock_list_devices` and does not return pull tokens.
+Device management is CLI-only: `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, `inkslate device rotate-token`, and `inkslate device actions enable|rotate|disable`. Removing the primary device requires naming a new primary. MCP may list devices read-only through `dock_list_devices` and does not return pull tokens.
 
 Layouts reflow to the profile size, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices omit touch targets. Missing frontlight or RTC omits those controls.
 
@@ -108,8 +107,8 @@ flowchart TB
 | Dither pipeline | Resize, grayscale, dither with `Device.gray_levels` or the `panel_variant` perceptual table, encode a 2-bit BMP with native levels `0/85/170/255`, rotate only when orientation differs from `sleep_screen_size` |
 | Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
 | CLI | Local and tailnet operator commands, including CLI-only device and token management |
-| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices` |
-| Funnel endpoint | Token-gated read-only GET of one device’s latest frame |
+| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`, and for approvals `dock_ask`, `dock_answer`, and `dock_withdraw` |
+| Funnel endpoint | Token-gated GET of one device’s latest frame and its description, and one signed POST for a button press |
 | SD plugin | Phase 0–1 device-side fetch at `sleep.enter` |
 | `dessen` dock app | Phase 2 `/plugins/` `.bin`: Wi-Fi, HTTPS frame download, draw, input, return to reader |
 
@@ -172,13 +171,13 @@ flowchart LR
 - Works on any Wi-Fi that can reach the public Funnel hostname.
 - Zero firmware changes on CrossPoint stable.
 - MCP and CLI never leave the tailnet.
-- One public read-only URL per deployment, gated by a per-device bearer token.
+- One public listener per deployment, gated by a per-device bearer token. Its frame and description routes are read-only. Its one other route takes a signed button press, described under [Phase 2](#phase-2-device-runtime--dessen-app).
 - The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](decisions.md#tls-trade-off). A frame GET does not advance a playlist.
 - Available on every CrossPoint device, including ESP32-C3 readers without PSRAM.
 
 Private MCP/CLI and the public BMP pull use two distinct HTTPS ports and two distinct local listeners: Funnel on `443` for the BMP-only listener, `serve` on `8443` for MCP/CLI. The commands are in the [plan](../specs/001-smart-dock-mvp/plan.md#private-host-bind), and the reasons are in [decisions](decisions.md#why-funnel-is-on-https-443).
 
-The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. The frame URL is `/d/{device_id}/frame.bmp`, and the pull token travels in an `Authorization: Bearer` header. The same listener serves `/d/{device_id}/screen`, the [description](../specs/002-live-dock/contracts/screen-description.md) of the current layout, behind the same token. It is also read-only.
+The invariant is: frame pull public and read-only on `funnel:443`, control plane private on `serve:8443`. Nothing on the public listener changes what a reader shows or reads a secret, and the one thing it can change is the answer to an approval the control plane asked for. The frame URL is `/d/{device_id}/frame.bmp`, and the pull token travels in an `Authorization: Bearer` header. The same listener serves `/d/{device_id}/screen`, the [description](../specs/003-one-design/contracts/screen-description.md) of the current layout, behind the same token. It is also read-only.
 
 ### Phase 2 device runtime — `dessen` app
 
@@ -205,15 +204,19 @@ Phase 2 keeps picture rendering on the host and adds a described screen and two 
 
 **Two faces, one design.** The reader shows the host's sleep frame while it sleeps and the dock app while it is awake. Neither changes by itself: the app has no timer, and a sleep frame changes only when the reader sleeps again. [Spec 003](../specs/003-one-design/spec.md) sets one design for both, made only of what the app can draw, and [the UI/UX mockup](ui-ux-mockup.md#two-faces) shows it. Both renderers draw its four layouts. A sleep frame carries the date and time its payload was set in the band's corner, and the app's corner says when the host last answered.
 
-**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary, [version 2 of the contract](../specs/003-one-design/contracts/screen-description.md). It holds nothing that changes with time alone, and the host adds the time it answered as the last line of what it serves. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side and the app are built, and ran together on an X4 Pro on 2026-12-21.
+**Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary, [version 2 of the contract](../specs/003-one-design/contracts/screen-description.md) with what [version 3](../specs/004-agent-approvals/contracts/actions.md) adds. It holds nothing that changes with time alone. When it serves one, the host adds the time it answered and, for a reader that has an action secret, a tag over the whole text. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side and the app are built, and ran together on an X4 Pro on 2026-12-21.
 
 **Phase 2A, Local Frame Deck.** The host pre-renders a small deck of read-only frames and the `dessen` app stores them locally. Page keys or taps flip Today, Agenda detail, Agent and CI feed, Reading Queue, Ambient Art, and Focus without a network round-trip. Focus may draw a light countdown overlay on the host frame. The deck never posts an action.
 
 **Phase 2B, Declarative Macropad.** The host renders a grid of labeled, stateful keys and returns the action map for the active page. Touch readers use 2×3 or 3×4 targets. Button-only readers use a soft-key label row, and page keys change macropad pages. Agent Approvals is the flagship page. The same grid covers media transport, task triage, home or lab toggles, meeting quick replies, and habit check-ins.
 
-**Action channel.** `GET /d/{device_id}/frame.bmp` stays read-only. Actions use `POST /d/{device_id}/action` with a distinct per-device `action_token` in the `Authorization` header. The body carries `action_id`, a strictly increasing counter, and device context. The device signs the request with HMAC-SHA256 using the per-device `action_secret`, which is distinct from both tokens and never transmitted. The host rejects a reused counter, a bad signature, or an `action_id` that is not on the device’s active page. An undeclared id returns `403`. The app inverts the pressed tile at once, then replaces it with the host’s next state frame.
+**Action channel.** Built, by [spec 004](../specs/004-agent-approvals/spec.md) and [its contract](../specs/004-agent-approvals/contracts/actions.md). `GET /d/{device_id}/frame.bmp` and `/screen` stay read-only. A press goes to `POST /d/{device_id}/action`, behind the same pull token. Its body names the page the button was on, the button's action, and a counter one higher than the page's. The reader signs it with HMAC-SHA256 under its `action_secret`, which is made on the operator CLI, lives on the card and in the host's devices file, and never travels. The host checks the token, the body's shape, the signature, the page, the counter, the time limit, and the action, in that order. A wrong signature or an action the page does not offer is `403`. A page that is no longer the reader's, or a counter it has already taken, is `409` with the current page. The counter is kept on the host and travels in the signed page, so a reader that was reset needs no repair.
 
-Every interactive frame and its action map carry an HMAC-SHA256 tag under the same `action_secret`. The app verifies the tag before it draws the page or enables a key, so an on-path attacker cannot show one prompt while the host is asking about another. A frame that fails the check is not shown as interactive.
+There is no second token. The signature is what authorizes a press, so the pull token only gates the route.
+
+The host puts an HMAC-SHA256 tag under the same secret on every description it serves to a reader that has one, with buttons or without. The app verifies it before it enables a button, so someone on the network path cannot show one question while the host is asking another, or show a decision the host never made. A page that fails is drawn with its buttons dead and says so. A page's signed text begins `inkslate 3` and a press's begins `press 1`, so neither signature can stand for the other.
+
+**Agent Approvals.** The one page that uses the channel so far. An agent asks with `dock_ask`, or the operator with `inkslate approval ask`. The host keeps one approval per device, in `approval.json` in the frame slot, with the `WAITING` sleep frame beside it. While it is pending it is served in place of the description and the frame, over whatever layout, image, or playlist is set. Those are still accepted and show again once it is answered, withdrawn, or past its time limit, which is 15 minutes unless the caller says otherwise. Nothing runs to expire it: the host compares the time when the approval is read, served, or pressed. The reader is not told that one is waiting, because the app has no timer. The owner sees it on opening or tapping the app, or on the sleep frame.
 
 Latency on Wi-Fi and e-ink is about 0.5–3 seconds: suitable for approvals, deploys, toggles, and media, and unsuitable for push-to-talk or rhythmic input. `dessen` does not expose USB or Bluetooth HID keyboard mode. Workstation keystrokes go through a tiny optional tailnet helper. Frame integrity prevents substitution. It does not prevent reading, so personal calendar and message previews are best kept on trusted networks.
 
@@ -231,9 +234,9 @@ Phase 2 cannot close without a working live dock. An upstream proposal is a mile
 | --- | --- | --- |
 | Firmware | Stock CrossPoint Reader (latest stable forward) | CrossPoint build that includes `dessen`; no inkslate fork |
 | Device runtime | SD plugin `sleep.enter` | `/plugins/` `.bin` |
-| Public endpoint | One token-gated HTTPS GET | Same Funnel GET, plus a separate signed action POST |
+| Public endpoint | One token-gated HTTPS GET | The frame and description GETs, plus one signed action POST |
 | Works on any Wi-Fi | Yes | Yes |
-| Device identity | Funnel pull token in plugin config | Pull token for frames; distinct `action_token` for presses |
+| Device identity | Funnel pull token in plugin config | The pull token for every route; an `action_secret` that signs presses and never travels |
 | Hardware tier | Every CrossPoint device | C3 within 64 KB; S3 + PSRAM may run larger apps |
 | Host complexity | `serve` + `funnel` | `serve` + `funnel` |
 | Phase | 0–1 default | 2 live dock |

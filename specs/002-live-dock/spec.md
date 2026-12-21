@@ -11,7 +11,7 @@ See [`docs/decisions.md`](../../docs/decisions.md#interactive-dock-primitives) a
 
 ## Current status
 
-[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. It is built, and it drew all four layouts on a reader on 2026-12-21. How those screens look, and how the app answers a tap, is now the subject of [`003-one-design`](../003-one-design/spec.md). The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
+[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. It is built, and it drew all four layouts on a reader on 2026-12-21. How those screens look, and how the app answers a tap, is now the subject of [`003-one-design`](../003-one-design/spec.md). The action channel and Agent Approvals were built by [`004-agent-approvals`](../004-agent-approvals/spec.md), which answers open questions 5, 6, 8 to 13 for that page and amends FR-008. The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
 
 ## Problem statement
 
@@ -57,6 +57,8 @@ The owner presses a page key or swipes. The reader shows the next pre-rendered f
 4. **Given** any deck frame, **When** the owner presses any key, **Then** the reader posts nothing to the host.
 
 ### User Story 3 — The owner answers an approval (Priority: P1)
+
+*Built by [spec 004](../004-agent-approvals/spec.md), which is the record of what it does. It differs from the scenarios below in three ways: a press takes two taps, the reader shows no change until the host has answered, and a page that is out of date is answered `409`.*
 
 An agent asks for a decision. The reader shows the question with Approve, Diff, and Reject. The owner presses one. The key inverts at once, and the settled state follows.
 
@@ -107,14 +109,14 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 - **FR-005**: The host MUST be able to render a deck of read-only frames for a device, and the device app MUST store that deck locally.
 - **FR-006**: Deck navigation MUST work with no network connection and MUST NOT send any request.
 - **FR-007**: The host MUST render a macropad page from a declared list of keys, each with an `action_id`, a label, and a state, and MUST produce the action map for that page.
-- **FR-008**: Presses MUST use `POST /d/{device_id}/action`, gated by a per-device `action_token` in an `Authorization: Bearer` header. The frame GET MUST stay read-only.
+- **FR-008**: Presses MUST use `POST /d/{device_id}/action`, gated by the device's pull token in an `Authorization: Bearer` header. The frame GET MUST stay read-only. *Amended on 2026-12-21 by [spec 004](../004-agent-approvals/spec.md): this first asked for a separate `action_token`. The signature of FR-009 is what authorizes a press, so the second token was dropped.*
 - **FR-009**: Each press MUST be signed with HMAC-SHA256 under a per-device `action_secret` and MUST carry a strictly increasing counter. The `action_secret` MUST NOT appear in a URL and MUST NOT be sent over the network.
 - **FR-010**: The host MUST reject a press with a bad signature, a reused or lower counter, or an `action_id` that is not on the device’s active page. An undeclared `action_id` MUST return `403`.
 - **FR-011**: Every interactive frame and its action map MUST carry an HMAC-SHA256 tag under the `action_secret`. The device app MUST verify the tag before it enables any key on that page.
 - **FR-012**: The device app MUST show a pressed key as sent at once, and MUST change its state only when the host answers.
 - **FR-013**: The device app MUST show that a press did not settle when the host does not answer within the documented timeout.
 - **FR-014**: Interactive pages MUST render for touch readers and for button-only readers. A button-only page MUST show which physical key triggers each action.
-- **FR-015**: `action_token` and `action_secret` MUST be created, rotated, and revoked from the operator CLI. They MUST NOT be exposed through MCP.
+- **FR-015**: `action_secret` MUST be created, rotated, and revoked from the operator CLI. It MUST NOT be exposed through MCP. *Amended with FR-008: there is no `action_token`.*
 - **FR-016**: An MCP client MUST be able to queue an approval, read its outcome, and declare a macropad page. The exact tools are decided in `plan.md`.
 - **FR-017**: Interactive pages MUST follow the design in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md#two-faces) and [`003-one-design`](../003-one-design/spec.md): ink and paper, at most one card per page, controls low on the panel, and no transport or signing detail on the screen.
 - **FR-018**: The dock MUST run a periodic full refresh on a documented cadence, with a shorter cadence on UC8279-class panels.
@@ -133,7 +135,7 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 - **Page**: One interactive frame with its action map and integrity tag.
 - **Action map**: The `action_id` values valid on a page, with the screen region or physical key for each.
 - **Press**: One signed request with `action_id`, counter, and page identity.
-- **`action_token`**: Per-device bearer token that gates the action route.
+- **`action_token`**: Dropped by spec 004. The pull token gates the action route.
 - **`action_secret`**: Per-device signing key on the reader’s SD card and in host config. Never transmitted.
 
 ## Success criteria
@@ -167,15 +169,15 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 2. Can the dock stay awake, or prevent auto-sleep, while docked? What does that cost in battery on each board?
 3. Can the runtime draw a 4-level gray frame, or only 1-bit? The answer decides whether interactive pages use the four-gray visual language or its 1-bit variant.
 4. Has the runtime landed in a stable CrossPoint release? If not, is the fork fallback needed, and who maintains it?
-5. How is `action_secret` provisioned onto the SD card, and how is it rotated without a window where presses fail?
-6. Where does the press counter persist on the reader, and how does the host recover when a reader is reset?
+5. How is `action_secret` provisioned onto the SD card, and how is it rotated without a window where presses fail? Answered by [spec 004](../004-agent-approvals/spec.md): `inkslate device actions enable` prints it once and the owner puts it on the third line of the app's settings file. Rotation has a window: buttons are off from `rotate` until the new secret is on the card, and the app says `Not verified` meanwhile.
+6. Where does the press counter persist on the reader, and how does the host recover when a reader is reset? Answered by spec 004: nowhere on the reader. The host keeps it and sends it in each signed page, so a reset reader needs no recovery.
 7. How many deck frames fit in each board’s storage and memory budget?
 8. Does HMAC-SHA256 plus the HTTP client fit the 64 KB app budget on ESP32-C3 boards? Measured on 2026-12-21 in a throwaway build, not run: yes. The app with a button, a two-tap confirm, and a signed press asked for 56,240 of 61,440 bytes. The runtime has SHA-256 and a POST with a body. See [spec 003](../003-one-design/spec.md).
-9. Which MCP tools carry approvals and macropad pages? The MVP fixes the MCP surface at five tools, so adding any is a constitution and `AGENTS.md` change.
-10. One `action_secret` signs both host-to-device frame tags and device-to-host presses. The plan must separate the two uses, for example with derived keys or a distinct label in each signed message, so a tag can never be replayed as a press.
-11. A frame tag has no freshness input, so an old, validly tagged approval page could be replayed. The plan must bind each page to something that expires, such as a page counter or a host nonce echoed in the press.
-12. How does the tag travel? A BMP cannot carry it. It needs a response header or a sidecar file, and the runtime must expose that to the app.
-13. The constitution allows Phase 2 one token-gated action route. The deck, the action map, and the next-state frame also need fetching. The plan must say whether those ride on the existing frame GET or need a constitution amendment.
+9. Which MCP tools carry approvals and macropad pages? The MVP fixes the MCP surface at five tools, so adding any is a constitution and `AGENTS.md` change. Answered by spec 004 for approvals: `dock_ask`, `dock_answer`, and `dock_withdraw`. The constitution names no tool list, so only `AGENTS.md` and the MVP spec changed. Macropad pages are still open.
+10. One `action_secret` signs both host-to-device frame tags and device-to-host presses. The plan must separate the two uses, for example with derived keys or a distinct label in each signed message, so a tag can never be replayed as a press. Answered by spec 004: a page's signed text begins `inkslate 3` and a press's begins `press 1`.
+11. A frame tag has no freshness input, so an old, validly tagged approval page could be replayed. The plan must bind each page to something that expires, such as a page counter or a host nonce echoed in the press. Answered by spec 004: each page has an id the press must name, a counter the press must exceed, and an approval has a time limit. A replayed old page can be shown, and a press from it is refused.
+12. How does the tag travel? A BMP cannot carry it. It needs a response header or a sidecar file, and the runtime must expose that to the app. Answered by spec 004 for described screens: the tag is the last line of the description. Pictures are still untagged, and no picture carries a button.
+13. The constitution allows Phase 2 one token-gated action route. The deck, the action map, and the next-state frame also need fetching. The plan must say whether those ride on the existing frame GET or need a constitution amendment. Answered by spec 004 for approvals: the page rides on the screen route, and the answer to a press carries the next page. The deck is still open.
 
 ## Runtime findings (2026-12-21)
 

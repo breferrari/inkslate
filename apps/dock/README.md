@@ -5,8 +5,9 @@ The reader side of [inkslate](../../README.md)'s live dock: a
 [xpui](https://github.com/XPUI-Framework/xpui-framework).
 
 It is outside the host's Cargo workspace, because it builds for RV32IM with
-its own toolchain. The plan is in
-[`specs/002-live-dock/plan.md`](../../specs/002-live-dock/plan.md).
+its own toolchain. The plans are in
+[`specs/002-live-dock/plan.md`](../../specs/002-live-dock/plan.md) and, for buttons,
+[`specs/004-agent-approvals/plan.md`](../../specs/004-agent-approvals/plan.md).
 
 ## Settings
 
@@ -15,17 +16,35 @@ A file named `dock` in the app's folder on the card, `/plugins/inkslate-dock/doc
 ```text
 https://host/d/{device_id}
 {pull_token}
+{action_secret}
 ```
 
-Line 1 is this reader's address on the host, without a trailing path. The app adds `/screen` and `/frame.bmp`. Line 2 is the reader's pull token. Keep the file out of git.
+Line 1 is this reader's address on the host, without a trailing path. The app adds `/screen`, `/frame.bmp`, and `/action`. Line 2 is the reader's pull token. Keep the file out of git.
+
+Line 3 is optional. It is the reader's action secret, 64 hex digits, which turns its buttons on. The host makes it and prints it once:
+
+```bash
+inkslate device actions enable <device_id>
+```
+
+Without it the app works as before and no button takes a tap. `inkslate device actions rotate` replaces the secret, and the buttons stay off until the new one is on the card.
 
 ## What it shows
 
-- The screen the host describes for the reader's current layout, at most 1,024 bytes of [description](../../specs/003-one-design/contracts/screen-description.md).
+- The screen the host describes for the reader's current layout, at most 1,024 bytes of [description](../../specs/003-one-design/contracts/screen-description.md), in [version 3](../../specs/004-agent-approvals/contracts/actions.md).
+- An approval an agent asked for, while one is pending, with `Reject` and `Approve`.
 - When the host has a picture instead, the frame, if it is 1-bit (`--mode mono1`). A picture in grays is not drawn; the sleep screen still shows it.
 - The last screen it read, at once on start, before it asks the host.
 
 A tap, or Confirm, asks the host again.
+
+### Buttons
+
+A reader with an action secret checks the tag on every page the host serves. A page that fails says `Not verified` in the corner, and its buttons are square outlines that take no tap.
+
+A button takes two taps. The first arms it and its label reads `Tap again`. The second sends the press, signed with the secret. Any other tap disarms it. With keys alone, Next and Prev move between buttons and Confirm taps the one in focus. If the host does not take the press, the corner says `Not sent` and the page keeps its buttons.
+
+The reader is not told when an approval is waiting. It finds out when the app is opened or tapped, or when the reader goes to sleep, where the sleep frame says `WAITING`.
 
 ## Tools
 
@@ -85,6 +104,22 @@ dsn run --board x4pro --headless ready wait-quiet:3 shot:open  # no window: step
 
 The card is blank, so the app shows its No Host Set screen until a [settings file](#settings) is on it. Unlike `dsn test`, this draws with the firmware's own fonts and margins.
 
+### Against a host on the same machine
+
+`dsn run` rebuilds the app's folder, so a settings file is staged by calling the emulator directly. The emulated reader reaches the machine it runs on at `10.0.2.2`, and the app accepts a plain `http` address:
+
+```bash
+dsn build
+mkdir -p stage && cp -r build/plugin/inkslate-dock stage/
+printf 'http://10.0.2.2:8788/d/<device_id>\n<pull_token>\n<action_secret>\n' > stage/inkslate-dock/dock
+inkslate serve &
+eink-qemu run <firmware folder> --machine x4pro --wifi --out out \
+  --put stage/inkslate-dock=/plugins --put build/emulator/card/.crosspoint=/ \
+  ready wait-quiet:4 shot:page touch:232,770 wait-quiet:3 touch:232,770 wait-quiet:6 shot:answer
+```
+
+`build/emulator/card/.crosspoint` is there after one `dsn run`. Use a host data directory made for the test (`INKSLATE_DATA_DIR`), keep `stage/` out of git, and stop the host afterwards.
+
 ## Checks
 
 From this folder, before a commit that changes it:
@@ -95,7 +130,15 @@ dsn check
 dsn test
 ```
 
-`dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). See [Tools](#tools).
+`dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). See [Tools](#tools). `dsn check` reads the image already built, so run `dsn build` first.
+
+The pages under `tests/fixtures/net/` were served by a real host. A reader with the test secret in `tests/fixtures/storage/*/app/dock` verifies them, so a page changed by hand needs its tag again: HMAC-SHA256 of every byte before the `tag` line, keyed with the secret's 64 characters as text.
+
+```bash
+head -c -69 screen | openssl dgst -sha256 -hmac <the 64 characters>
+```
+
+That secret is in the repository on purpose, and is used by no host.
 
 ## Build
 
