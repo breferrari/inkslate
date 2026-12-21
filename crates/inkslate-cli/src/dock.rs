@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
-use inkslate_core::{DataDir, FrameMeta};
+use inkslate_core::{DataDir, DeviceId, FrameMeta, PullOutcome};
 use inkslate_render::Layout;
 use inkslate_server::{Dock, ImageRequest, ImageSource, PullConfig, serve_frames};
 
@@ -37,6 +37,49 @@ pub(crate) fn set_image(args: &SetImageArgs, out: &mut impl Write) -> Result<()>
     report(&meta, out)
 }
 
+pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<()> {
+    let status = open()?.status(device)?;
+    let role = if status.is_primary { ", primary" } else { "" };
+    writeln!(
+        out,
+        "{} ({}, panel {}, {}{role})",
+        status.device_id, status.profile_id, status.panel_variant, status.orientation,
+    )?;
+    match &status.frame {
+        Some(frame) => {
+            writeln!(
+                out,
+                "Next sleep shows: {}, {}x{}, hash {}",
+                frame.layout,
+                frame.width,
+                frame.height,
+                short(&frame.hash),
+            )?;
+            writeln!(out, "Rendered: {}", frame.rendered_at)?;
+        }
+        None => writeln!(out, "Next sleep shows: the placeholder. No content is set.")?,
+    }
+    match &status.last_pull {
+        Some(pull) => {
+            let what = match pull.outcome {
+                PullOutcome::Frame => "frame",
+                PullOutcome::Placeholder => "placeholder",
+            };
+            writeln!(out, "Last pull: {}, {what} {}", pull.at, short(&pull.hash))?;
+            let current = status.frame.as_ref().map(|frame| frame.hash.as_str());
+            if current.is_some_and(|hash| hash != pull.hash) {
+                writeln!(out, "The reader has not pulled the current frame yet.")?;
+            }
+        }
+        None => writeln!(out, "Last pull: never")?,
+    }
+    Ok(())
+}
+
+fn short(hash: &str) -> &str {
+    &hash[..SHORT_HASH.min(hash.len())]
+}
+
 fn report(meta: &FrameMeta, out: &mut impl Write) -> Result<()> {
     writeln!(
         out,
@@ -45,7 +88,7 @@ fn report(meta: &FrameMeta, out: &mut impl Write) -> Result<()> {
         meta.device_id,
         meta.width,
         meta.height,
-        &meta.hash[..SHORT_HASH.min(meta.hash.len())],
+        short(&meta.hash),
     )?;
     writeln!(out, "The reader shows it after its next sleep.")?;
     Ok(())

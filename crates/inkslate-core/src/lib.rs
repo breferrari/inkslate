@@ -17,7 +17,7 @@ mod token;
 
 pub use device::{Device, DeviceRegistry, NewDevice, UNKNOWN_PANEL};
 pub use error::{Error, Result};
-pub use frame::FrameMeta;
+pub use frame::{FrameMeta, PullOutcome, PullRecord};
 pub use gray::{EVEN_LEVELS, GrayLevels, reference_levels};
 pub use id::DeviceId;
 pub use orientation::Orientation;

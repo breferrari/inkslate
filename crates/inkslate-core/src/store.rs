@@ -4,7 +4,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::atomic::{self, Access};
-use crate::{DeviceId, Error, FrameMeta, Result};
+use serde::de::DeserializeOwned;
+
+use crate::{DeviceId, Error, FrameMeta, PullRecord, Result};
 
 const ENV_OVERRIDE: &str = "INKSLATE_DATA_DIR";
 const APP_DIR: &str = "inkslate";
@@ -100,15 +102,28 @@ impl DataDir {
     ///
     /// [`Error::Io`] or [`Error::Parse`] when the file exists but cannot be read.
     pub fn read_frame_meta(&self, id: &DeviceId) -> Result<Option<FrameMeta>> {
-        let path = self.frame_meta_file(id);
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(Error::io(path, e)),
-        };
-        serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|e| Error::parse(path.display(), e))
+        read_json(&self.frame_meta_file(id))
+    }
+
+    /// Stores a reader's most recent pull.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the file cannot be written.
+    pub fn write_pull(&self, id: &DeviceId, record: &PullRecord) -> Result<()> {
+        let path = self.pull_file(id);
+        let text =
+            serde_json::to_string_pretty(record).map_err(|e| Error::parse(path.display(), e))?;
+        atomic::write(&path, text.as_bytes(), Access::Default)
+    }
+
+    /// A reader's most recent pull, or `None` when it has never pulled.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] or [`Error::Parse`] when the file exists but cannot be read.
+    pub fn read_pull(&self, id: &DeviceId) -> Result<Option<PullRecord>> {
+        read_json(&self.pull_file(id))
     }
 
     /// Deletes everything stored for a reader. A missing slot is not an error.
@@ -122,6 +137,10 @@ impl DataDir {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(Error::io(slot, e)),
             _ => Ok(()),
         }
+    }
+
+    fn pull_file(&self, id: &DeviceId) -> PathBuf {
+        self.frame_slot(id).join("pull.json")
     }
 
     fn frame_meta_file(&self, id: &DeviceId) -> PathBuf {
@@ -150,6 +169,17 @@ fn locate(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
         dir("XDG_DATA_HOME").or_else(|| dir("HOME").map(|home| home.join(".local").join("share")))
     };
     base.map(|base| base.join(APP_DIR))
+}
+
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(Error::io(path, e)),
+    };
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|e| Error::parse(path.display(), e))
 }
 
 #[cfg(test)]
@@ -235,6 +265,24 @@ mod tests {
         };
         data.write_frame_meta(&meta).unwrap();
         assert_eq!(data.read_frame_meta(&id("desk")).unwrap(), Some(meta));
+    }
+
+    #[test]
+    fn pull_round_trip() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = DataDir::at(temp.path());
+        assert_eq!(data.read_pull(&id("desk")).unwrap(), None);
+
+        let record = PullRecord {
+            at: "2026-12-21T01:53:57Z".into(),
+            outcome: crate::PullOutcome::Placeholder,
+            hash: "cd".repeat(32),
+        };
+        data.write_pull(&id("desk"), &record).unwrap();
+        assert_eq!(data.read_pull(&id("desk")).unwrap(), Some(record));
+
+        data.remove_frame_slot(&id("desk")).unwrap();
+        assert_eq!(data.read_pull(&id("desk")).unwrap(), None);
     }
 
     #[test]

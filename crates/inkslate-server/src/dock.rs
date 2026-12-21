@@ -1,4 +1,7 @@
-use inkslate_core::{DataDir, Device, DeviceId, DeviceRegistry, FrameMeta, ProfileRegistry};
+use inkslate_core::{
+    DataDir, Device, DeviceId, DeviceRegistry, FrameMeta, Orientation, ProfileRegistry,
+    PullOutcome, PullRecord,
+};
 use inkslate_render::{
     Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Picture, Presentation,
     Renderer, Target,
@@ -37,6 +40,25 @@ pub struct ImageRequest {
     pub caption: Option<String>,
     /// Whether to draw the payload-age stamp.
     pub show_stamp: bool,
+}
+
+/// What a reader will show after its next sleep, and when it last pulled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    /// The reader.
+    pub device_id: DeviceId,
+    /// Its hardware model.
+    pub profile_id: String,
+    /// The panel controller it reports.
+    pub panel_variant: String,
+    /// How it sits in its dock.
+    pub orientation: Orientation,
+    /// Whether it is the default for commands that name no reader.
+    pub is_primary: bool,
+    /// The stored frame, or `None` when the reader would get the placeholder.
+    pub frame: Option<FrameMeta>,
+    /// Its most recent authenticated pull.
+    pub last_pull: Option<PullRecord>,
 }
 
 /// A frame as the pull listener serves it.
@@ -173,22 +195,55 @@ impl Dock {
         Ok(meta)
     }
 
+    /// What a reader, or the primary when none is named, will show next and
+    /// when it last pulled.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Core`] for an unknown device or unreadable records.
+    pub fn status(&self, device: Option<&DeviceId>) -> Result<Status> {
+        let devices = self.devices()?;
+        let device = devices.resolve(device)?;
+        Ok(Status {
+            device_id: device.id.clone(),
+            profile_id: device.profile_id.clone(),
+            panel_variant: device.panel_variant.clone(),
+            orientation: device.orientation,
+            is_primary: device.is_primary,
+            frame: self.data.read_frame_meta(&device.id)?,
+            last_pull: self.data.read_pull(&device.id)?,
+        })
+    }
+
     /// The frame for the reader named `device_id`, if `token` is its pull
     /// token. `None` covers both an unknown reader and a wrong token.
+    ///
+    /// The pull is recorded for [`Dock::status`]. A reader still gets its
+    /// frame when that record cannot be written.
     pub(crate) fn pull(&self, device_id: &str, token: &str) -> Result<Option<ServedFrame>> {
         let devices = self.devices()?;
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(None);
         };
-        let (bmp, rendered_at) = match self.data.read_frame(&device.id)? {
+        let (bmp, rendered_at, outcome) = match self.data.read_frame(&device.id)? {
             Some(bmp) => {
                 let meta = self.data.read_frame_meta(&device.id)?;
-                (bmp, meta.map(|meta| meta.rendered_at))
+                (bmp, meta.map(|meta| meta.rendered_at), PullOutcome::Frame)
             }
-            None => (self.renderer.placeholder(&self.target(device)?)?.bmp, None),
+            None => {
+                let frame = self.renderer.placeholder(&self.target(device)?)?;
+                (frame.bmp, None, PullOutcome::Placeholder)
+            }
         };
+        let hash = sha256_hex(&bmp);
+        let record = PullRecord {
+            at: clock::now().utc,
+            outcome,
+            hash: hash.clone(),
+        };
+        let _ = self.data.write_pull(&device.id, &record);
         Ok(Some(ServedFrame {
-            hash: sha256_hex(&bmp),
+            hash,
             bmp,
             device: device.clone(),
             rendered_at,

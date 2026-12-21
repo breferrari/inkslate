@@ -6,7 +6,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
 use http_body_util::BodyExt;
-use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
+use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry, PullOutcome};
 use inkslate_render::{CommandPayload, Layout, UpNext};
 use inkslate_server::{Dock, PullConfig, pull_router};
 use tempfile::TempDir;
@@ -291,4 +291,33 @@ async fn pull_does_not_change_frame() {
     )
     .await;
     assert_eq!(first, second);
+}
+
+#[tokio::test]
+async fn pulls_are_recorded() {
+    let host = Host::new();
+    assert_eq!(host.dock.status(None).unwrap().last_pull, None);
+
+    send(host.router(), request(Method::GET, FRAME, Some("wrong"))).await;
+    assert_eq!(host.dock.status(None).unwrap().last_pull, None);
+
+    send(
+        host.router(),
+        request(Method::GET, FRAME, Some(&host.token)),
+    )
+    .await;
+    let placeholder = host.dock.status(None).unwrap().last_pull.unwrap();
+    assert_eq!(placeholder.outcome, PullOutcome::Placeholder);
+
+    host.set_command();
+    let response = send(
+        host.router(),
+        request(Method::GET, FRAME, Some(&host.token)),
+    )
+    .await;
+    let status = host.dock.status(None).unwrap();
+    let pull = status.last_pull.unwrap();
+    assert_eq!(pull.outcome, PullOutcome::Frame);
+    assert_eq!(pull.hash, header(&response, "x-inkslate-hash"));
+    assert_eq!(pull.hash, status.frame.unwrap().hash);
 }

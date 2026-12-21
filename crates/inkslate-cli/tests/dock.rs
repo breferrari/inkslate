@@ -236,6 +236,49 @@ fn serve_hands_out_frame() {
 }
 
 #[test]
+fn status_follows_the_frame() {
+    let (sandbox, token) = Sandbox::with_desk();
+    let status = |sandbox: &Sandbox| {
+        let output = sandbox.run(&["status"]);
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+
+    let empty = status(&sandbox);
+    assert!(
+        empty.starts_with("desk (xteink-x4-pro, panel ssd1677, portrait, primary)"),
+        "{empty}"
+    );
+    assert!(empty.contains("the placeholder") && empty.contains("Last pull: never"));
+    assert!(!empty.contains(&token));
+
+    assert!(sandbox.set_command(PAYLOAD).status.success());
+    let set = status(&sandbox);
+    assert!(set.contains("Next sleep shows: command, 480x800"), "{set}");
+
+    let server = Server::start(&sandbox);
+    let (code, _) = server.get("/d/desk/frame.bmp", Some(&token));
+    assert_eq!(code, 200);
+    let pulled = status(&sandbox);
+    assert!(pulled.contains(", frame "), "{pulled}");
+    assert!(!pulled.contains("has not pulled"));
+
+    assert!(
+        sandbox
+            .set_command(&PAYLOAD.replace("Release review", "Standup"))
+            .status
+            .success()
+    );
+    assert!(status(&sandbox).contains("has not pulled the current frame yet"));
+    assert!(
+        !sandbox
+            .run(&["status", "--device", "nope"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn serve_reports_taken_port() {
     let (sandbox, _) = Sandbox::with_desk();
     let holder = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();

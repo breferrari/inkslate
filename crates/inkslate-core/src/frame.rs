@@ -30,3 +30,24 @@ pub struct FrameMeta {
     /// Whether the frame carries the payload-age stamp.
     pub show_stamp: bool,
 }
+
+/// What a reader was given on a pull.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PullOutcome {
+    /// The stored frame.
+    Frame,
+    /// The placeholder, because no content had been set.
+    Placeholder,
+}
+
+/// A reader's most recent authenticated pull.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullRecord {
+    /// When it happened, as an RFC 3339 UTC time.
+    pub at: String,
+    /// What the reader was given.
+    pub outcome: PullOutcome,
+    /// SHA-256 of the BMP served, in lowercase hex.
+    pub hash: String,
+}

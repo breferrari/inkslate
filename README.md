@@ -84,6 +84,7 @@ inkslate device add desk --profile xteink-x4-pro   # prints the pull token once
 inkslate set-layout command --payload command.json # or focus, agent_feed, media
 inkslate set-image art.png --presentation captioned # PNG, JPEG, BMP, or WebP
 inkslate serve                                     # frame listener on 127.0.0.1:8788
+inkslate status                                    # what shows next, and the last pull
 ```
 
 The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-payloads). The listener is reachable from outside only through `tailscale funnel`.

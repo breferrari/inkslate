@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use inkslate_core::{Device, DeviceId, NewDevice, Orientation, PullToken};
+use inkslate_core::{Device, DeviceId, NewDevice, PullToken};
 
 use crate::Result;
 use crate::cli::{AddArgs, DeviceCommand};
@@ -39,10 +39,7 @@ fn add(args: AddArgs, host: &Host, out: &mut impl Write) -> Result<()> {
     writeln!(
         out,
         "Registered {} ({}, panel {}, {}).{role}",
-        device.id,
-        device.profile_id,
-        device.panel_variant,
-        orientation_label(device.orientation),
+        device.id, device.profile_id, device.panel_variant, device.orientation,
     )?;
     print_token(&device.pull_token, out)
 }
@@ -82,7 +79,7 @@ fn row(device: &Device) -> [String; 5] {
         device.id.to_string(),
         device.profile_id.clone(),
         device.panel_variant.clone(),
-        orientation_label(device.orientation).to_owned(),
+        device.orientation.to_string(),
         if device.is_primary { "yes" } else { "" }.to_owned(),
     ]
 }
@@ -131,12 +128,4 @@ fn print_token(token: &PullToken, out: &mut impl Write) -> Result<()> {
     writeln!(out, "Pull token: {}", token.expose())?;
     writeln!(out, "{TOKEN_HINT}")?;
     Ok(())
-}
-
-fn orientation_label(orientation: Orientation) -> &'static str {
-    match orientation {
-        Orientation::Portrait => "portrait",
-        Orientation::LandscapeCw => "landscape-cw",
-        Orientation::LandscapeCcw => "landscape-ccw",
-    }
 }

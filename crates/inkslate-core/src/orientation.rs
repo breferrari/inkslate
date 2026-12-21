@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 /// How a reader is mounted in its dock.
@@ -17,5 +19,21 @@ impl Orientation {
     #[must_use]
     pub fn is_landscape(self) -> bool {
         self != Self::Portrait
+    }
+
+    /// The name used in device records and payloads.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Portrait => "portrait",
+            Self::LandscapeCw => "landscape-cw",
+            Self::LandscapeCcw => "landscape-ccw",
+        }
+    }
+}
+
+impl fmt::Display for Orientation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }

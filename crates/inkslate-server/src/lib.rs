@@ -10,7 +10,7 @@ mod error;
 mod media;
 mod pull;
 
-pub use dock::{Dock, ImageRequest};
+pub use dock::{Dock, ImageRequest, Status};
 pub use error::{Error, Result};
 pub use media::{ImageSource, MAX_IMAGE_BYTES};
 pub use pull::{PullConfig, pull_router, serve_frames};

@@ -21,6 +21,12 @@ pub(crate) enum Command {
     SetLayout(SetLayoutArgs),
     /// Show an image on a reader after its next pull.
     SetImage(SetImageArgs),
+    /// Show what a reader will display next and when it last pulled.
+    Status {
+        /// The reader to report on. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
     /// Run the frame pull listener on localhost.
     Serve(ServeArgs),
 }

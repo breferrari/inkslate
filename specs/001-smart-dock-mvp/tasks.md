@@ -98,12 +98,12 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Private control plane for operators and agents, scoped by registered device. Device and token management stay on the CLI.
 
-- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout` and `set-image` are built. `playlist`, `status`, and `list-devices` are not.
+- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout`, `set-image`, and `status` are built, and `device list` is the device listing. `playlist` is not built.
 - [ ] T033 Implement MCP streamable HTTP server with tools `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, using the schemas in `spec.md`. Do not expose device or token mutation tools
 - [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon **Status:** the 10 MB cap and the media-directory check for `file_path` and `artwork_path` are built in the dock. Payloads are not persisted yet.
 - [ ] T033b Implement the host-side playlist scheduler tick. On the configured interval, render the next entry into that device’s frame slot. Reader frame GET does not advance the playlist
 - [ ] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443
-- [ ] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET
+- [x] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET Only authenticated pulls are recorded, so an outside caller cannot make the host write.
 - [ ] T036 [P] Add contract tests for MCP tool schemas, `device_id` defaulting, read-only frame GET, and CLI device commands
 - [ ] T037 Invoke each MCP tool from a tailnet client and confirm the frame store changes as specified
 
