@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
-> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host has the device profiles, the `inkslate device` commands, and the 2-bit BMP encoder. It cannot render or serve a frame yet; the renderer and the frame server come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
+> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host has the device profiles, the `inkslate device` commands, and a renderer that draws the Command layout as a 2-bit BMP at any profile size. It cannot serve a frame yet; the frame server and the other four layouts come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
 
 ## Preview
 
@@ -97,3 +97,5 @@ cargo test --workspace --doc
 ## License
 
 inkslate is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) (`GPL-3.0`, matching CrossPoint Reader).
+
+The bundled Noto Sans fonts are licensed under the SIL Open Font License 1.1. See [`crates/inkslate-render/fonts/OFL.txt`](crates/inkslate-render/fonts/OFL.txt).

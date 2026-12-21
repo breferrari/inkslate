@@ -1,5 +1,23 @@
-//! Rendering for inkslate: layouts, raster, dithering, and frame encoding.
+//! Rendering for inkslate: layouts drawn at a reader's size, reduced to four
+//! gray levels, and encoded as the 2-bit BMP the reader pulls.
+//!
+//! A [`Renderer`] composes [`Content`] on a [`Canvas`]. Interface elements are
+//! drawn in the four native levels and snap to them exactly; only image areas
+//! are dithered. A [`Target`] carries what one reader needs: its layout size,
+//! its sleep-screen size, the rotation between them, and its panel's grays.
 
 mod bmp;
+mod canvas;
+mod error;
+mod font;
+mod frame;
+mod layout;
+mod quantize;
 
 pub use bmp::{BmpError, MAX_FRAME_BYTES, NATIVE_PALETTE, encode_2bit, encoded_len};
+pub use canvas::{Canvas, Rect, Tone};
+pub use error::{Error, Result};
+pub use font::{Align, Fonts, TextStyle, Weight};
+pub use frame::{Frame, Rotation, Target};
+pub use layout::{CommandPayload, Content, Feed, Layout, MAX_FEEDS, Renderer, UpNext};
+pub use quantize::Dither;

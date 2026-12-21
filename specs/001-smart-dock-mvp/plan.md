@@ -9,7 +9,7 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 ## Technical context
 
 **Language/Version**: Rust, one self-contained binary for macOS, Linux, Raspberry Pi, and Windows. Firmware side is declarative JSON on the SD card.  
-**Primary Dependencies**: Tailscale (`serve`, `funnel`); `clap` CLI; `axum` / `tokio` dual-listener HTTP; MCP streamable HTTP; `image`, `tiny-skia`, and `fontdue` or `ab_glyph`; dedicated 2-bit BMP encoder.  
+**Primary Dependencies**: Tailscale (`serve`, `funnel`); `clap` CLI; `axum` / `tokio` dual-listener HTTP; MCP streamable HTTP; `image` and `fontdue` with bundled Noto Sans; dedicated 2-bit BMP encoder.  
 **Storage**: Host filesystem frame store with one slot per registered `Device`, a `DeviceProfile` registry, and a `Device` registry. Device SD: `/sleep.bmp` and `/plugins/inkslate/`.  
 **Testing**: `cargo-nextest`. Host unit tests for profile dimensions, dither/BMP, and token gate; contract tests for Funnel GET; on-device sleep pull.  
 **Target Platform**: macOS, Linux, Raspberry Pi, or Windows host on a tailnet; any CrossPoint Reader stable device, with X4 Pro as the first bring-up profile.  
@@ -26,7 +26,9 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 | --- | --- |
 | CLI | `clap` |
 | Dual-listener HTTP server and MCP | `axum` / `tokio` |
-| Raster, fonts, and image decode | `image`, `tiny-skia`, `fontdue` or `ab_glyph` |
+| Raster | An 8-bit gray canvas in `inkslate-render`. Layouts need only flat fills and text, so no vector library is used |
+| Fonts | `fontdue`, with Noto Sans (Medium, SemiBold, Bold) bundled so every host draws the same frame |
+| Image decode | `image` |
 | Frame encoding | Dedicated 2-bit BMP encoder with native palette `0/85/170/255` |
 
 `T010` scaffolds the Cargo workspace before the device CLI (`T032`) and M2 (`T025`).

@@ -60,13 +60,13 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Produce a valid profile-sized BMP on the host without involving the device.
 
-- [ ] T013 Implement raster/decode to the active profile width and height
-- [ ] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
-- [ ] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
+- [ ] T013 Implement raster/decode to the active profile width and height **Status:** layouts rasterize at the profile size. Image decoding is not built yet.
+- [x] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
+- [x] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
 - [ ] T016 Implement optional `mono1` fast mode
-- [ ] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
+- [x] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
 - [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp)
-- [ ] T019 [P] Add unit tests for two profile sizes, palette mapping, unknown profile rejection, and the 1 MB cap
+- [x] T019 [P] Add unit tests for two profile sizes, palette mapping, unknown profile rejection, and the 1 MB cap
 - [ ] T020 Render a calibration chart BMP for the reference profile and keep it as testdata
 
 **Checkpoint:** Each registered device’s frame path matches that device’s profile size. Golden tests pass for at least two resolutions.

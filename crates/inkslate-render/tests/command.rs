@@ -1,0 +1,204 @@
+//! The Command layout, through the public API, at every starter profile's size.
+
+use inkslate_core::{DeviceId, DeviceRegistry, NewDevice, Orientation, ProfileRegistry, Size};
+use inkslate_render::{
+    CommandPayload, Content, Dither, Error, Feed, Layout, Renderer, Target, UpNext, encoded_len,
+};
+
+const PIXEL_OFFSET: usize = 70;
+
+fn payload() -> CommandPayload {
+    let feed = |name: &str, detail: &str, badge: &str| Feed {
+        name: name.into(),
+        detail: detail.into(),
+        badge: badge.into(),
+    };
+    CommandPayload {
+        up_next: Some(UpNext {
+            title: "Release review".into(),
+            detail: "22:00 · 25 min".into(),
+        }),
+        feeds: vec![
+            feed("inkslate-host", "Frames current", "OK"),
+            feed("ci-runner", "Job 1842 packing", "SYNC"),
+            feed("release-watch", "v0.4.1 published", "LIVE"),
+        ],
+    }
+}
+
+fn content(payload: CommandPayload) -> Content {
+    Content {
+        layout: Layout::Command(payload),
+        stamp: Some("Dec 20 · 14:32".into()),
+    }
+}
+
+fn target(profile_id: &str, orientation: Orientation) -> Target {
+    let profiles = ProfileRegistry::builtin().unwrap();
+    let mut new = NewDevice::new(DeviceId::new("desk").unwrap(), profile_id);
+    new.orientation = orientation;
+    let mut devices = DeviceRegistry::default();
+    let device = devices.add(new, &profiles).unwrap();
+    Target::for_device(device, profiles.get(profile_id).unwrap())
+}
+
+/// Counts of palette indexes 0 to 3 in an encoded frame.
+fn histogram(bmp: &[u8]) -> [usize; 4] {
+    let mut counts = [0; 4];
+    for byte in &bmp[PIXEL_OFFSET..] {
+        for shift in [6, 4, 2, 0] {
+            counts[usize::from(byte >> shift & 3)] += 1;
+        }
+    }
+    counts
+}
+
+fn ink_in(
+    canvas: &inkslate_render::Canvas,
+    x: std::ops::Range<u32>,
+    y: std::ops::Range<u32>,
+) -> usize {
+    y.flat_map(|y| x.clone().map(move |x| (x, y)))
+        .filter(|&(x, y)| canvas.gray_at(x, y).is_some_and(|gray| gray < 128))
+        .count()
+}
+
+#[test]
+fn every_profile_both_orientations() {
+    let renderer = Renderer::new().unwrap();
+    let profiles = ProfileRegistry::builtin().unwrap();
+    for profile in profiles.iter() {
+        for orientation in [
+            Orientation::Portrait,
+            Orientation::LandscapeCw,
+            Orientation::LandscapeCcw,
+        ] {
+            let target = target(&profile.id, orientation);
+            let frame = renderer
+                .render(&content(payload()), &target, Dither::Ordered)
+                .unwrap();
+            let served = profile.sleep_screen_size;
+            assert_eq!(frame.size, served, "{}", profile.id);
+            assert_eq!(frame.bmp.len(), encoded_len(served.width, served.height));
+
+            let [ink, dark, light, paper] = histogram(&frame.bmp);
+            assert!(paper > ink && ink > 0, "{} {orientation:?}", profile.id);
+            assert!(dark > 0 && light > 0, "{} {orientation:?}", profile.id);
+        }
+    }
+}
+
+#[test]
+fn portrait_regions() {
+    let renderer = Renderer::new().unwrap();
+    let canvas = renderer
+        .compose(&content(payload()), Size::new(480, 800))
+        .unwrap();
+
+    assert!(ink_in(&canvas, 18..140, 14..36) > 200, "title");
+    assert_eq!(
+        ink_in(&canvas, 0..480, 48..51),
+        480 * 3,
+        "rule under the title"
+    );
+    assert!(ink_in(&canvas, 20..460, 110..162) > 2000, "headline");
+    assert!(ink_in(&canvas, 380..460, 240..760) > 3000, "badges");
+    assert!(ink_in(&canvas, 20..200, 760..785) > 100, "stamp");
+    assert_eq!(ink_in(&canvas, 0..480, 790..800), 0, "bottom margin");
+}
+
+#[test]
+fn landscape_columns() {
+    let renderer = Renderer::new().unwrap();
+    let canvas = renderer
+        .compose(&content(payload()), Size::new(800, 480))
+        .unwrap();
+
+    assert!(
+        ink_in(&canvas, 20..360, 180..300) > 2000,
+        "headline in the left column"
+    );
+    assert!(
+        ink_in(&canvas, 390..780, 60..470) > 5000,
+        "rows in the right column"
+    );
+    assert_eq!(canvas.gray_at(368, 240), Some(170), "column divider");
+}
+
+#[test]
+fn stamp_is_optional() {
+    let renderer = Renderer::new().unwrap();
+    let mut content = content(payload());
+    content.stamp = None;
+    let canvas = renderer.compose(&content, Size::new(480, 800)).unwrap();
+    assert_eq!(ink_in(&canvas, 0..480, 755..800), 0);
+}
+
+#[test]
+fn long_text_stays_inside() {
+    let renderer = Renderer::new().unwrap();
+    let mut payload = payload();
+    payload.up_next = Some(UpNext {
+        title: "Quarterly planning review with the whole platform organisation".into(),
+        detail: "22:00 · 25 min · a very long room name that cannot possibly fit here".into(),
+    });
+    payload.feeds[0].name = "a-feed-name-much-longer-than-the-row-can-hold-at-this-size".into();
+    payload.feeds[0].detail =
+        "A detail line that runs on well past the right edge of the frame".into();
+
+    for size in [Size::new(480, 800), Size::new(800, 480)] {
+        let canvas = renderer.compose(&content(payload.clone()), size).unwrap();
+        let margin = size.width - 12..size.width;
+        assert_eq!(ink_in(&canvas, margin, 60..size.height), 0, "{size}");
+    }
+}
+
+#[test]
+fn empty_payload_renders() {
+    let renderer = Renderer::new().unwrap();
+    let canvas = renderer
+        .compose(&content(CommandPayload::default()), Size::new(480, 800))
+        .unwrap();
+    assert!(ink_in(&canvas, 18..140, 14..36) > 200);
+    assert_eq!(ink_in(&canvas, 0..480, 60..750), 0);
+}
+
+#[test]
+fn four_feeds_rejected() {
+    let renderer = Renderer::new().unwrap();
+    let mut payload = payload();
+    payload.feeds.push(payload.feeds[0].clone());
+    let result = renderer.compose(&content(payload), Size::new(480, 800));
+    assert!(matches!(result, Err(Error::Payload(_))));
+}
+
+#[test]
+fn payload_json_shape() {
+    let json = r#"{
+        "layout": "command",
+        "payload": {
+            "up_next": { "title": "Release review", "detail": "22:00 · 25 min" },
+            "feeds": [{ "name": "ci-runner", "detail": "main green", "badge": "OK" }]
+        }
+    }"#;
+    let layout: Layout = serde_json::from_str(json).unwrap();
+    let Layout::Command(payload) = layout;
+    assert_eq!(payload.up_next.unwrap().title, "Release review");
+    assert_eq!(payload.feeds[0].badge, "OK");
+
+    let unknown = r#"{ "layout": "command", "payload": { "clock": "21:42" } }"#;
+    assert!(serde_json::from_str::<Layout>(unknown).is_err());
+}
+
+#[test]
+fn rendering_is_deterministic() {
+    let renderer = Renderer::new().unwrap();
+    let target = target("xteink-x4-pro", Orientation::Portrait);
+    let first = renderer
+        .render(&content(payload()), &target, Dither::Ordered)
+        .unwrap();
+    let second = renderer
+        .render(&content(payload()), &target, Dither::Ordered)
+        .unwrap();
+    assert_eq!(first, second);
+}

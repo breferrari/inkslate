@@ -1,0 +1,82 @@
+mod command;
+mod painter;
+mod parts;
+
+use inkslate_core::Size;
+use serde::{Deserialize, Serialize};
+
+use crate::{Canvas, Dither, Fonts, Frame, Result, Target};
+use painter::Painter;
+
+pub use command::{CommandPayload, Feed, MAX_FEEDS, UpNext};
+
+/// A layout and the content it shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "layout", content = "payload", rename_all = "snake_case")]
+pub enum Layout {
+    /// The operator's glance screen.
+    Command(CommandPayload),
+}
+
+impl Layout {
+    fn validate(&self) -> Result<()> {
+        match self {
+            Self::Command(payload) => payload.validate(),
+        }
+    }
+}
+
+/// One frame's worth of content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Content {
+    /// The layout and its payload.
+    pub layout: Layout,
+    /// The payload-age stamp, already formatted, or `None` to leave it off.
+    pub stamp: Option<String>,
+}
+
+/// Turns content into frames. Holds the parsed fonts, so make one and reuse it.
+#[derive(Debug)]
+pub struct Renderer {
+    fonts: Fonts,
+}
+
+impl Renderer {
+    /// A renderer with the bundled fonts loaded.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Font`] if a bundled font cannot be parsed.
+    pub fn new() -> Result<Self> {
+        Ok(Self {
+            fonts: Fonts::load()?,
+        })
+    }
+
+    /// Draws content at a layout size, before any reduction to four levels.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Payload`] when the content breaks its layout's limits.
+    pub fn compose(&self, content: &Content, size: Size) -> Result<Canvas> {
+        content.layout.validate()?;
+        let mut canvas = Canvas::new(size);
+        let mut painter = Painter::new(&mut canvas, &self.fonts);
+        let stamp = content.stamp.as_deref();
+        match &content.layout {
+            Layout::Command(payload) => command::draw(&mut painter, payload, stamp),
+        }
+        Ok(canvas)
+    }
+
+    /// Composes content for a reader and encodes the frame it will pull.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Payload`] for invalid content, and
+    /// [`crate::Error::Encode`] when the frame cannot be written.
+    pub fn render(&self, content: &Content, target: &Target, dither: Dither) -> Result<Frame> {
+        let canvas = self.compose(content, target.layout_size)?;
+        Frame::from_canvas(&canvas, target, dither)
+    }
+}
