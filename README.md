@@ -6,29 +6,30 @@
 
 ## Preview
 
-These frames are 1:1 captures from the e-ink simulator. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html) in your browser.
+These screens are 1:1 captures from the e-ink simulator. They show the proposed design for both faces of the dock; the host and the reader app do not draw it yet. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
+
+While the reader sleeps, it shows a frame the host rendered:
 
 <p>
-<img src="docs/mockup/previews/command-portrait.png" width="19%" alt="Command snapshot on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/command-portrait.png" width="19%" alt="Command sleep frame on a 480×800 e-ink panel">
 <img src="docs/mockup/previews/art-alps.png" width="19%" alt="AI Art alpine ridge on a 480×800 e-ink panel">
-<img src="docs/mockup/previews/focus-portrait.png" width="19%" alt="Focus snapshot on a 480×800 e-ink panel">
-<img src="docs/mockup/previews/agent-feed-portrait.png" width="19%" alt="Agent Feed snapshot on a 480×800 e-ink panel">
-<img src="docs/mockup/previews/media-snapshot.png" width="19%" alt="Now Playing snapshot on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/focus-portrait.png" width="19%" alt="Focus sleep frame on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/agent-feed-portrait.png" width="19%" alt="Agent Feed sleep frame on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/media-snapshot.png" width="19%" alt="Last Played sleep frame on a 480×800 e-ink panel">
 </p>
 
 Left to right: [Command](docs/ui-ux-mockup.md#command), [AI Art](docs/ui-ux-mockup.md#ai-art), [Focus](docs/ui-ux-mockup.md#focus), [Agent Feed](docs/ui-ux-mockup.md#agent-feed), and [Now Playing](docs/ui-ux-mockup.md#now-playing).
 
-These previews are Phase 1 sleep snapshots, stamped `MMM DD · HH:MM`.
-
-Phase 2 keeps the host renderer and adds a local frame deck plus a signed macropad. Agent Approvals is the first interactive page.
+While it is awake, the dock app draws the same design on the reader and takes input:
 
 <p>
-<img src="docs/mockup/previews/agent-approval.png" width="24%" alt="Agent approval page on a 480×800 e-ink panel">
-<img src="docs/mockup/previews/macropad.png" width="24%" alt="Macropad key grid on a 480×800 e-ink panel">
-<img src="docs/mockup/previews/frame-deck.png" width="24%" alt="Local frame deck on a 480×800 e-ink panel">
+<img src="docs/mockup/previews/media-interactive.png" width="24%" alt="Now Playing in the dock app, with transport buttons">
+<img src="docs/mockup/previews/agent-approval.png" width="24%" alt="Agent approval page in the dock app">
+<img src="docs/mockup/previews/macropad.png" width="24%" alt="Macropad key grid in the dock app">
+<img src="docs/mockup/previews/frame-deck.png" width="24%" alt="Frame deck in the dock app">
 </p>
 
-Left to right: [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck).
+Left to right: [Now Playing](docs/ui-ux-mockup.md#now-playing), [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck). Their buttons need signed actions, which are not built.
 
 ## How it works
 

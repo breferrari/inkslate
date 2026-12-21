@@ -120,7 +120,7 @@
     body.capture .meta,
     body.capture .note { display: none; }
     body.capture .app { display: block; min-height: 0; }
-    body.capture .stage { padding: 0; }
+    body.capture .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
     body.capture .device { padding: 0; border: 0; background: transparent; }
   </style>
 </head>
@@ -128,7 +128,7 @@
   <div class="app">
     <aside class="controls">
       <h1>inkslate</h1>
-      <p class="lede">Interactive e-ink simulator. Frames are drawn at panel resolution. Interface elements use the four native gray levels; images are ordered-dithered to the selected palette. This page can preview live layout language, including a clock and a countdown. Phase 0–1 device frames are sleep snapshots stamped MMM DD · HH:MM, with no live seconds and no live countdown. Turn on Phase 1 snapshot to preview that delivery.</p>
+      <p class="lede">Interactive e-ink simulator, drawn at panel resolution. One design, two renderers. The dock app draws it live on the reader with the reader's own toolkit: fixed faces, ink and paper, shapes, and seven-segment digits. The sleep frame is the host's still of the same screen, shown while the reader sleeps. In the dock app, tap a control to act and tap anywhere else to ask the host again.</p>
 
       <fieldset>
         <legend>Device</legend>
@@ -141,6 +141,26 @@
             <button type="button" data-orient="portrait">Portrait</button>
             <button type="button" data-orient="landscape">Landscape</button>
           </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Drawn by</legend>
+        <div class="stack">
+          <div class="row">
+            <button type="button" data-renderer="dock">Dock app</button>
+            <button type="button" data-renderer="host">Sleep frame</button>
+          </div>
+          <div class="row" id="dock-options">
+            <button type="button" data-title="body">Title face as body</button>
+            <button type="button" data-title="large">Title face large</button>
+          </div>
+          <label id="dock-dark-label">
+            <input type="checkbox" id="dock-dark"> Reader dark mode
+          </label>
+          <label id="dock-away-label">
+            <input type="checkbox" id="dock-away"> Host away
+          </label>
         </div>
       </fieldset>
 
@@ -167,13 +187,6 @@
         </div>
         <label class="check" style="margin-top:8px">
           <input type="checkbox" id="gallery"> Gallery mode (no caption)
-        </label>
-      </fieldset>
-
-      <fieldset>
-        <legend>Delivery</legend>
-        <label class="check">
-          <input type="checkbox" id="snapshot"> Phase 1 snapshot (MMM DD · HH:MM)
         </label>
       </fieldset>
 
@@ -212,7 +225,7 @@
       <div class="device">
         <canvas id="panel-canvas" width="480" height="800"></canvas>
       </div>
-      <p class="note">Open this file directly or serve the folder. The canvas is the panel. Interface elements use the four native gray levels directly; only images are dithered with Bayer 4×4. UC8279 uses darker mid-tones and needs a tighter full-refresh cadence.</p>
+      <p class="note">Open this file directly or serve the folder. The canvas is the panel. The interface is ink and paper. Only pictures are dithered: to 1 bit in the dock app, and to the selected panel's levels in the sleep frame.</p>
     </main>
   </div>
 
@@ -278,7 +291,16 @@
       ],
       panel: "SSD1677",
       tint: "off",
-      input: "touch"
+      input: "touch",
+      renderer: "dock",
+      title: "body",
+      dockDark: false,
+      dockNote: "",
+      dockChecked: "13:42",
+      dockAway: false,
+      dockFailed: false,
+      dockPending: "",
+      armed: false
     };
 
     function applyQuery() {
@@ -289,7 +311,9 @@
         art: ["alps", "bauhaus", "topo"],
         panel: ["SSD1677", "UC8279", "UC8179", "FAST"],
         tint: ["off", "warm", "cool"],
-        input: ["touch", "buttons"]
+        input: ["touch", "buttons"],
+        renderer: ["host", "dock"],
+        title: ["body", "large"]
       };
       Object.keys(allowed).forEach((key) => {
         const value = params.get(key);
@@ -297,6 +321,10 @@
       });
       if (params.get("gallery") === "1") state.gallery = true;
       if (params.get("snapshot") === "1") state.snapshot = true;
+      if (params.get("dark") === "1") state.dockDark = true;
+      if (params.get("away") === "1") { state.dockAway = true; state.dockFailed = true; }
+      if (params.get("armed") === "1") state.armed = true;
+      if (params.get("pending")) state.dockPending = params.get("pending");
       if (params.get("capture") === "1") document.body.classList.add("capture");
     }
 
@@ -325,12 +353,18 @@
       document.getElementById("profile").value = state.profile;
       document.getElementById("panel").value = state.panel;
       document.getElementById("gallery").checked = state.gallery;
-      document.getElementById("snapshot").checked = state.snapshot;
       setPressed("[data-orient]", "data-orient", state.orientation);
       setPressed("[data-mode]", "data-mode", state.mode);
       setPressed("[data-art]", "data-art", state.mode === "art" ? state.art : "");
       setPressed("[data-tint]", "data-tint", state.tint);
       setPressed("[data-input]", "data-input", state.input);
+      setPressed("[data-renderer]", "data-renderer", state.renderer);
+      setPressed("[data-title]", "data-title", state.title);
+      document.getElementById("dock-dark").checked = state.dockDark;
+      const dock = state.renderer === "dock";
+      document.getElementById("dock-dark-label").hidden = !dock;
+      document.getElementById("dock-away-label").hidden = !dock;
+      document.getElementById("dock-away").checked = state.dockAway;
     }
 
     // UI is drawn in the four native levels so flat areas stay flat on the panel.
@@ -351,163 +385,6 @@
       c.textAlign = align || "left";
       c.textBaseline = "alphabetic";
       c.fillText(str, x, y);
-    }
-
-    // Largest size at or below px that fits maxWidth.
-    function fit(c, str, maxWidth, weight, px, s) {
-      let size = px;
-      c.font = f(weight, size, s);
-      while (size > 20 && c.measureText(str).width > maxWidth) {
-        size -= 2;
-        c.font = f(weight, size, s);
-      }
-      return f(weight, size, s);
-    }
-
-    function lines(c, str, maxWidth, font) {
-      c.font = font;
-      const out = [];
-      let line = "";
-      for (const word of str.split(" ")) {
-        const test = line ? line + " " + word : word;
-        if (c.measureText(test).width > maxWidth && line) {
-          out.push(line);
-          line = word;
-        } else {
-          line = test;
-        }
-      }
-      if (line) out.push(line);
-      return out;
-    }
-
-    function wrap(c, str, x, y, maxWidth, lineHeight, font, color, maxLines) {
-      let rows = lines(c, str, maxWidth, font);
-      if (maxLines && rows.length > maxLines) rows = rows.slice(0, maxLines);
-      rows.forEach((row, i) => text(c, row, x, y + i * lineHeight, font, "left", color));
-      return y + (rows.length - 1) * lineHeight;
-    }
-
-    // Highlight fill. On 1-bit panels the light level does not exist, so outline instead.
-    function panelFill(c, x, y, w, h) {
-      c.fillStyle = light();
-      c.fillRect(x, y, w, h);
-      if (state.panel === "FAST") {
-        c.strokeStyle = ink();
-        c.lineWidth = 2;
-        c.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      }
-    }
-
-    function badge(c, label, right, y, s) {
-      const font = f(700, 18, s);
-      c.font = font;
-      const bw = Math.ceil(c.measureText(label).width) + Math.round(22 * s);
-      const bh = Math.round(34 * s);
-      c.fillStyle = ink();
-      c.fillRect(right - bw, y, bw, bh);
-      text(c, label, right - bw / 2, y + Math.round(24 * s), font, "center", paper());
-    }
-
-    function hintBar(c, w, h, s) {
-      if (state.snapshot) return h;
-      const barH = Math.round(46 * s);
-      const y = h - barH;
-      c.fillStyle = ink();
-      c.fillRect(0, y, w, 3);
-      const font = f(700, 18, s);
-      if (state.input === "buttons") {
-        text(c, "◀ PREV", Math.round(18 * s), y + Math.round(31 * s), font);
-        text(c, "MODE", w / 2, y + Math.round(31 * s), font, "center");
-        text(c, "NEXT ▶", w - Math.round(18 * s), y + Math.round(31 * s), font, "right");
-      } else {
-        text(c, "TAP MODE  ·  SWIPE FRAMES", w / 2, y + Math.round(31 * s), font, "center");
-      }
-      return y;
-    }
-
-    // Status bar carries only what the owner needs: the screen name and the battery.
-    function statusBar(c, w, s, title) {
-      const band = Math.round(48 * s);
-      text(c, title, Math.round(18 * s), Math.round(33 * s), f(700, 20, s));
-      const right = w - Math.round(18 * s);
-      const barW = Math.round(7 * s), barH = Math.round(16 * s), barGap = Math.round(3 * s);
-      const barTop = Math.round(33 * s) - barH + 1;
-      for (let i = 0; i < 4; i++) {
-        const bx = right - (4 - i) * barW - (3 - i) * barGap;
-        c.fillStyle = ink();
-        if (i < 3) c.fillRect(bx, barTop, barW, barH);
-        else { c.lineWidth = Math.max(1, Math.round(1.5 * s)); c.strokeStyle = ink(); c.strokeRect(bx + 0.5, barTop + 0.5, barW - 1, barH - 1); }
-      }
-      c.fillStyle = ink();
-      c.fillRect(0, band, w, 3);
-      return band + 3;
-    }
-
-    function stamp(c, w, h, s, x) {
-      text(c, "Dec 20 · 14:32", x === undefined ? Math.round(20 * s) : x, h - Math.round(20 * s), f(600, 20, s), "left", dark());
-    }
-
-    function feedRows(c, x, y, w, total, s) {
-      const rowH = total / FEEDS.length;
-      FEEDS.forEach((feed, i) => {
-        const top = y + i * rowH;
-        const midY = top + rowH / 2;
-        c.fillStyle = rule();
-        c.fillRect(x, Math.round(top), w, 2);
-        text(c, feed.name, x, midY - Math.round(2 * s), f(700, 26, s));
-        text(c, feed.detail, x, midY + Math.round(28 * s), f(500, 20, s), "left", dark());
-        badge(c, feed.badge, x + w, midY - Math.round(28 * s), s);
-      });
-    }
-
-    function drawCommand(c, w, h, s) {
-      const top = statusBar(c, w, s, "COMMAND");
-      const bottom = hintBar(c, w, h, s);
-      const pad = Math.round(20 * s);
-      const landscape = w > h;
-      const R = (n) => Math.round(n * s);
-
-      if (landscape) {
-        const colW = Math.round(w * 0.46);
-        const innerW = colW - pad * 2;
-        if (state.snapshot) {
-          const y0 = top + Math.round((h - R(60) - top - R(120)) / 2);
-          text(c, "UP NEXT", pad, y0 + R(16), f(700, 16, s), "left", dark());
-          text(c, "Release review", pad, y0 + R(76), fit(c, "Release review", innerW, 700, 48, s));
-          text(c, "22:00 · 25 min", pad, y0 + R(120), f(600, 28, s));
-          stamp(c, w, h, s, pad);
-        } else {
-          text(c, "21:42", pad, top + R(112), fit(c, "21:42", innerW, 700, 108, s));
-          text(c, "SUN 20 DEC  ·  4°C CLEAR", pad, top + R(148), f(600, 20, s), "left", dark());
-          text(c, "UP NEXT", pad, top + R(206), f(700, 16, s), "left", dark());
-          text(c, "Release review", pad, top + R(246), f(700, 32, s));
-          text(c, "22:00 · 25 min", pad, top + R(278), f(600, 22, s));
-        }
-        c.fillStyle = rule();
-        c.fillRect(colW, top + R(16), 2, bottom - top - R(32));
-        feedRows(c, colW + pad, top + R(8), w - colW - pad * 2, bottom - top - R(16), s);
-        return;
-      }
-
-      if (state.snapshot) {
-        text(c, "UP NEXT", pad, top + R(46), f(700, 16, s), "left", dark());
-        text(c, "Release review", pad, top + R(108), fit(c, "Release review", w - pad * 2, 700, 54, s));
-        text(c, "22:00 · 25 min", pad, top + R(154), f(600, 30, s));
-        feedRows(c, pad, top + R(190), w - pad * 2, h - R(60) - (top + R(190)), s);
-        stamp(c, w, h, s);
-        return;
-      }
-
-      text(c, "21:42", pad, top + R(122), f(700, 124, s));
-      text(c, "SUN 20 DEC  ·  4°C CLEAR", pad, top + R(160), f(600, 22, s), "left", dark());
-      const cardY = top + R(184);
-      const cardH = R(132);
-      panelFill(c, 0, cardY, w, cardH);
-      text(c, "UP NEXT", pad, cardY + R(34), f(700, 16, s));
-      text(c, "Release review", pad, cardY + R(80), f(700, 38, s));
-      text(c, "22:00 · 25 min", pad, cardY + R(114), f(600, 24, s));
-      feedRows(c, pad, cardY + cardH + R(8), w - pad * 2, bottom - (cardY + cardH + R(8)), s);
     }
 
     function drawAlps(c, w, h) {
@@ -578,136 +455,6 @@
       }
     }
 
-    function drawArt(c, w, h, s) {
-      if (state.art === "bauhaus") drawBauhaus(c, w, h);
-      else if (state.art === "topo") drawTopo(c, w, h);
-      else drawAlps(c, w, h);
-
-      const capH = state.gallery ? 0 : Math.round(54 * s);
-      imageRegions.push({ x: 0, y: 0, w: w, h: h - capH });
-      if (!state.gallery) {
-        c.fillStyle = paper();
-        c.fillRect(0, h - capH, w, capH);
-        c.fillStyle = ink();
-        c.fillRect(0, h - capH, w, 3);
-        const names = { alps: "Alpine ridge", bauhaus: "Bauhaus study", topo: "Topographic contours" };
-        text(c, names[state.art], Math.round(18 * s), h - Math.round(19 * s), f(700, 22, s));
-      }
-    }
-
-    function drawFocus(c, w, h, s) {
-      const top = statusBar(c, w, s, "FOCUS");
-      const bottom = hintBar(c, w, h, s);
-      const pad = Math.round(24 * s);
-      const landscape = w > h;
-      const timer = "18:24";
-      const task = "Draft dither notes";
-      const R = (n) => Math.round(n * s);
-
-      if (state.snapshot) {
-        const titleFont = f(700, 56, s);
-        const rows = lines(c, task, w - pad * 2, titleFont);
-        const lh = R(64);
-        const sq = R(36);
-        const blockH = R(16) + R(30) + rows.length * lh + R(24) + sq + R(52);
-        const areaBottom = h - R(60);
-        let y = top + Math.max(R(20), Math.round((areaBottom - top - blockH) / 2));
-        text(c, "FOCUS SESSION", pad, y + R(16), f(700, 16, s), "left", dark());
-        y += R(16) + R(30);
-        rows.forEach((row, i) => text(c, row, pad, y + R(46) + i * lh, titleFont));
-        y += rows.length * lh + R(24);
-        for (let i = 0; i < 4; i++) {
-          const x = pad + i * (sq + R(12));
-          c.fillStyle = ink();
-          if (i < 2) c.fillRect(x, y, sq, sq);
-          else { c.lineWidth = R(3); c.strokeStyle = ink(); c.strokeRect(x + R(1.5), y + R(1.5), sq - R(3), sq - R(3)); }
-        }
-        text(c, "2 of 4", pad + 4 * (sq + R(12)) + R(8), y + R(28), f(700, 28, s));
-        text(c, "Next: panel calibration notes", pad, y + sq + R(46), f(500, 22, s), "left", dark());
-        stamp(c, w, h, s, pad);
-        return;
-      }
-
-      if (!landscape) {
-        const midY = Math.round((top + bottom) / 2) - R(30);
-        text(c, "SESSION 2 OF 4", w / 2, midY - R(140), f(700, 18, s), "center", dark());
-        text(c, timer, w / 2, midY + R(20), fit(c, timer, w - pad * 2, 700, 156, s), "center");
-        text(c, task, w / 2, midY + R(80), f(700, 32, s), "center");
-        const barY = midY + R(112);
-        const barW = w - pad * 2;
-        const barH = R(28);
-        c.fillStyle = light();
-        c.fillRect(pad, barY, barW, barH);
-        c.strokeStyle = ink();
-        c.lineWidth = 2.5;
-        c.strokeRect(pad, barY, barW, barH);
-        c.fillStyle = ink();
-        c.fillRect(pad, barY, barW * 0.54, barH);
-        text(c, "PAUSE", pad, bottom - R(26), f(700, 20, s));
-        text(c, "DONE", w - pad, bottom - R(26), f(700, 20, s), "right");
-      } else {
-        const colW = Math.round(w * 0.52);
-        text(c, "SESSION 2 OF 4", pad, top + R(52), f(700, 18, s), "left", dark());
-        text(c, timer, pad, top + R(210), fit(c, timer, colW - pad * 2, 700, 150, s));
-        const rightX = colW + R(8);
-        const rightW = w - rightX - pad;
-        text(c, "CURRENT TASK", rightX, top + R(92), f(700, 16, s), "left", dark());
-        const lastY = wrap(c, task, rightX, top + R(138), rightW, R(42), f(700, 34, s));
-        const barY = lastY + R(30);
-        c.fillStyle = light();
-        c.fillRect(rightX, barY, rightW, R(26));
-        c.strokeStyle = ink();
-        c.lineWidth = 2.5;
-        c.strokeRect(rightX, barY, rightW, R(26));
-        c.fillStyle = ink();
-        c.fillRect(rightX, barY, rightW * 0.54, R(26));
-        text(c, "PAUSE", rightX, bottom - R(26), f(700, 20, s));
-        text(c, "DONE", w - pad, bottom - R(26), f(700, 20, s), "right");
-      }
-    }
-
-    function feedCard(c, card, x, y, w, hh, s, highlight, bodyPx) {
-      const inset = Math.round(16 * s);
-      if (highlight) panelFill(c, x, y, w, hh);
-      text(c, card.sender, x + inset, y + Math.round(40 * s), f(700, 24, s));
-      text(c, card.time, x + w - inset, y + Math.round(40 * s), f(600, 20, s), "right", highlight ? ink() : dark());
-      const lh = Math.round(bodyPx * 1.35 * s);
-      const firstY = y + Math.round(40 * s) + Math.round(bodyPx * 1.6 * s);
-      const maxLines = Math.max(1, Math.floor((y + hh - inset - firstY) / lh) + 1);
-      wrap(c, card.summary.replace("\n", " "), x + inset, firstY, w - inset * 2, lh, f(500, bodyPx, s), ink(), maxLines);
-    }
-
-    function drawFeed(c, w, h, s) {
-      const top = statusBar(c, w, s, "AGENT FEED");
-      const bottom = state.snapshot ? h - Math.round(56 * s) : hintBar(c, w, h, s);
-      const landscape = w > h;
-      const y0 = top;
-      const area = bottom - y0;
-
-      if (!landscape) {
-        const cardH = area / CARDS.length;
-        CARDS.forEach((card, i) => {
-          const y = Math.round(y0 + i * cardH);
-          feedCard(c, card, 0, y, w, Math.round(cardH), s, i === 0, 26);
-          if (i > 1) { c.fillStyle = rule(); c.fillRect(Math.round(16 * s), y, w - Math.round(32 * s), 2); }
-        });
-      } else {
-        const leftW = Math.round(w * 0.5);
-        feedCard(c, CARDS[0], 0, y0, leftW, area, s, true, 26);
-        const cardH = area / 2;
-        CARDS.slice(1).forEach((card, i) => {
-          const y = Math.round(y0 + i * cardH);
-          feedCard(c, card, leftW, y, w - leftW, Math.round(cardH), s, false, 20);
-          if (i > 0) { c.fillStyle = rule(); c.fillRect(leftW + Math.round(16 * s), y, w - leftW - Math.round(32 * s), 2); }
-        });
-      }
-      if (state.snapshot) {
-        c.fillStyle = rule();
-        c.fillRect(0, bottom, w, 2);
-        stamp(c, w, h, s);
-      }
-    }
-
     const TRACKS = [
       { title: "Night Ferry", artist: "Harbor Line", album: "Low Tide", source: "Apple Music", progress: 0.39 },
       { title: "Paper Radio", artist: "North Desk", album: "Static Garden", source: "Spotify", progress: 0.62 }
@@ -738,300 +485,10 @@
       imageRegions.push({ x: x, y: y, w: size, h: size });
     }
 
-    function drawMedia(c, w, h, s) {
-      const top = statusBar(c, w, s, state.snapshot ? "LAST PLAYED" : "NOW PLAYING");
-      const bottom = hintBar(c, w, h, s);
-      const pad = Math.round(24 * s);
-      const landscape = w > h;
-      const R = (n) => Math.round(n * s);
-      const track = TRACKS[state.mediaIndex % TRACKS.length];
-      const live = !state.snapshot;
-      const stripH = live ? R(60) : 0;
-      const areaTop = top;
-      const areaBottom = live ? bottom - stripH : h - R(56);
-      const area = areaBottom - areaTop;
-      const textH = R(20) + R(30) + R(50) + R(36) + R(32) + (live ? R(66) : R(8));
-
-      function source(x, y, align) {
-        const label = track.source.toUpperCase();
-        const font = f(700, 16, s);
-        c.font = font;
-        const bw = Math.ceil(c.measureText(label).width) + R(20);
-        const bx = align === "center" ? Math.round(x - bw / 2) : x;
-        c.fillStyle = ink();
-        c.fillRect(bx, y, bw, R(30));
-        text(c, label, bx + bw / 2, y + R(21), font, "center", paper());
-      }
-
-      function meta(x, y, maxW, align) {
-        text(c, track.title, x, y + R(50), fit(c, track.title, maxW, 700, 40, s), align);
-        text(c, track.artist, x, y + R(86), f(600, 26, s), align);
-        text(c, track.album, x, y + R(118), f(500, 22, s), align, dark());
-        if (live) {
-          const bx = align === "center" ? pad : x;
-          const barY = y + R(138);
-          c.strokeStyle = ink();
-          c.lineWidth = 2.5;
-          c.strokeRect(bx, barY, maxW, R(18));
-          c.fillStyle = ink();
-          c.fillRect(bx, barY, maxW * track.progress, R(18));
-        }
-      }
-
-      if (!landscape) {
-        const art = Math.round(Math.min(w - pad * 2, area - textH - R(32)));
-        const blockH = art + textH;
-        const y0 = areaTop + Math.round((area - blockH) / 2);
-        drawAlbum(c, Math.round((w - art) / 2), y0, art);
-        source(w / 2, y0 + art + R(20), "center");
-        meta(w / 2, y0 + art + R(50), w - pad * 2, "center");
-      } else {
-        const art = Math.round(area - pad * 2);
-        const y0 = areaTop + pad;
-        drawAlbum(c, pad, y0, art);
-        const x = pad + art + R(32);
-        const blockH = R(30) + R(118) + (live ? R(40) : 0);
-        const ty = areaTop + Math.round((area - blockH) / 2);
-        source(x, ty, "left");
-        meta(x, ty + R(30), w - x - pad, "left");
-      }
-
-      if (live) {
-        const stripY = bottom - stripH;
-        c.fillStyle = ink();
-        c.fillRect(0, stripY, w, 3);
-        const labels = ["PREV", state.mediaPlaying ? "PAUSE" : "PLAY", "NEXT", state.mediaLiked ? "LIKED" : "LIKE"];
-        labels.forEach((label, i) => {
-          text(c, label, (w / 4) * i + w / 8, stripY + R(39), f(700, 20, s), "center");
-        });
-      } else {
-        stamp(c, w, h, s, pad);
-      }
-    }
-
     const hits = [];
 
     function hit(id, x, y, w, h) {
       hits.push({ id, x, y, w, h });
-    }
-
-    function pill(c, label, right, y, filled, s, color) {
-      const font = f(700, 15, s);
-      c.font = font;
-      const w = Math.ceil(c.measureText(label).width) + Math.round(18 * s);
-      const h = Math.round(28 * s);
-      const x = right - w;
-      if (filled) {
-        c.fillStyle = ink();
-        c.fillRect(x, y, w, h);
-        text(c, label, x + w / 2, y + Math.round(20 * s), font, "center", paper());
-      } else {
-        c.strokeStyle = color || ink();
-        c.lineWidth = 2;
-        c.strokeRect(x + 1, y + 1, w - 2, h - 2);
-        text(c, label, x + w / 2, y + Math.round(20 * s), font, "center", color || ink());
-      }
-      return w;
-    }
-
-    function button(c, id, label, key, x, y, w, h, primary, s) {
-      const pressed = state.pressed === id;
-      const fill = primary !== pressed;
-      c.fillStyle = fill ? ink() : paper();
-      c.fillRect(x, y, w, h);
-      c.strokeStyle = ink();
-      c.lineWidth = 3;
-      c.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-      const color = fill ? paper() : ink();
-      const base = y + Math.round(h / 2 + 9 * s);
-      text(c, label, x + w / 2, base, f(700, 26, s), "center", color);
-      if (key && state.input === "buttons") text(c, key, x + Math.round(22 * s), base, f(700, 22, s), "left", color);
-      hit(id, x, y, w, h);
-    }
-
-    function drawApproval(c, w, h, s) {
-      const top = statusBar(c, w, s, "APPROVAL");
-      const pad = Math.round(24 * s);
-      const landscape = w > h;
-      const R = (n) => Math.round(n * s);
-
-      if (state.approval === "approved" || state.approval === "rejected") {
-        const done = state.approval === "approved";
-        const midY = Math.round((top + h - R(110)) / 2);
-        const word = done ? "APPROVED" : "REJECTED";
-        text(c, word, w / 2, midY, fit(c, word, w - pad * 2, 700, 64, s), "center");
-        text(c, "Merge PR #142", w / 2, midY + R(48), f(600, 28, s), "center");
-        text(c, done ? "Merged" : "Left open", w / 2, midY + R(84), f(500, 22, s), "center", dark());
-        button(c, "reset", "Reset", "", pad, h - pad - R(72), w - pad * 2, R(72), false, s);
-        return;
-      }
-
-      const colW = landscape ? Math.round(w * 0.54) : w;
-      const innerW = colW - pad * 2;
-      text(c, "XCREW ASKS", pad, top + R(42), f(700, 16, s), "left", dark());
-      text(c, "Merge PR #142?", pad, top + R(98), fit(c, "Merge PR #142?", innerW, 700, 50, s));
-      text(c, "Draw sleep images directly", pad, top + R(134), f(500, 22, s), "left", dark());
-
-      const rows = [
-        ["CI", "18/18 passed"],
-        ["DIFF", "+142  −38  ·  4 files"],
-        ["WAITING", "2 min"]
-      ];
-      let rowY = top + R(160);
-      rows.forEach((row) => {
-        c.fillStyle = rule();
-        c.fillRect(pad, rowY, innerW, 2);
-        text(c, row[0], pad, rowY + R(31), f(700, 16, s), "left", dark());
-        text(c, row[1], pad + innerW, rowY + R(32), f(600, 22, s), "right");
-        rowY += R(48);
-      });
-      c.fillStyle = rule();
-      c.fillRect(pad, rowY, innerW, 2);
-
-      if (state.approval === "diff") {
-        text(c, "lib/render/bmp.c", pad, rowY + R(36), f(700, 20, s));
-        text(c, "−  emit driver palette", pad, rowY + R(66), f(500, 20, s), "left", dark());
-        text(c, "+  write 2-bit native BMP", pad, rowY + R(94), f(500, 20, s));
-      }
-
-      const actions = [
-        { id: "approve", label: "Approve", key: "1", primary: true },
-        { id: "diff", label: "Diff", key: "2", primary: false },
-        { id: "reject", label: "Reject", key: "3", primary: false }
-      ];
-      const btnH = R(72);
-      const gap = R(12);
-      const stackH = actions.length * btnH + (actions.length - 1) * gap;
-      const btnX = landscape ? colW : pad;
-      const btnW = landscape ? w - colW - pad : w - pad * 2;
-      let btnY = landscape ? top + Math.round((h - top - stackH) / 2) : h - pad - stackH;
-      actions.forEach((action) => {
-        button(c, action.id, action.label, action.key, btnX, btnY, btnW, btnH, action.primary, s);
-        btnY += btnH + gap;
-      });
-    }
-
-    function drawPadIcon(c, id, cx, cy, r, color, s) {
-      c.strokeStyle = color;
-      c.fillStyle = color;
-      c.lineWidth = Math.max(2, Math.round(3.5 * s));
-      c.lineCap = "round";
-      c.lineJoin = "round";
-      const lw = c.lineWidth;
-      if (id === "focus") {
-        // Timer: dial, hand and crown.
-        c.beginPath();
-        c.arc(cx, cy + r * 0.1, r * 0.9, 0, Math.PI * 2);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(cx, cy + r * 0.1);
-        c.lineTo(cx, cy - r * 0.4);
-        c.moveTo(cx, cy + r * 0.1);
-        c.lineTo(cx + r * 0.35, cy + r * 0.3);
-        c.stroke();
-        c.fillRect(cx - r * 0.22, cy - r * 1.08, r * 0.44, r * 0.2);
-      } else if (id === "deploy") {
-        // Upload: arrow rising out of a tray.
-        c.beginPath();
-        c.moveTo(cx, cy + r * 0.35);
-        c.lineTo(cx, cy - r);
-        c.moveTo(cx - r * 0.5, cy - r * 0.5);
-        c.lineTo(cx, cy - r);
-        c.lineTo(cx + r * 0.5, cy - r * 0.5);
-        c.moveTo(cx - r, cy + r * 0.3);
-        c.lineTo(cx - r, cy + r);
-        c.lineTo(cx + r, cy + r);
-        c.lineTo(cx + r, cy + r * 0.3);
-        c.stroke();
-      } else if (id === "ci") {
-        // Check inside a circle.
-        c.beginPath();
-        c.arc(cx, cy, r, 0, Math.PI * 2);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(cx - r * 0.45, cy + r * 0.02);
-        c.lineTo(cx - r * 0.12, cy + r * 0.38);
-        c.lineTo(cx + r * 0.5, cy - r * 0.34);
-        c.stroke();
-      } else if (id === "lamp") {
-        // Bulb with base and rays.
-        c.beginPath();
-        c.arc(cx, cy - r * 0.15, r * 0.58, 0, Math.PI * 2);
-        c.stroke();
-        c.fillRect(cx - r * 0.3, cy + r * 0.62, r * 0.6, lw);
-        c.fillRect(cx - r * 0.2, cy + r * 0.62 + lw * 1.8, r * 0.4, lw);
-        c.beginPath();
-        [-150, -90, -30].forEach((deg) => {
-          const a = (deg * Math.PI) / 180;
-          c.moveTo(cx + Math.cos(a) * r * 0.82, cy - r * 0.15 + Math.sin(a) * r * 0.82);
-          c.lineTo(cx + Math.cos(a) * r * 1.08, cy - r * 0.15 + Math.sin(a) * r * 1.08);
-        });
-        c.stroke();
-      } else if (id === "dnd") {
-        // Do not disturb: barred circle.
-        c.beginPath();
-        c.arc(cx, cy, r, 0, Math.PI * 2);
-        c.stroke();
-        c.fillRect(cx - r * 0.52, cy - lw * 0.9, r * 1.04, lw * 1.8);
-      } else {
-        // Skip to next track.
-        c.beginPath();
-        c.moveTo(cx - r * 0.75, cy - r * 0.8);
-        c.lineTo(cx + r * 0.35, cy);
-        c.lineTo(cx - r * 0.75, cy + r * 0.8);
-        c.closePath();
-        c.fill();
-        c.fillRect(cx + r * 0.5, cy - r * 0.8, r * 0.26, r * 1.6);
-      }
-      c.lineCap = "butt";
-      c.lineJoin = "miter";
-    }
-
-    function drawMacropad(c, w, h, s) {
-      const top = statusBar(c, w, s, "DESK PAD");
-      const R = (n) => Math.round(n * s);
-      const barH = R(46);
-      const bottom = h - barH;
-      c.fillStyle = ink();
-      c.fillRect(0, bottom, w, 3);
-      const buttons = state.input === "buttons";
-      text(c, buttons ? "◀ PAGE" : "DESK", R(18), bottom + R(31), f(700, 18, s));
-      text(c, buttons ? "PAGE ▶" : "1 / 3", w - R(18), bottom + R(31), f(700, 18, s), "right");
-      for (let i = 0; i < 3; i++) {
-        c.beginPath();
-        c.arc(w / 2 + (i - 1) * R(20), bottom + R(25), R(6), 0, Math.PI * 2);
-        c.fillStyle = ink();
-        c.strokeStyle = ink();
-        c.lineWidth = 2;
-        if (i === 0) c.fill(); else c.stroke();
-      }
-
-      const pad = R(16);
-      const gridTop = top + R(16);
-      const gap = R(12);
-      const cols = w > h ? 3 : 2;
-      const rows = w > h ? 2 : 3;
-      const tileW = (w - pad * 2 - gap * (cols - 1)) / cols;
-      const tileH = (bottom - gridTop - R(16) - gap * (rows - 1)) / rows;
-
-      state.pad.forEach((tile, i) => {
-        const x = Math.round(pad + (i % cols) * (tileW + gap));
-        const y = Math.round(gridTop + Math.floor(i / cols) * (tileH + gap));
-        const tw = Math.round(tileW), th = Math.round(tileH);
-        const pressed = state.pressed === tile.id;
-        c.fillStyle = pressed ? ink() : tile.on ? light() : paper();
-        c.fillRect(x, y, tw, th);
-        c.strokeStyle = ink();
-        c.lineWidth = 3;
-        c.strokeRect(x + 1.5, y + 1.5, tw - 3, th - 3);
-        const fg = pressed ? paper() : ink();
-        text(c, tile.key, x + R(16), y + R(34), f(700, 20, s), "left", pressed ? paper() : tile.on ? ink() : dark());
-        if (tile.on && !pressed) pill(c, tile.state, x + tw - R(12), y + R(12), true, s);
-        else pill(c, tile.state, x + tw - R(12), y + R(12), false, s, fg);
-        drawPadIcon(c, tile.id, x + tw / 2, y + th * 0.47, Math.min(tw, th) * 0.17, fg, s);
-        text(c, tile.label, x + tw / 2, y + th - R(22), fit(c, tile.label, tw - R(24), 700, 24, s), "center", fg);
-        hit(tile.id, x, y, tw, th);
-      });
     }
 
     const DECK = [
@@ -1042,65 +499,504 @@
       { tab: "Art", kicker: "AMBIENT ART", title: "Alpine ridge", lines: ["From the gallery", "Shown since 21:00", "Next: Bauhaus study"] }
     ];
 
-    function drawDeck(c, w, h, s) {
-      const top = statusBar(c, w, s, "FRAME DECK");
-      const R = (n) => Math.round(n * s);
-      const barH = R(52);
-      const footerY = h - barH;
-      c.fillStyle = ink();
-      c.fillRect(0, footerY, w, 3);
+    // The dock app's look: only what the reader's toolkit draws. Three fixed
+    // faces that do not scale with the panel, ink and paper, shapes, and
+    // seven-segment digits at any size.
+    //
+    // The app is the face you pick up; the sleep frame is the one you glance
+    // at. It redraws only when it is touched, so it shows nothing that goes
+    // stale by itself: an end time and never a countdown, a state and never an
+    // elapsed bar. The band's right corner says when the host was last asked,
+    // and every tap changes it.
+    const DOCK_FONT = "Ubuntu, 'Noto Sans', sans-serif";
+    const DOCK = { small: 15, body: 21, large: 38, band: 44, pad: 20 };
+    function df(kind, bold) {
+      const px = kind === "title" ? (state.title === "large" ? DOCK.large : DOCK.body) : DOCK[kind];
+      return (bold || kind === "title" ? "700 " : "400 ") + px + "px " + DOCK_FONT;
+    }
+    function titlePx() { return state.title === "large" ? DOCK.large : DOCK.body; }
 
-      const tabY = top + R(10);
-      const tabH = R(40);
-      const tabFont = f(700, 17, s);
-      let tabX = R(12);
-      DECK.forEach((entry, i) => {
-        c.font = tabFont;
-        const tw = Math.ceil(c.measureText(entry.tab).width) + R(22);
-        const active = i === state.deckIndex;
-        if (active) {
-          c.fillStyle = ink();
-          c.fillRect(tabX, tabY, tw, tabH);
+    // The sleep frame is a still of the same design, drawn by the host. It may
+    // stand for hours or days, so it carries a dated stamp, no controls, and
+    // nothing worded as if it were happening now.
+    function still() { return state.renderer === "host"; }
+    function keysOnly() { return !still() && state.input === "buttons"; }
+
+    const SEGMENTS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+    function digitsWidth(str, dw) {
+      let width = 0;
+      for (const ch of str) width += (ch === ":" ? dw / 2 : dw) + dw / 4;
+      return Math.round(width - dw / 4);
+    }
+    function digits(c, str, x, y, dw, color) {
+      const t = Math.max(2, Math.round(dw / 5));
+      const hh = dw * 2;
+      const half = Math.round((hh - t) / 2);
+      c.fillStyle = color || ink();
+      for (const ch of str) {
+        if (ch === ":") {
+          c.fillRect(Math.round(x + dw / 4 - t / 2), y + Math.round(hh * 0.3), t, t);
+          c.fillRect(Math.round(x + dw / 4 - t / 2), y + Math.round(hh * 0.7) - t, t, t);
+          x += dw / 2 + dw / 4;
+          continue;
         }
-        text(c, entry.tab, tabX + tw / 2, tabY + R(27), tabFont, "center", active ? paper() : dark());
-        hit("tab-" + i, tabX, tabY, tw, tabH);
-        tabX += tw + R(4);
+        const lit = SEGMENTS[Number(ch)] || 0;
+        const X = Math.round(x);
+        if (lit & 1) c.fillRect(X, y, dw, t);
+        if (lit & 2) c.fillRect(X + dw - t, y, t, half + t);
+        if (lit & 4) c.fillRect(X + dw - t, y + half, t, hh - half);
+        if (lit & 8) c.fillRect(X, y + hh - t, dw, t);
+        if (lit & 16) c.fillRect(X, y + half, t, hh - half);
+        if (lit & 32) c.fillRect(X, y, t, half + t);
+        if (lit & 64) c.fillRect(X, y + half, dw, t);
+        x += dw + dw / 4;
+      }
+    }
+
+    // The corner never reads as a clock: it says when the host last answered,
+    // and says so when it did not.
+    function dockAsOf() {
+      if (still()) return "as of Dec 21, 13:42";
+      if (state.dockNote) return state.dockNote;
+      return (state.dockFailed ? "No host, as of " : "as of ") + state.dockChecked;
+    }
+
+    function dockBand(c, w, title) {
+      c.fillStyle = ink();
+      c.fillRect(0, 0, w, DOCK.band);
+      text(c, title, DOCK.pad, 30, df("body", true), "left", paper());
+      if (state.dockFailed && !state.dockNote && !still()) {
+        c.font = df("small", true);
+        const width = Math.round(c.measureText(dockAsOf()).width) + 20;
+        c.fillStyle = paper();
+        c.fillRect(w - DOCK.pad - width + 10, 8, width, DOCK.band - 16);
+        text(c, dockAsOf(), w - DOCK.pad, 29, df("small", true), "right", ink());
+      } else {
+        text(c, dockAsOf(), w - DOCK.pad, 29, df("small", true), "right", paper());
+      }
+      return DOCK.band;
+    }
+
+    // Where content ends. A reader with keys only gets one quiet line that
+    // names them.
+    function dockFoot(c, w, h, hint) {
+      if (!keysOnly() || !hint) return h - DOCK.pad;
+      text(c, hint, w / 2, h - 12, df("small"), "center");
+      return h - 36;
+    }
+
+    function dockLabel(c, label, x, y) {
+      c.font = df("small", true);
+      const width = Math.round(c.measureText(label).width) + 16;
+      c.fillStyle = ink();
+      c.fillRect(x, y, width, 26);
+      text(c, label, x + 8, y + 19, df("small", true), "left", paper());
+      return width;
+    }
+
+    // The one highlighted block on a screen: a heavy outline with its label
+    // set into the corner.
+    const CARD_HEAD = 38;
+    function dockCard(c, x, y, w, h, label, right) {
+      c.lineWidth = 3;
+      c.strokeStyle = ink();
+      c.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      dockLabel(c, label, x, y);
+      if (right) text(c, right, x + w - 14, y + 22, df("small", true), "right");
+      return y + CARD_HEAD;
+    }
+
+    function dockPill(c, label, right, y, filled) {
+      c.font = df("small", true);
+      const width = Math.round(c.measureText(label).width) + 22;
+      const hh = 26;
+      const x = right - width;
+      c.beginPath();
+      c.roundRect(x + 1, y + 1, width - 2, hh - 2, hh / 2);
+      c.lineWidth = 2;
+      c.strokeStyle = ink();
+      c.fillStyle = filled ? ink() : paper();
+      c.fill();
+      c.stroke();
+      text(c, label, x + width / 2, y + 19, df("small", true), "center", filled ? paper() : ink());
+      return width;
+    }
+
+    function dockLines(c, str, maxWidth, font, maxLines) {
+      c.font = font;
+      const out = [];
+      let line = "";
+      str.replace(/\n/g, " ").split(" ").forEach((word) => {
+        const next = line ? line + " " + word : word;
+        if (c.measureText(next).width > maxWidth && line) { out.push(line); line = word; }
+        else line = next;
+      });
+      if (line) out.push(line);
+      return out.slice(0, maxLines);
+    }
+
+    function dockWrap(c, str, x, y, maxWidth, font, lineHeight, maxLines) {
+      const out = dockLines(c, str, maxWidth, font, maxLines || 9);
+      out.forEach((item, i) => text(c, item, x, y + i * lineHeight, font));
+      return y + out.length * lineHeight;
+    }
+
+    function dockRule(c, x, y, w) {
+      c.fillStyle = ink();
+      c.fillRect(x, y, w, 1);
+    }
+
+    // A control the reader acts on: at least 56 px tall, low on the panel,
+    // where a thumb lands and a docked reader does not tip.
+    function dockButton(c, id, label, x, y, w, h, primary, focused) {
+      if (still()) return;
+      const pending = state.dockPending === id;
+      const pressed = state.pressed === id || pending;
+      const filled = primary !== pressed;
+      if (pending) label = "Sent...";
+      c.beginPath();
+      c.roundRect(x + 1, y + 1, w - 2, h - 2, 10);
+      c.fillStyle = filled ? ink() : paper();
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = ink();
+      c.stroke();
+      if (focused && keysOnly()) {
+        c.beginPath();
+        c.roundRect(x - 4, y - 4, w + 8, h + 8, 13);
+        c.stroke();
+      }
+      text(c, label, x + w / 2, y + h / 2 + 8, df("body", true), "center", filled ? paper() : ink());
+      hit(id, x, y, w, h);
+    }
+
+    // A leading 1 lights only its right edge, so it is pulled back to the margin.
+    function digitsLeft(c, str, x, y, dw) {
+      const t = Math.max(2, Math.round(dw / 5));
+      digits(c, str, str[0] === "1" ? x - dw + t : x, y, dw);
+    }
+
+    // What am I doing, and when does it end? Top, middle, bottom: the task,
+    // the time it ends, what comes after.
+    function dockFocus(c, w, h) {
+      const top = dockBand(c, w, "FOCUS");
+      const bottom = dockFoot(c, w, h, "");
+      const pad = DOCK.pad;
+      const inner = w - pad * 2;
+      const tp = titlePx();
+      const nextTop = bottom - 46;
+
+      text(c, "Live dock on dessen", pad, top + 22 + tp, df("title"));
+      const sq = 22;
+      const sy = top + 22 + tp + 20;
+      for (let i = 0; i < 4; i++) {
+        const sx = pad + i * (sq + 10);
+        c.fillStyle = ink();
+        if (i < 2) c.fillRect(sx, sy, sq, sq);
+        else if (i === 2) { c.fillRect(sx, sy, sq, sq); c.fillStyle = paper(); c.fillRect(sx + 6, sy + 6, sq - 12, sq - 12); }
+        else { c.lineWidth = 2; c.strokeStyle = ink(); c.strokeRect(sx + 1, sy + 1, sq - 2, sq - 2); }
+      }
+      text(c, "Session 3 of 4", pad + 4 * (sq + 10) + 6, sy + 17, df("small"));
+
+      const from = sy + sq + 16;
+      const free = nextTop - from;
+      const dw = Math.max(30, Math.min(88, Math.floor(inner / 4.75), Math.floor((free - 70) / 2)));
+      const y = Math.round(from + (free - dw * 2 - 34) / 2);
+      text(c, "ENDS AT", pad, y + 16, df("small", true));
+      text(c, "Started 14:10", w - pad, y + 16, df("small"), "right");
+      digitsLeft(c, "14:35", pad, y + 34, dw);
+
+      dockRule(c, pad, nextTop, inner);
+      text(c, "NEXT", pad, nextTop + 34, df("small", true));
+      text(c, "Record the demo", pad + 58, nextTop + 35, df("body"));
+    }
+
+    // What is next, and does anything need me?
+    function dockCommand(c, w, h) {
+      const top = dockBand(c, w, "COMMAND");
+      const bottom = dockFoot(c, w, h, "");
+      const pad = DOCK.pad;
+      const landscape = w > h;
+      const inner = w - pad * 2;
+      const colW = landscape ? Math.floor((inner - 28) / 2) : inner;
+      const dw = landscape ? 30 : 40;
+      const cardH = CARD_HEAD + dw * 2 + 36;
+      const body = dockCard(c, pad, top + 20, colW, cardH, "UP NEXT", "25 min");
+      digits(c, "22:00", pad + 18, body + 14, dw);
+      const tx = pad + 18 + digitsWidth("22:00", dw) + 22;
+      const room = pad + colW - 16 - tx;
+      const lines = dockLines(c, "Release review", room, df("body", true), 2);
+      lines.forEach((line, i) => text(c, line, tx, body + 14 + dw + 8 - (lines.length - 1) * 14 + i * 28, df("body", true)));
+
+      let y = top + 20 + cardH + 8;
+      text(c, "THEN", pad, y + 26, df("small", true));
+      text(c, "23:00", pad + 58, y + 27, df("body", true));
+      text(c, "Standup notes", pad + 124, y + 27, df("body"));
+
+      const fx = landscape ? pad + colW + 28 : pad;
+      y = landscape ? top + 20 : y + 52;
+      const wants = FEEDS.filter((feed) => feed.badge === "FAIL" || feed.badge === "WAIT").length;
+      text(c, "FEEDS", fx, y + 14, df("small", true));
+      text(c, still() ? "when it slept" : wants ? wants + " need a look" : "All quiet", fx + colW, y + 14, df("small"), "right");
+      y += 26;
+      const rowH = Math.max(58, Math.min(84, Math.floor((bottom - y) / FEEDS.length)));
+      FEEDS.forEach((feed) => {
+        dockRule(c, fx, y, colW);
+        text(c, feed.name, fx, y + Math.round(rowH / 2) - 4, df("body", true));
+        text(c, feed.detail, fx, y + Math.round(rowH / 2) + 18, df("small"));
+        dockPill(c, feed.badge, fx + colW, y + Math.round(rowH / 2) - 13, feed.badge === "FAIL" || feed.badge === "WAIT");
+        y += rowH;
+      });
+    }
+
+    // What happened since I last looked? The app keeps the last screen it
+    // showed, so it can mark what was not there.
+    function dockFeed(c, w, h) {
+      const top = dockBand(c, w, "AGENT FEED");
+      const bottom = dockFoot(c, w, h, "");
+      const pad = DOCK.pad;
+      const inner = w - pad * 2;
+      const fresh = still() ? 0 : 2;
+      const dot = (right, y) => { c.beginPath(); c.arc(right, y, 5, 0, Math.PI * 2); c.fillStyle = ink(); c.fill(); };
+      const stamp = (card, right, y, isNew) => {
+        text(c, card.time, right, y, df("small", true), "right");
+        c.font = df("small", true);
+        if (isNew) dot(right - c.measureText(card.time).width - 12, y - 5);
+      };
+      if (fresh) {
+        dot(pad + 5, top + 27);
+        text(c, fresh + " new since 21:20", pad + 18, top + 32, df("small"));
+      }
+      let y = top + (fresh ? 46 : 20);
+      CARDS.forEach((card, i) => {
+        if (y + 96 > bottom) return;
+        if (i === 0) {
+          const maxW = inner - 32;
+          const count = dockLines(c, card.summary, maxW, df("body"), 4).length;
+          const cardH = CARD_HEAD + 16 + count * 28;
+          const body = dockCard(c, pad, y, inner, cardH, card.sender, "");
+          stamp(card, pad + inner - 14, y + 22, i < fresh);
+          dockWrap(c, card.summary, pad + 16, body + 24, maxW, df("body"), 28, 4);
+          y += cardH + 18;
+        } else {
+          if (i > 1) { dockRule(c, pad, y, inner); y += 12; }
+          text(c, card.sender, pad, y + 22, df("body", true));
+          stamp(card, w - pad, y + 22, i < fresh);
+          y = dockWrap(c, card.summary, pad, y + 50, inner, df("body"), 28, 3) - 10;
+        }
+      });
+    }
+
+    // What is playing? The cover is a small host picture, dithered to 1 bit.
+    function dockMedia(c, w, h) {
+      const track = TRACKS[state.mediaIndex];
+      const top = dockBand(c, w, still() ? "LAST PLAYED" : "NOW PLAYING");
+      const bottom = dockFoot(c, w, h, "Sides skip, Confirm pauses");
+      const pad = DOCK.pad;
+      const landscape = w > h;
+      const tp = titlePx();
+      const textH = tp + 62;
+      const bh = still() ? 0 : 56;
+      const free = bottom - top;
+      const cover = landscape ? Math.min(free - 36, Math.floor(w * 0.4)) : Math.min(w - pad * 2, free - textH - bh - 74);
+      const coverX = landscape ? pad : Math.round((w - cover) / 2);
+      const coverY = landscape ? Math.round(top + (free + 20 - cover) / 2) : top + 20;
+      drawAlbum(c, coverX, coverY, cover);
+      imageRegions.push({ x: coverX, y: coverY, w: cover, h: cover });
+      c.lineWidth = 2;
+      c.strokeStyle = ink();
+      c.strokeRect(coverX - 1, coverY - 1, cover + 2, cover + 2);
+
+      const tx = landscape ? coverX + cover + 28 : pad;
+      const tw = w - pad - tx;
+      const ty = landscape ? coverY : coverY + cover + 16;
+      text(c, track.title, tx, ty + tp, df("title"));
+      text(c, track.artist, tx, ty + tp + 30, df("body"));
+      text(c, track.album + ", " + track.source, tx, ty + tp + 56, df("small"));
+      if (!still()) dockPill(c, state.mediaPlaying ? "PLAYING" : "PAUSED", tx + tw, ty + (landscape ? tp + 78 : 2), state.mediaPlaying);
+
+      const by = landscape ? coverY + cover - bh : bottom - bh;
+      const gap = 12;
+      const side = Math.floor((tw - gap * 2) / 4);
+      const mid = tw - side * 2 - gap * 2;
+      dockButton(c, "m-prev", "Prev", tx, by, side, bh, false, false);
+      dockButton(c, "m-play", state.mediaPlaying ? "Pause" : "Play", tx + side + gap, by, mid, bh, true, true);
+      dockButton(c, "m-next", "Next", tx + side + gap + mid + gap, by, side, bh, false, false);
+    }
+
+    // One question, what it touches, and the change itself, with the answer
+    // within a thumb's reach. Approving cannot be undone, so it takes two taps.
+    function dockApproval(c, w, h) {
+      const decided = !still() && (state.approval === "approved" || state.approval === "rejected");
+      const armed = state.armed && !still();
+      const top = dockBand(c, w, still() ? "WAITING" : "APPROVAL");
+      const bottom = dockFoot(c, w, h, decided ? "Confirm goes back" : "Sides move, Confirm picks");
+      const pad = DOCK.pad;
+      const inner = w - pad * 2;
+      const tp = titlePx();
+      const bh = 56;
+
+      if (decided) {
+        const done = state.approval === "approved";
+        const mid = Math.round((top + bottom - bh) / 2) - 40;
+        c.fillStyle = ink();
+        if (done) c.fillRect(pad, mid - 40, inner, 64);
+        else { c.lineWidth = 3; c.strokeStyle = ink(); c.strokeRect(pad + 1.5, mid - 38.5, inner - 3, 61); }
+        text(c, done ? "APPROVED" : "REJECTED", w / 2, mid, df("body", true), "center", done ? paper() : ink());
+        text(c, "Merge PR #142", w / 2, mid + 62, df("body", true), "center");
+        text(c, (done ? "xcrew has it, " : "Left open, ") + state.dockChecked, w / 2, mid + 88, df("small"), "center");
+        dockButton(c, "reset", "Back to the request", pad, bottom - bh, inner, bh, false, true);
+        return;
+      }
+
+      const landscape = w > h;
+      const gap = 12;
+      const by = bottom - bh;
+      const colW = landscape ? Math.floor((inner - 28) / 2) : inner;
+      const cardH = CARD_HEAD + tp + 62;
+      const body = dockCard(c, pad, top + 20, colW, cardH, "XCREW ASKS", "21:58");
+      text(c, "Merge PR #142?", pad + 16, body + 10 + tp, df("title"));
+      text(c, "Draw sleep images directly", pad + 16, body + 38 + tp, df("body"));
+
+      let y = top + 20 + cardH + 6;
+      [["Branch", "feat/sleep-bmp"], ["Checks", "18 / 18"], ["Changed", "4 files"]].slice(0, landscape ? 2 : 3).forEach((row, i) => {
+        if (i) dockRule(c, pad, y, colW);
+        text(c, row[0], pad, y + 27, df("small"));
+        text(c, row[1], pad + colW, y + 27, df("body", true), "right");
+        y += 40;
       });
 
+      const cx = landscape ? pad + colW + 28 : pad;
+      let cy = landscape ? top + 20 : y + 14;
+      text(c, "CHANGE", cx, cy + 14, df("small", true));
+      text(c, "lib/render/bmp.c", cx + colW, cy + 14, df("small"), "right");
+      dockRule(c, cx, cy + 24, colW);
+      text(c, "-", cx, cy + 54, df("body"));
+      text(c, "emit driver palette", cx + 22, cy + 54, df("body"));
+      text(c, "+", cx, cy + 84, df("body", true));
+      text(c, "write 2-bit native BMP", cx + 22, cy + 84, df("body", true));
+
+      const side = Math.floor((inner - gap) / 3);
+      dockButton(c, "reject", armed ? "Cancel" : "Reject", pad, by, side, bh, false, false);
+      dockButton(c, "approve", armed ? "Tap again to approve" : "Approve", pad + side + gap, by, inner - side - gap, bh, true, true);
+      if (still()) {
+        dockRule(c, pad, by + 6, inner);
+        text(c, "Wake the reader to answer", pad, by + 40, df("body", true));
+      }
+    }
+
+    function dockMacropad(c, w, h) {
+      const top = dockBand(c, w, "MACROPAD");
+      const bottom = dockFoot(c, w, h, "Sides move, Confirm presses");
+      const pad = DOCK.pad;
+      const gap = 12;
+      const cols = w > h ? 3 : 2;
+      const rowsN = Math.ceil(state.pad.length / cols);
+      const tw = Math.floor((w - pad * 2 - gap * (cols - 1)) / cols);
+      const th = Math.floor((bottom - top - 20 - gap * (rowsN - 1)) / rowsN);
+      state.pad.forEach((tile, i) => {
+        const x = pad + (i % cols) * (tw + gap);
+        const y = top + 20 + Math.floor(i / cols) * (th + gap);
+        const pending = state.dockPending === tile.id;
+        const pressed = state.pressed === tile.id;
+        const lit = tile.on !== pressed;
+        const fg = lit ? paper() : ink();
+        c.beginPath();
+        c.roundRect(x + 1, y + 1, tw - 2, th - 2, 12);
+        c.fillStyle = lit ? ink() : paper();
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = ink();
+        c.stroke();
+        if (i === 0 && keysOnly()) {
+          c.beginPath();
+          c.roundRect(x - 4, y - 4, tw + 8, th + 8, 15);
+          c.stroke();
+        }
+        const lines = dockLines(c, tile.label.replace(" · ", ", "), tw - 32, df("body", true), 2);
+        const labelY = y + Math.round(th / 2) + 4 - (lines.length - 1) * 13;
+        lines.forEach((line, n) => text(c, line, x + 16, labelY + n * 26, df("body", true), "left", fg));
+        // A key that only fires has no state worth a word until it is pressed.
+        const word = pending ? "Sent..." : tile.state === "READY" ? "" : tile.state;
+        text(c, word, x + 16, y + th - 18, df("small", true), "left", fg);
+        if (pending) {
+          c.lineWidth = 5;
+          c.strokeStyle = lit ? paper() : ink();
+          c.beginPath();
+          c.roundRect(x + 7.5, y + 7.5, tw - 15, th - 15, 7);
+          c.stroke();
+        }
+        hit(tile.id, x, y, tw, th);
+      });
+    }
+
+    function dockDeck(c, w, h) {
       const card = DECK[state.deckIndex];
-      const pad = R(24);
-      const headY = tabY + tabH;
-      text(c, card.kicker, pad, headY + R(44), f(700, 16, s), "left", dark());
-      text(c, card.title, pad, headY + R(98), fit(c, card.title, w - pad * 2, 700, 48, s));
-      c.fillStyle = ink();
-      c.fillRect(pad, headY + R(118), w - pad * 2, 3);
-      const listY = headY + R(121);
-      const lineH = (footerY - R(8) - listY) / card.lines.length;
-      card.lines.forEach((line, i) => {
-        const mid = listY + lineH * (i + 0.5);
-        text(c, line, pad, mid + R(10), f(500, 30, s));
-        if (i > 0) {
-          c.fillStyle = rule();
-          c.fillRect(pad, Math.round(listY + lineH * i), w - pad * 2, 2);
-        }
+      const top = dockBand(c, w, "DECK");
+      const bottom = dockFoot(c, w, h, "Sides turn the page");
+      const pad = DOCK.pad;
+      const inner = w - pad * 2;
+      const tp = titlePx();
+      const bh = still() ? 20 : 56;
+      const by = bottom - bh;
+      const cardY = top + 20;
+      const cardH = by - cardY - 18;
+      const body = dockCard(c, pad, cardY, inner, cardH, card.kicker, (state.deckIndex + 1) + " of " + DECK.length);
+      text(c, card.title, pad + 16, body + 14 + tp, df("title"));
+      let y = body + 32 + tp;
+      const lineH = Math.max(34, Math.min(50, Math.floor((cardY + cardH - y - 8) / card.lines.length)));
+      card.lines.forEach((line) => {
+        dockRule(c, pad + 16, y, inner - 32);
+        text(c, line.replace("  ·  ", ", "), pad + 16, y + Math.round(lineH / 2) + 8, df("body"));
+        y += lineH;
       });
 
-      const labels = [
-        { id: "prev", label: "◀  PREV", x: R(18), align: "left" },
-        { id: "select", label: "SELECT", x: w / 2, align: "center" },
-        { id: "next", label: "NEXT  ▶", x: w - R(18), align: "right" }
-      ];
-      labels.forEach((item) => {
-        const pressed = state.pressed === item.id;
-        if (pressed) {
-          c.fillStyle = ink();
-          c.fillRect(item.id === "prev" ? 0 : item.id === "next" ? w * 0.66 : w * 0.33, footerY, w * 0.34, barH);
-        }
-        text(c, item.label, item.x, footerY + R(35), f(700, 18, s), item.align, pressed ? paper() : ink());
-      });
-      hit("prev", 0, footerY, w / 3, barH);
-      hit("select", w / 3, footerY, w / 3, barH);
-      hit("next", (w / 3) * 2, footerY, w / 3, barH);
+      const bw = Math.floor((inner - 24) / 3);
+      dockButton(c, "prev", "Prev", pad, by, bw, bh, false, false);
+      dockButton(c, "next", "Next", pad + inner - bw, by, bw, bh, true, true);
+      const span = (DECK.length - 1) * 18;
+      for (let i = 0; i < DECK.length; i++) {
+        c.beginPath();
+        c.arc(w / 2 - span / 2 + i * 18, by + bh / 2, 5, 0, Math.PI * 2);
+        c.lineWidth = 2;
+        c.strokeStyle = ink();
+        c.fillStyle = i === state.deckIndex ? ink() : paper();
+        c.fill();
+        c.stroke();
+      }
+    }
+
+    // A picture is the one thing the host still draws: a 1-bit frame, shown
+    // edge to edge with nothing over it but a caption.
+    function dockArt(c, w, h) {
+      const names = { alps: "Alpine ridge", bauhaus: "Bauhaus study", topo: "Topographic contours" };
+      if (state.art === "bauhaus") drawBauhaus(c, w, h);
+      else if (state.art === "topo") drawTopo(c, w, h);
+      else drawAlps(c, w, h);
+      if (state.gallery) {
+        imageRegions.push({ x: 0, y: 0, w: w, h: h });
+        return;
+      }
+      const top = h - 40;
+      imageRegions.push({ x: 0, y: 0, w: w, h: top });
+      c.fillStyle = paper();
+      c.fillRect(0, top, w, 40);
+      c.fillStyle = ink();
+      c.fillRect(0, top, w, 2);
+      text(c, names[state.art], DOCK.pad, h - 14, df("small", true), "left");
+      if (!still()) text(c, dockAsOf(), w - DOCK.pad, h - 14, df("small"), "right");
+    }
+
+    function drawDock(c, w, h) {
+      if (state.mode === "focus") dockFocus(c, w, h);
+      else if (state.mode === "feed") dockFeed(c, w, h);
+      else if (state.mode === "media") dockMedia(c, w, h);
+      else if (state.mode === "approval") dockApproval(c, w, h);
+      else if (state.mode === "macropad" && still()) dockArt(c, w, h);
+      else if (state.mode === "macropad") dockMacropad(c, w, h);
+      else if (state.mode === "deck") dockDeck(c, w, h);
+      else if (state.mode === "art") dockArt(c, w, h);
+      else dockCommand(c, w, h);
     }
 
     function drawScene() {
@@ -1114,14 +1010,7 @@
       ctx.fillRect(0, 0, w, h);
       hits.length = 0;
       imageRegions.length = 0;
-      if (state.mode === "art") drawArt(ctx, w, h, s);
-      else if (state.mode === "focus") drawFocus(ctx, w, h, s);
-      else if (state.mode === "feed") drawFeed(ctx, w, h, s);
-      else if (state.mode === "media") drawMedia(ctx, w, h, s);
-      else if (state.mode === "approval") drawApproval(ctx, w, h, s);
-      else if (state.mode === "macropad") drawMacropad(ctx, w, h, s);
-      else if (state.mode === "deck") drawDeck(ctx, w, h, s);
-      else drawCommand(ctx, w, h, s);
+      drawDock(ctx, w, h);
     }
 
     function nearestLevel(value, palette) {
@@ -1168,7 +1057,11 @@
             level = frac > threshold ? palette[lo + 1] : palette[lo];
             level = nearestLevel(level, palette);
           }
-          const t = level / 255;
+          let t = level / 255;
+          if (state.renderer === "dock") {
+            const white = image ? gray / 255 > threshold : gray >= 128;
+            t = white !== (state.dockDark && !image) ? 1 : 0;
+          }
           dest[i] = Math.round(tint.ink[0] + (tint.paper[0] - tint.ink[0]) * t);
           dest[i + 1] = Math.round(tint.ink[1] + (tint.paper[1] - tint.ink[1]) * t);
           dest[i + 2] = Math.round(tint.ink[2] + (tint.paper[2] - tint.ink[2]) * t);
@@ -1196,7 +1089,8 @@
       const [w, h] = size();
       const modeName = { command: "Command", art: "AI Art", focus: "Focus", feed: "Agent Feed", media: "Now Playing", approval: "Agent Approvals", macropad: "Macropad", deck: "Frame Deck" }[state.mode];
       document.getElementById("meta").textContent =
-        modeName + " · " + w + "×" + h + " · " + (state.panel === "FAST" ? "1-Bit Fast" : state.panel);
+        modeName + " · " + w + "×" + h + " · " +
+        (state.renderer === "dock" ? "dock app, 1-bit" : "sleep frame, " + (state.panel === "FAST" ? "1-Bit Fast" : state.panel));
     }
 
     function render() {
@@ -1236,10 +1130,6 @@
       state.gallery = e.target.checked;
       render();
     });
-    document.getElementById("snapshot").addEventListener("change", (e) => {
-      state.snapshot = e.target.checked;
-      render();
-    });
     document.getElementById("refresh").addEventListener("click", flashRefresh);
 
     document.querySelectorAll("[data-orient]").forEach((el) => {
@@ -1257,6 +1147,84 @@
     document.querySelectorAll("[data-input]").forEach((el) => {
       el.addEventListener("click", () => { state.input = el.getAttribute("data-input"); render(); });
     });
+    document.querySelectorAll("[data-renderer]").forEach((el) => {
+      el.addEventListener("click", () => { state.renderer = el.getAttribute("data-renderer"); state.dockNote = ""; render(); });
+    });
+    document.querySelectorAll("[data-title]").forEach((el) => {
+      el.addEventListener("click", () => { state.title = el.getAttribute("data-title"); render(); });
+    });
+    document.getElementById("dock-away").addEventListener("change", (e) => {
+      state.dockAway = e.target.checked;
+      if (!state.dockAway) state.dockFailed = false;
+      render();
+    });
+    document.getElementById("dock-dark").addEventListener("change", (e) => {
+      state.dockDark = e.target.checked;
+      render();
+    });
+
+    // A tap away from a control asks the host again. The band's corner always
+    // answers: it says so while it asks, then shows the new time, or that the
+    // host did not answer.
+    let dockTimer = 0;
+    function dockAnswer(done) {
+      clearTimeout(dockTimer);
+      dockTimer = setTimeout(() => {
+        state.dockNote = "";
+        state.dockPending = "";
+        state.dockFailed = state.dockAway;
+        if (!state.dockAway) {
+          const now = new Date();
+          state.dockChecked = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+          if (done) done();
+        }
+        render();
+      }, 900);
+    }
+    function dockRefresh() {
+      state.dockNote = "Asking...";
+      render();
+      dockAnswer(null);
+    }
+
+    // An action shows as sent until the host answers, and changes nothing if
+    // it does not. The reader drops input while a request is out.
+    function dockSend(id) {
+      state.dockPending = id;
+      state.dockNote = "Sending...";
+      render();
+      dockAnswer(() => dockAct(id));
+    }
+
+    function dockTap(target) {
+      if (state.dockPending) return;
+      if (state.armed && (!target || target.id !== "approve")) { state.armed = false; render(); return; }
+      if (!target) { dockRefresh(); return; }
+      if (target.id === "approve" && !state.armed) { state.armed = true; render(); return; }
+      if (target.id === "reset") { state.approval = "pending"; render(); return; }
+      state.armed = false;
+      dockSend(target.id);
+    }
+
+    function dockAct(id) {
+      if (id === "approve") state.approval = "approved";
+      else if (id === "reject") state.approval = "rejected";
+      else if (id === "diff") state.approval = state.approval === "diff" ? "pending" : "diff";
+      else if (id === "reset") state.approval = "pending";
+      else if (id === "m-prev") state.mediaIndex = (state.mediaIndex + TRACKS.length - 1) % TRACKS.length;
+      else if (id === "m-next") state.mediaIndex = (state.mediaIndex + 1) % TRACKS.length;
+      else if (id === "m-play") state.mediaPlaying = !state.mediaPlaying;
+      else if (id === "prev") state.deckIndex = (state.deckIndex + DECK.length - 1) % DECK.length;
+      else if (id === "next") state.deckIndex = (state.deckIndex + 1) % DECK.length;
+      else {
+        const tile = state.pad.find((item) => item.id === id);
+        if (!tile) return;
+        if (tile.id === "lamp" || tile.id === "dnd" || tile.id === "focus") { tile.on = !tile.on; tile.state = tile.on ? "ON" : "OFF"; }
+        else if (tile.id === "deploy") tile.state = tile.state === "READY" ? "QUEUED" : "READY";
+        else if (tile.id === "track") tile.state = "SENT";
+      }
+    }
+
     function canvasPoint(event) {
       const rect = canvas.getBoundingClientRect();
       return {
@@ -1265,56 +1233,10 @@
       };
     }
 
-    function flashPress(id, done) {
-      state.pressed = id;
-      render();
-      setTimeout(() => {
-        state.pressed = "";
-        done();
-        render();
-      }, 160);
-    }
-
     canvas.addEventListener("click", (event) => {
       const point = canvasPoint(event);
-      if (state.mode === "approval" || state.mode === "macropad" || state.mode === "deck") {
-        const target = hits.find((item) => point.x >= item.x && point.x <= item.x + item.w && point.y >= item.y && point.y <= item.y + item.h);
-        if (!target) return;
-        flashPress(target.id, () => {
-          if (state.mode === "approval") {
-            if (target.id === "approve") state.approval = "approved";
-            else if (target.id === "reject") state.approval = "rejected";
-            else if (target.id === "diff") state.approval = state.approval === "diff" ? "pending" : "diff";
-            else if (target.id === "reset") state.approval = "pending";
-          } else if (state.mode === "macropad") {
-            const tile = state.pad.find((item) => item.id === target.id);
-            if (!tile) return;
-            if (tile.id === "lamp" || tile.id === "dnd" || tile.id === "focus") {
-              tile.on = !tile.on;
-              tile.state = tile.on ? "ON" : "OFF";
-            } else if (tile.id === "deploy") {
-              tile.state = tile.state === "READY" ? "QUEUED" : "READY";
-            } else if (tile.id === "track") {
-              tile.state = "SENT";
-            }
-          } else if (state.mode === "deck") {
-            if (target.id === "prev") state.deckIndex = (state.deckIndex + DECK.length - 1) % DECK.length;
-            if (target.id === "next" || target.id === "select") state.deckIndex = (state.deckIndex + 1) % DECK.length;
-            if (target.id.indexOf("tab-") === 0) state.deckIndex = Number(target.id.slice(4));
-          }
-        });
-        return;
-      }
-      if (state.mode !== "media" || state.snapshot) return;
-      const s = scaleFor(canvas.width, canvas.height);
-      const stripTop = canvas.height - Math.round(46 * s) - Math.round(78 * s);
-      if (point.y < stripTop) return;
-      const slot = Math.min(3, Math.floor(point.x / (canvas.width / 4)));
-      if (slot === 0) state.mediaIndex = (state.mediaIndex + TRACKS.length - 1) % TRACKS.length;
-      if (slot === 1) state.mediaPlaying = !state.mediaPlaying;
-      if (slot === 2) state.mediaIndex = (state.mediaIndex + 1) % TRACKS.length;
-      if (slot === 3) state.mediaLiked = !state.mediaLiked;
-      render();
+      if (still()) return;
+      dockTap(hits.find((item) => point.x >= item.x && point.x <= item.x + item.w && point.y >= item.y && point.y <= item.y + item.h));
     });
     window.addEventListener("resize", fitCanvas);
 
