@@ -66,7 +66,7 @@ Checked on 2026-12-21 by tasks T122 to T127, before anything was built:
 | A walk can cover a press | Yes. The test runner answers a request from the fixture at its address whatever the method, as the runtime's own network test does with a POST. The answer is fixed for each address, so one walk can press once |
 | The emulator reaches this machine | Yes. With `http://10.0.2.2:8788/d/{device_id}` in the settings file, the app on the real X4 Pro firmware in the emulator fetched and drew the host's page. The app accepts a plain `http` address. The settings file is staged by calling the emulator directly, because `dsn run` rebuilds the app's folder |
 
-Built on 2026-12-21, the app asks for 58,352 of 61,440 bytes: code 48,208, a heap of 5,120 with a peak of 4,064, and a stack of 2,304 with a peak of 1,860. That is 7,536 more than before this feature, and about 1,800 more than the checks estimated, most of it the toolkit's button and focus. 3,088 bytes are left. The stack peak is lower than before, because a page is now read after the request that fetched it has returned.
+Built on 2026-12-21, the app asks for 58,432 of 61,440 bytes: code 48,252, a heap of 5,120 with a peak of 4,064, and a stack of 2,304 with a peak of 1,860. That is 7,616 more than before this feature, and about 1,800 more than the checks estimated, most of it the toolkit's button and focus. 3,008 bytes are left. The stack peak is lower than before, because a page is now read after the request that fetched it has returned.
 
 Nothing failed. Two things stay open and are named in the tasks: keys alone on a board without touch, and how a focused button looks on the panel.
 

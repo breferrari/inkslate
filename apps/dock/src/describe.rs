@@ -17,8 +17,8 @@ use alloc::vec::Vec;
 
 use xpui::prelude::*;
 use xpui::{
-    Alignment, AnyView, Button, ButtonStyle, Canvas, Divider, Edges, Font, HStack, Ink, Pen, Rect,
-    SegmentDigits, Shape, Size, Spacer, VStack,
+    Alignment, AnyView, Button, ButtonStyle, Canvas, Divider, Edges, Font, HStack, Ink, NATURAL,
+    Paint, Pen, Rect, SegmentDigits, Shape, Size, Spacer, Theme, ThemeMetric, VStack,
 };
 
 use crate::screen::Msg;
@@ -156,7 +156,7 @@ fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<
 }
 
 /// A button, from its line after the word `button`: live when the page's
-/// tag verified, and else an outline that takes no tap.
+/// tag verified, and else the same capsule in a grey outline that takes no tap.
 #[inline(never)]
 fn button<'a>(said: &'a str, buttons: &mut Buttons) -> AnyView<'a, Msg> {
     let place = buttons.seen;
@@ -170,11 +170,11 @@ fn button<'a>(said: &'a str, buttons: &mut Buttons) -> AnyView<'a, Msg> {
         word(said).1
     };
     if !buttons.live {
+        let height = Theme::metric(ThemeMetric::HeaderHeight);
         return Text::new(label)
-            .bold()
-            .padding_edges(Edges::HORIZONTAL, 16)
-            .padding_edges(Edges::VERTICAL, 10)
-            .border(2)
+            .padding_edges(Edges::HORIZONTAL, height / 2)
+            .frame(NATURAL.height(height))
+            .background(Shape::Capsule, Paint::Stroke(2, Ink::Grey))
             .boxed();
     }
     let look = if style == "fill" {

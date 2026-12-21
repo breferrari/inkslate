@@ -26,11 +26,11 @@ Rules:
 
 ### What the app does with a tag
 
-An app whose settings hold an action secret verifies `tag` before it draws. When the tag is missing or wrong it still draws the page, with every button as a square outline that takes no tap, and the corner says `Not verified` in ink on paper. An app without a secret ignores `tag` and never enables a button. A page kept on the card from an earlier run is drawn the same way until the host answers.
+An app whose settings hold an action secret verifies `tag` before it draws. When the tag is missing or wrong it still draws the page, with every button disabled: the same capsule in a dotted grey outline, with no fill, that takes no tap, and the corner says `Not verified` in ink on paper. An app without a secret ignores `tag` and never enables a button. A page kept on the card from an earlier run is drawn the same way until the host answers.
 
 ### Two taps
 
-A live button is a capsule. The first tap, or Confirm on a reader with keys, arms it: its label reads `Tap again`. A second tap on it sends the press. Until the host answers, the corner and the pressed button both say `Sending...`, and every button is drawn as a square outline that takes no tap. Any other tap or key disarms it. Next and Prev move between buttons, and the first one holds the focus when a page is drawn.
+A live button is a capsule. The first tap, or Confirm on a reader with keys, arms it: its label reads `Tap again`. A second tap on it sends the press. Until the host answers, the corner and the pressed button both say `Sending...`, and every button is drawn disabled. Any other tap or key disarms it. Next and Prev move between buttons, and the first one holds the focus when a page is drawn.
 
 ## A press
 

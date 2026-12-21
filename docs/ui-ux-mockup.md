@@ -146,7 +146,7 @@ Approving takes two taps. After an answer the screen says `APPROVED` or `REJECTE
 
 The sleep frame is `WAITING`: the same request, with `Wake the reader to answer` in place of the buttons.
 
-As built, it differs from the capture in four ways. A request carries at most three facts and three change lines, with no file name row. The buttons are the toolkit's capsules at their natural width, side by side at the bottom left, not full-width with `Approve` twice as wide. The button in focus has a ring around it, and an armed one reads `Tap again`. The answered screen says `Approved at 19:16` under the question, and is shown once: the next refresh returns to the layout underneath. On a page that fails its check, and on a reader without a secret, the buttons are square outlines that take no tap.
+As built, it differs from the capture in four ways. A request carries at most three facts and three change lines, with no file name row. The buttons are the toolkit's capsules at their natural width, side by side at the bottom left, not full-width with `Approve` twice as wide. The button in focus has a ring around it, and an armed one reads `Tap again`. The answered screen says `Approved at 19:16` under the question, and is shown once: the next refresh returns to the layout underneath. On a page that fails its check, and on a reader without a secret, the buttons are disabled: the same capsule in a dotted grey outline, with no fill. The owner asked for the shape to stay and something else to say disabled.
 
 ### Macropad
 
