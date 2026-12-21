@@ -101,10 +101,20 @@ Throwaway work, outside this repository. Its results go into `specs/004-agent-ap
 
 - [x] T152 [US1] In the emulator against the host on this machine: ask over MCP, tap twice, read the outcome. Then replay the recorded press and confirm the host refuses it. Keep the screenshots outside the repository and record the result in the spec. Done on the X4 Pro firmware in the emulator: the page, one tap, `Tap again`, a second tap, `APPROVED`, and the host read approved. The same press sent again, and one with the next counter, were each answered 409
 - [x] T153 [US1] On the owner's reader, with the host and the Funnel up by the owner's leave: enable actions, put the line on the card, ask, approve, and read the outcome (SC-001). Then ask again and reject. Done on an X4 Pro on 2026-12-21, on firmware `2.1.0-dev-feat/dessen-apps-2b33b8f8`: one request approved, one rejected, a third approved, each read on the host. One second tap on `Approve` was taken as a tap on the background and sent nothing; it did not recur on a slower tap. After the first press the owner did not notice `Sending...` in the corner, so the pressed button now says it and both buttons are drawn disabled until the host answers
-- [ ] T154 [US3] Sleep the reader with an approval pending, and again once it is decided. Record that the first sleep frame was `WAITING` and the second the layout underneath. Then ask with a one-minute limit, leave it, and record that the agent read `expired` and the reader showed the layout again
-- [ ] T155 [US2] Rotate the secret on the host without updating the card, and record that the page drew with no enabled button
+- [ ] T154 [US3] Sleep the reader with an approval pending, and again once it is decided. Record that the first sleep frame was `WAITING` and the second the layout underneath. Then ask with a one-minute limit, leave it, and record that the agent read `expired` and the reader showed the layout again. In the emulator on 2026-12-21, with the sleep plugin on the card: the sleep with a request pending pulled the `WAITING` frame, and the sleep after the answer pulled the layout. Not yet seen on a panel, and the one-minute limit is not yet run
+- [ ] T155 [US2] Rotate the secret on the host without updating the card, and record that the page drew with no enabled button. Not yet run
 
 **Checkpoint:** The owner has answered an approval on the reader and seen the agent read it.
+
+---
+
+## A8 — Found on readers
+
+Found on 2026-12-21, after the list above was written.
+
+- [ ] T160 [US1] On a BOOX Tiles (profile `boox-picco`), `Approve` takes its two taps and the host records it, and a tap on `Reject`, the bottom-left button, does nothing the owner could see. `Reject` worked on the X4 Pro the same night. Find which it is: where the panel reports that corner, a corner the firmware keeps, or the app. Start by asking what one tap on `Reject` does: nothing, `Asking...` in the corner, or `Tap again` that then fails. No Tiles firmware was at hand for the emulator
+- [ ] T161 [US1] On the X4 Pro one second tap on `Approve` was taken as a tap on the background. The buttons are the toolkit's capsules, about 50 px tall at the bottom edge. Decide whether to draw them larger, and by how much within the 3,008 bytes left
+- [ ] T162 Copy the current build to the owner's X4 Pro: its card holds the build of `b16489e`, where a disabled button is a square outline. The Tiles' card holds the current one. Then look at the dotted grey outline on both panels: a dither may print as a solid line
 
 ---
 

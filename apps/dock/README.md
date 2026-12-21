@@ -120,6 +120,18 @@ eink-qemu run <firmware folder> --machine x4pro --wifi --out out \
 
 `build/emulator/card/.crosspoint` is there after one `dsn run`. Use a host data directory made for the test (`INKSLATE_DATA_DIR`), keep `stage/` out of git, and stop the host afterwards.
 
+### In a window
+
+Add `--gui --sleep on` to that `eink-qemu run`, and end the steps at `ready`, for a window where a click is a tap. It needs eink-qemu's desktop app, which is a separate download from the same release (an installer on Windows), and `EINK_QEMU_DESKTOP` set to its executable when it is not found. On Windows the installer also adds a service for bridged Wi-Fi, `eink-qemu-bridge`, that starts with the machine. NAT, the default, does not use it.
+
+`dsn run --web` is no use against a host. The browser emulator has no network of its own: it turns the reader's requests into the browser's, takes GET and HEAD only, and cannot reach `10.0.2.2`. The app opens there and says the host was not reached. It also takes no card over 2 GiB, which the smallest card `eink-qemu sd new` makes is.
+
+### As the reader has it
+
+The card's `/.crosspoint/settings.json` decides what boots. `dsn run` writes `customHomeApp: /plugins/inkslate-dock/app.bin`, so the app is the Home screen and nothing else shows. With only `pluginsEnabled: 1`, CrossPoint's own Home shows and the app opens from Plugins, as on a reader.
+
+To try the sleep frame too, put `plugins/inkslate/` from this repository on the card with a `config.json` whose `server` is `http://10.0.2.2:8788`, and add `sleepScreen: 2`, `sleepScreenCoverFilter: 0`, and `quickResumeSleepScreen: 0` to the settings. `press:power:1200` puts the emulated reader to sleep.
+
 ## Checks
 
 From this folder, before a commit that changes it:
@@ -140,8 +152,10 @@ head -c -69 screen | openssl dgst -sha256 -hmac <the 64 characters>
 
 That secret is in the repository on purpose, and is used by no host.
 
-## Build
+## Build and install
 
 ```bash
 dsn build     # build/plugin/inkslate-dock/: copy it into /plugins/ on the card
 ```
+
+With the reader in USB drive mode, `dsn install --board <board> --no-home` builds the app and copies it to the card. It does not write the [settings file](#settings): put that in the app's folder on the card afterwards. `dsn flash --board <board> --firmware <firmware.bin>` writes a firmware over USB, and `--dry-run` shows its checks and writes nothing.
