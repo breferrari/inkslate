@@ -262,8 +262,9 @@ impl Screen for Dock {
             .boxed();
         }
         let buttons = Buttons {
-            live: self.verified,
+            live: self.verified && self.sending.is_none(),
             armed: self.armed,
+            sending: self.sending,
             ..Buttons::default()
         };
         let (name, views) = match (self.problem, describe::read(&self.text, buttons)) {

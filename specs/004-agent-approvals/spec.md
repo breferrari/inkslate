@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-21  
-**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. Not yet run on a reader: SC-001 and the sleep frame on a panel are open, and so is SC-006 on a board without touch.  
+**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. SC-001 passed on an X4 Pro the same day: the owner approved one request and rejected another, and the host read both. Still open: the sleep frame on a panel, a rotated secret on the reader, and SC-006 on a board without touch.  
 **Input**: The owner's choice on 2026-12-21 to make the dock something to press, starting with one page: an agent asks, and the owner answers on the reader.
 
 ## Why this spec?

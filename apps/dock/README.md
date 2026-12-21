@@ -42,7 +42,7 @@ A tap, or Confirm, asks the host again.
 
 A reader with an action secret checks the tag on every page the host serves. A page that fails says `Not verified` in the corner, and its buttons are square outlines that take no tap.
 
-A button takes two taps. The first arms it and its label reads `Tap again`. The second sends the press, signed with the secret. Any other tap disarms it. With keys alone, Next and Prev move between buttons and Confirm taps the one in focus. If the host does not take the press, the corner says `Not sent` and the page keeps its buttons.
+A button takes two taps. The first arms it and its label reads `Tap again`. The second sends the press, signed with the secret; until the host answers, the pressed button reads `Sending...` and both are drawn as flat outlines. Any other tap disarms it. With keys alone, Next and Prev move between buttons and Confirm taps the one in focus. If the host does not take the press, the corner says `Not sent` and the page keeps its buttons.
 
 The reader is not told when an approval is waiting. It finds out when the app is opened or tapped, or when the reader goes to sleep, where the sleep frame says `WAITING`.
 

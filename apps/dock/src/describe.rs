@@ -43,6 +43,8 @@ pub struct Buttons {
     pub live: bool,
     /// The button that waits for its second tap.
     pub armed: Option<u8>,
+    /// The button whose press is on its way to the host.
+    pub sending: Option<u8>,
     /// How many buttons have been read so far. A caller leaves it at 0.
     pub seen: u8,
 }
@@ -160,7 +162,9 @@ fn button<'a>(said: &'a str, buttons: &mut Buttons) -> AnyView<'a, Msg> {
     let place = buttons.seen;
     buttons.seen += 1;
     let (style, said) = word(said);
-    let label = if buttons.armed == Some(place) {
+    let label = if buttons.sending == Some(place) {
+        "Sending..."
+    } else if buttons.armed == Some(place) {
         "Tap again"
     } else {
         word(said).1

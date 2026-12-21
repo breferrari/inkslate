@@ -101,7 +101,7 @@ The requirements, acceptance scenarios, and open questions are in [`specs/002-li
 
 **Hardened action channel:**
 
-- Built on 2026-12-21 by [spec 004](specs/004-agent-approvals/spec.md), with Agent Approvals as the one page that uses it. Run on the X4 Pro firmware in an emulator; not yet on a reader.
+- Built on 2026-12-21 by [spec 004](specs/004-agent-approvals/spec.md), with Agent Approvals as the one page that uses it. Run on an X4 Pro the same day: an approval and a rejection, each read back on the host.
 - The frame GET stays read-only. Presses go to a separate `POST /d/{device_id}/action`, limited to the actions of the active page and signed with a per-device secret that never travels.
 - Every page the host serves to a reader with a secret is integrity-checked before the app enables a button.
 - An agent asks with `dock_ask`, reads the outcome with `dock_answer`, and takes a request back with `dock_withdraw`. The reader is not told an approval is waiting; a request ends by itself at its time limit.
