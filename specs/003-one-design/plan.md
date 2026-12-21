@@ -1,6 +1,6 @@
 # Implementation Plan: One Design, Two Faces
 
-**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Draft. Waiting for the owner's review. No `tasks.md` yet, and nothing here is built.
+**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-21. The tasks are in [tasks.md](./tasks.md). Nothing here is built.
 
 ## Summary
 
