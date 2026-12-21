@@ -266,11 +266,21 @@ The four MVP layouts already reach the host as structured payloads, so each maps
 
 [`xpui`](https://github.com/XPUI-Framework/xpui-framework) is the candidate. It is a Rust component toolkit for `dessen` with stacks, text, buttons, badges, lists, and 1-bit images. It can build a tree at run time (`AnyView`, `ForEach`), which a description needs. Its template app asks for about 22 KB, inside the 64 KB every board allows.
 
+A first prototype interprets a line-based text description with `xpui`: stacks, a card, text in four styles, rule, spacer, badge, progress, and button. Measured in the `dsn` test runner on RV32IM, not yet on a reader:
+
+| Measure | Result |
+| --- | --- |
+| Memory asked for | 59,456 bytes of the 61,440 every board allows. About 2 KB is left, so pictures and signed actions will not fit without trimming |
+| Heap and stack peaks | 8,680 and 2,588 bytes |
+| Drawing a screen | About 60,000 VM instructions, against 0.6 to 1.9 million for a frame |
+| A description | 220 to 430 bytes, against 48 to 96 KB for a frame |
+
 Not yet known:
 
-- Whether an interpreter for the vocabulary fits 64 KB with `xpui`, on boards without PSRAM.
-- Whether the description is JSON or a compact binary form. The reader has no JSON parser to borrow.
+- How it looks and how fast it is on a reader.
+- Whether the final format stays text or becomes a compact binary form.
 - Whether `xpui` can redraw one region.
+- How the host turns each layout payload into a description, and where it serves it.
 
 ## Constitution alignment
 
