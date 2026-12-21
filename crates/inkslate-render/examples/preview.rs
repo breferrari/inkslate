@@ -23,18 +23,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&out)?;
 
     let renderer = Renderer::new()?;
-    let sizes = [
+    let portraits = [
         Size::new(480, 800),
-        Size::new(800, 480),
+        Size::new(528, 792),
         Size::new(552, 768),
     ];
+    let sizes = portraits
+        .into_iter()
+        .flat_map(|size| [size, Size::new(size.height, size.width)]);
     for layout in samples()? {
         let content = Content {
             layout,
             stamp: Some("Dec 20 · 14:32".into()),
             artwork: None,
         };
-        for size in sizes {
+        for size in sizes.clone() {
             let target = Target {
                 layout_size: size,
                 served_size: size,

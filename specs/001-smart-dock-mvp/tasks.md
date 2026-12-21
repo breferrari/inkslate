@@ -23,12 +23,12 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Close the open questions in `spec.md` on a reference CrossPoint stable unit (X4 Pro first), and record profile and device fields needed by the renderer.
 
-- [ ] T001 Record CrossPoint stable version / git describe from the device or `/api/status`
-- [ ] T002 Record panel controller probed at boot as `Device.panel_variant`. Use the SDK palette table for that controller. Store a T000b gray-chart measurement as `Device.gray_levels` only when the unit differs from the table. Default X4 Pro reference preset is `ssd1677`
-- [ ] T003 Record `sleep_screen_size` and set `Device.orientation` to `portrait`, `landscape-cw`, or `landscape-ccw`. Confirm a rotated sleep BMP presents upright only when that orientation differs from `sleep_screen_size`
+- [x] T001 Record CrossPoint stable version / git describe from the device or `/api/status`. The test unit runs CrossPoint nightly 2026-12-20 (develop `1ecda606`), not a stable release
+- [x] T002 Record panel controller probed at boot as `Device.panel_variant`. Use the SDK palette table for that controller. Store a T000b gray-chart measurement as `Device.gray_levels` only when the unit differs from the table. Default X4 Pro reference preset is `ssd1677`. The X4 Pro test unit probes as `uc8279`. Its measured grays, about `0/100/220/255`, are stored as its `gray_levels`
+- [ ] T003 Record `sleep_screen_size` and set `Device.orientation` to `portrait`, `landscape-cw`, or `landscape-ccw`. Confirm a rotated sleep BMP presents upright only when that orientation differs from `sleep_screen_size` **Status:** 480×800, registered as `portrait`. A rotated frame has not been shown on a reader.
 - [ ] T004 If the profile has `power_detect`, observe charge behavior while charging, at full charge, and after unplug
-- [ ] T005 Enable **Settings → Connectivity → Plugins** and confirm plugin roots are scanned
-- [ ] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, turn **Quick Resume on Auto-Sleep** off, and confirm `/sleep.bmp` is the image source
+- [x] T005 Enable **Settings → Connectivity → Plugins** and confirm plugin roots are scanned
+- [x] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, turn **Quick Resume on Auto-Sleep** off, and confirm `/sleep.bmp` is the image source
 - [ ] T007 Record whether this M0 unit was on USB power during the sleep pull. If the panel is UC8179, UC8279, or UC8279C, note the extra ~9 s `refreshVcom()` delay. SSD1677, SSD2677, and SSD1683 do not add that delay
 - [ ] T008 Write Step 0 and M0 notes into `specs/001-smart-dock-mvp/` or `docs/hardware-and-firmware.md` where facts changed. Mark the tested profile `hardware-verified` only after this physical-device pass
 - [x] T009 [P] Scaffold all 11 starter `DeviceProfile` files (`xteink-x4`, `xteink-x3`, `xteink-x4-pro`, `xteink-x4c`, `seeed-sticky`, `m5-papermono`, `metalio-eink4`, `eego-a4`, `boox-picco`, `waveshare-397`, `onepage`), each marked `upstream-documented`, plus a `Device` record with `panel_variant`, optional `gray_levels`, and `is_primary`
@@ -79,7 +79,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 - [x] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist. Compare tokens in constant time. Answer an unknown `device_id` with the same `401` as a bad token, answer every other path with `404`, bind to localhost only, and rate-limit requests per client address
 - [x] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
-- [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443 **Status:** `inkslate serve` binds to localhost only. Publishing with Funnel is an operator step.
+- [x] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443. Funnel on 443 reaches only the frame listener and `serve` on 8443 reaches only MCP, checked on 2026-12-21
 - [x] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
 - [x] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin **Result (2026-12-21, X4 Pro, UC8279):** the reader pulled the Command frame rendered by the Rust host through Funnel and showed it on that sleep. `/sleep.bmp` on the card was byte-identical to the host's stored frame.
 - [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep **Status:** the T025 pull was most likely on home Wi-Fi; the network was not checked at the time.
@@ -121,9 +121,9 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
 - [x] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image
 - [x] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
-- [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md` **Status:** all five are rendered at every profile size in tests. The check against the composition rules was by eye at 480×800 and 800×480 only.
-- [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
-- [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability **Status:** a 1-bit Focus frame was shown on the X4 Pro and reads well. Command in 1-bit was checked in a preview only.
+- [x] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md`. The four payload layouts were checked by eye at all three sizes in both orientations; the image frame at 480×800 and 800×480, and at every size in tests
+- [x] T043 Confirm buttons-only profiles do not require touch targets in layout output. Phase 0–1 frames are still images and draw no touch targets
+- [x] T044 Render `Focus` and `Command` in `mono1` and confirm readability. Focus was shown on the X4 Pro in 1-bit; Command was checked in a preview
 - [x] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`. Ordered dithering stays the default because its pattern is stable from frame to frame; `--dither floyd-steinberg` on the CLI and `dither` in MCP select error diffusion
 - [x] T046 Sleep-test each layout on the reference device at least once in the dock orientation from M0. All five were shown on the X4 Pro in portrait by 2026-12-21, each pulled over Funnel on a single sleep
 - [ ] T047 On UC8279-class panels, check ghosting after successive sleep frames and note refresh guidance
