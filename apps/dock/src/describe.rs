@@ -1,5 +1,6 @@
 //! A screen as the host describes it: one component a line, a child one
-//! space deeper than its parent.
+//! space deeper than its parent. The host's answer time, its last line, is
+//! taken off before a description is read.
 //!
 //! ```text
 //! inkslate 2
@@ -9,7 +10,6 @@
 //! digits 14 35
 //! card NEXT
 //!  text body Record the demo
-//! now 13:42
 //! ```
 
 use alloc::string::String;
@@ -61,8 +61,6 @@ pub struct Described {
     /// The name in the band.
     pub band: String,
     pub root: Vec<Node>,
-    /// When the host answered, as it wrote it. Empty on a kept screen.
-    pub now: String,
 }
 
 /// Why a description was not read.
@@ -84,7 +82,7 @@ impl Described {
     /// a second card.
     pub fn read(text: &str) -> Result<Described, Refused> {
         let mut lines = text.lines().enumerate().peekable();
-        if lines.next().map(|(_, line)| line.trim_end()) != Some(VERSION) {
+        if lines.next().map(|(_, line)| line) != Some(VERSION) {
             return Err(Refused::Version);
         }
         let band = lines
@@ -92,17 +90,11 @@ impl Described {
             .and_then(|(_, line)| line.strip_prefix("band "))
             .ok_or(Refused::Line(2))?;
         let mut described = Described {
-            band: band.trim().into(),
+            band: band.into(),
             ..Described::default()
         };
         let mut cards = 0;
         described.root = children(&mut lines, 0, &mut cards)?;
-        if let Some((_, line)) = lines.peek()
-            && let Some(now) = line.strip_prefix("now ")
-        {
-            described.now = now.trim().into();
-            lines.next();
-        }
         match lines.next() {
             Some((at, _)) => Err(Refused::Line(at + 1)),
             None => Ok(described),
@@ -112,23 +104,33 @@ impl Described {
 
 type Lines<'a> = core::iter::Peekable<core::iter::Enumerate<core::str::Lines<'a>>>;
 
+/// A whole number of at most four digits.
+fn number(said: &str) -> Option<u32> {
+    if said.is_empty() || said.len() > 4 {
+        return None;
+    }
+    said.bytes().try_fold(0, |sum, byte| {
+        byte.is_ascii_digit()
+            .then(|| sum * 10 + u32::from(byte - b'0'))
+    })
+}
+
 /// Two whole numbers with a space between.
 fn pair(said: &str) -> Option<(u32, u32)> {
     let (first, second) = said.split_once(' ')?;
-    Some((first.parse().ok()?, second.parse().ok()?))
+    Some((number(first)?, number(second)?))
 }
 
 /// The components at `depth`, each with the deeper lines under it.
 fn children(lines: &mut Lines<'_>, depth: usize, cards: &mut u32) -> Result<Vec<Node>, Refused> {
     let mut made = Vec::new();
     while let Some((at, line)) = lines.peek().copied() {
-        let line = line.trim_end();
         let rest = line.trim_start_matches(' ');
         if rest.is_empty() {
             lines.next();
             continue;
         }
-        if line.len() - rest.len() != depth || (depth == 0 && rest.starts_with("now ")) {
+        if line.len() - rest.len() != depth {
             break;
         }
         lines.next();
@@ -137,7 +139,7 @@ fn children(lines: &mut Lines<'_>, depth: usize, cards: &mut u32) -> Result<Vec<
         made.push(match kind {
             "v" | "h" => Node::Stack {
                 across: kind == "h",
-                gap: said.parse().map_err(|_| refused)?,
+                gap: number(said).ok_or(refused)? as i32,
                 children: children(lines, depth + 1, cards)?,
             },
             "card" => {

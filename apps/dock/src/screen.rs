@@ -1,7 +1,6 @@
 //! The app's one screen: what the host set for this reader.
 
 use alloc::string::String;
-use core::cell::Cell;
 
 use xpui::prelude::*;
 use xpui::{
@@ -15,8 +14,10 @@ use crate::host::{self, Answer, Settings};
 
 #[derive(Clone, Copy)]
 pub enum Msg {
-    /// Ask the host again.
+    /// Say that the host is being asked. The asking follows.
     Refresh,
+    /// Ask the host.
+    Fetch,
 }
 
 /// The side of one session square, and the room between two.
@@ -46,10 +47,15 @@ enum Shown {
 
 pub struct Dock {
     settings: Option<Settings>,
-    /// The description on the panel, as the host sent it.
+    /// The description on the panel, without the host's answer time.
     text: String,
     shown: Shown,
-    asked: Cell<bool>,
+    /// When the host last answered, as it wrote it.
+    time: String,
+    /// A request is about to go out.
+    asking: bool,
+    /// The last request failed.
+    away: bool,
 }
 
 impl Default for Dock {
@@ -63,7 +69,9 @@ impl Default for Dock {
             settings: Settings::load(),
             text,
             shown,
-            asked: Cell::new(false),
+            time: String::new(),
+            asking: true,
+            away: false,
         }
     }
 }
@@ -74,8 +82,11 @@ impl Dock {
             self.shown = Shown::Problem(Problem::NoSettings);
             return;
         };
-        match settings.screen() {
-            Ok(Answer::Screen(text)) => {
+        let answer = settings.screen();
+        self.away = answer.is_err();
+        match answer {
+            Ok(Answer::Screen(mut text)) => {
+                self.time = answered(&mut text);
                 if text == self.text && matches!(self.shown, Shown::Screen(_)) {
                     return;
                 }
@@ -101,6 +112,37 @@ impl Dock {
             Err(error) => self.shown = Shown::Problem(Problem::Host(error)),
         }
     }
+
+    /// What the band's corner says, and whether it stands out as a warning.
+    fn corner(&self) -> (String, bool) {
+        let (lead, timed) = match (self.asking, self.away, self.time.is_empty()) {
+            (true, ..) => ("Asking...", false),
+            (_, true, true) => ("Kept screen", false),
+            (_, true, false) => ("No host, as of ", true),
+            (_, false, true) => ("", false),
+            (_, false, false) => ("as of ", true),
+        };
+        let mut words = String::from(lead);
+        if timed {
+            words.push_str(&self.time);
+        }
+        (words, self.away && !self.asking)
+    }
+}
+
+/// Takes the host's answer time, its last line, off a description.
+fn answered(text: &mut String) -> String {
+    let end = text.trim_end_matches('\n').len();
+    let start = text.as_bytes()[..end]
+        .iter()
+        .rposition(|&byte| byte == b'\n')
+        .map_or(0, |at| at + 1);
+    let Some(time) = text[start..end].strip_prefix("now ") else {
+        return String::new();
+    };
+    let time = time.into();
+    text.truncate(start);
+    time
 }
 
 /// Words in paper on an ink plate of this shape.
@@ -116,16 +158,23 @@ fn plate(words: &str, font: Font, pad: (i32, i32), shape: Shape) -> AnyView<'_, 
 }
 
 /// The bar across the top: the screen's name, and when the host answered.
-fn band<'a>(name: &'a str, corner: &'a str) -> AnyView<'a, Msg> {
+fn band(name: &str, (corner, warning): (String, bool)) -> AnyView<'_, Msg> {
+    let corner = Text::new(corner).font(Font::ui_small());
+    let corner = if warning {
+        corner
+            .bold()
+            .padding_edges(Edges::HORIZONTAL, 6)
+            .background(Shape::Rect, Ink::White)
+            .boxed()
+    } else {
+        corner.foreground(Ink::White).boxed()
+    };
     HStack::new(8)
         .align(Alignment::Center)
         .extend([
             Text::new(name).bold().foreground(Ink::White).boxed(),
             Spacer::new().boxed(),
-            Text::new(corner)
-                .font(Font::ui_small())
-                .foreground(Ink::White)
-                .boxed(),
+            corner,
         ])
         .padding(10)
         .background(Shape::Rect, Ink::Black)
@@ -278,7 +327,7 @@ impl Screen for Dock {
             }
             Shown::Screen(described) => VStack::new(16)
                 .extend(
-                    core::iter::once(band(&described.band, &described.now))
+                    core::iter::once(band(&described.band, self.corner()))
                         .chain(described.root.iter().map(view)),
                 )
                 .boxed(),
@@ -291,7 +340,7 @@ impl Screen for Dock {
     }
 
     fn tick(&self) -> Option<Msg> {
-        (!self.asked.replace(true)).then_some(Msg::Refresh)
+        self.asking.then_some(Msg::Fetch)
     }
 
     fn on_key(&self, key: Key) -> Option<Msg> {
@@ -302,7 +351,10 @@ impl Screen for Dock {
         Some(Msg::Refresh)
     }
 
-    fn update(&mut self, _message: Msg) {
-        self.ask();
+    fn update(&mut self, message: Msg) {
+        self.asking = matches!(message, Msg::Refresh);
+        if !self.asking {
+            self.ask();
+        }
     }
 }

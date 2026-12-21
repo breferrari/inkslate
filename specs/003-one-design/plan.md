@@ -88,6 +88,8 @@ Measured: the list above, and the app itself after section D0 of the tasks (2026
 
 That build reads version 2 only and draws every component, with a full-width band and the card's corner label. Nothing was cut beyond version 1's unused components: the problem screens and the picture fallback are still there. The corner's states are not in it yet.
 
+After section D1, with the corner's four states and the two-step refresh: the app asks for 60,256 bytes, 1,184 spare, with code at 48,848 bytes. The corner first cost 2,300 bytes and put the app over the ceiling. A search for a string inside a string and the standard number parser were most of it, and a byte scan and a four-digit parser took their place. Heap and stack peaks did not move.
+
 Also seen in the test runner: the toolkit keeps the room of its bar above the band when the bar's title and rule are hidden, because the Back button and the network sign live there. A text longer than the panel runs off the bottom, so the host must keep to the line limits of the design.
 
 Assumed, each with the task that will check it:

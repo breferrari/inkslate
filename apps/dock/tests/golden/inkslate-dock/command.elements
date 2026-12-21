@@ -1,5 +1,4 @@
 button 412,375 52x26 | SYNC
-text 423,88 31x18 | 13:42
 text 28,220 151x34 | 22:00, 25 min
 text 26,80 129x34 | COMMAND
 text 16,320 91x18 | Frames current
@@ -9,6 +8,7 @@ text 24,144 32x18 | NEXT
 text 436,290 18x18 | OK
 text 28,178 169x34 | Release review
 text 422,379 32x18 | SYNC
+text 392,88 62x18 | as of 13:42
 text 16,371 105x34 | ci-runner
 text 16,282 147x34 | inkslate-host
 text 16,460 159x34 | release-watch

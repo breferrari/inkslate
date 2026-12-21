@@ -28,11 +28,11 @@ Before a commit, the checks in `AGENTS.md` pass: the four host commands, and fro
 
 **Goal:** Every tap changes something the owner can see, and a screen never claims a time it does not have.
 
-- [ ] T086 [US3] In `apps/dock/src/screen.rs`, give the band's corner its four states from the contract: `as of` and the time from `now`; `Asking...` while a request is out, shown before the request blocks; `No host, as of` and the last time, in ink on paper, when a request fails after an answer in this run; `Kept screen`, in ink on paper, when it fails and the screen is the kept one
-- [ ] T087 [US3] In `apps/dock/src/host.rs` and `apps/dock/src/screen.rs`, split the `now` line from a fetched description. Compare the rest with what is on the panel. When they match, change only the corner's time. Keep the description on the card without its `now` line
-- [ ] T088 [US3] Keep a failed request from replacing a screen that is on the panel: the screen stays and the corner changes (FR-007). A full-page problem screen is for a start with nothing kept, a refused token, a refused version, and a missing settings file
-- [ ] T089 [US3] Add walks to `apps/dock/tests/inkslate-dock.scenarios`: a tap that finds the same description with a later `now`; a tap that finds a new one; a tap with the host absent after an answer; a start from the kept screen with the host absent; a refused version; a start with keys only, refreshing with Confirm. Open each new reference screen before keeping it
-- [ ] T090 Run the app's three checks and record the new memory numbers in `specs/003-one-design/plan.md`. The stop rule of T085 applies
+- [x] T086 [US3] In `apps/dock/src/screen.rs`, give the band's corner its four states from the contract: `as of` and the time from `now`; `Asking...` while a request is out, shown before the request blocks; `No host, as of` and the last time, in ink on paper, when a request fails after an answer in this run; `Kept screen`, in ink on paper, when it fails and the screen is the kept one
+- [x] T087 [US3] In `apps/dock/src/host.rs` and `apps/dock/src/screen.rs`, split the `now` line from a fetched description. Compare the rest with what is on the panel. When they match, change only the corner's time. Keep the description on the card without its `now` line
+- [x] T088 [US3] Keep a failed request from replacing a screen that is on the panel: the screen stays and the corner changes (FR-007). A full-page problem screen is for a start with nothing kept, a refused token, a refused version, and a missing settings file
+- [x] T089 [US3] Add walks to `apps/dock/tests/inkslate-dock.scenarios`: a tap that finds the same description with a later `now`; a tap that finds a new one; a tap with the host absent after an answer; a start from the kept screen with the host absent; a refused version; a start with keys only, refreshing with Confirm. Open each new reference screen before keeping it. Done in part: the test runner's network fixtures cannot change during a walk, so a later `now` on the same screen and a host that goes away after an answer have no walk. T100 checks both on a reader
+- [x] T090 Run the app's three checks and record the new memory numbers in `specs/003-one-design/plan.md`. The stop rule of T085 applies
 
 **Checkpoint:** `dsn test` passes. A walk shows a tap with nothing new changing the corner only.
 
