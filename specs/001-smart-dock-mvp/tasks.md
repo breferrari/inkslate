@@ -102,10 +102,10 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T033 Implement MCP streamable HTTP server with tools `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, using the schemas in `spec.md`. Do not expose device or token mutation tools Built as `inkslate serve --mcp-port`, off by default, tested on localhost only. `mono1` and a per-call orientation are refused.
 - [x] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon
 - [x] T033b Implement the host-side playlist scheduler tick. On the configured interval, render the next entry into that device’s frame slot. Reader frame GET does not advance the playlist The scheduler runs inside `inkslate serve` and checks every 15 seconds.
-- [ ] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443
+- [x] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443. Published on 2026-12-21. Port 8443 answers MCP and has no frame route; the frame listener has no MCP route
 - [x] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET Only authenticated pulls are recorded, so an outside caller cannot make the host write.
 - [x] T036 [P] Add contract tests for MCP tool schemas, `device_id` defaulting, read-only frame GET, and CLI device commands
-- [ ] T037 Invoke each MCP tool from a tailnet client and confirm the frame store changes as specified
+- [ ] T037 Invoke each MCP tool from a tailnet client and confirm the frame store changes as specified **Status:** `dock_list_devices` and `dock_status` were called through the tailnet address from the host itself. A second tailnet device has not called the tools yet.
 
 **Checkpoint:** Layout, image, playlist, status, and read-only device listing work on the tailnet. Device and token management work only on the CLI. Exactly one device is primary. Funnel remains read-only frame pull.
 
