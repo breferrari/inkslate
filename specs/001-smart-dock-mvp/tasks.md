@@ -83,10 +83,10 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
 - [x] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin **Result (2026-12-21, X4 Pro, UC8279):** the reader pulled the Command frame rendered by the Rust host through Funnel and showed it on that sleep. `/sleep.bmp` on the card was byte-identical to the host's stored frame.
 - [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep **Status:** the T025 pull was most likely on home Wi-Fi; the network was not checked at the time.
-- [ ] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds
-- [ ] T028 Confirm a bad token or stopped host leaves the previous sleep image in place
+- [x] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds. A Step 0 pull over Funnel succeeded on a phone hotspot
+- [ ] T028 Confirm a bad token or stopped host leaves the previous sleep image in place **Status:** with the host unreachable the reader kept its previous image, seen twice on the X4 Pro. A wrong token has not been tried on its own.
 - [x] T029 Confirm unauthenticated Funnel GET returns 401 **Result (2026-12-21):** 401 through Funnel without a token. Scanner requests to other paths got 404.
-- [ ] T030 Measure join + download time against the 10 s / 15 s firmware budgets
+- [x] T030 Measure join + download time against the 10 s / 15 s firmware budgets. The owner reports about 2 to 3 seconds per sleep on the X4 Pro, well inside both budgets. Not instrumented
 - [ ] T031 Confirm the plugin install notes apply to a second CrossPoint stable board when a unit is available
 - [ ] T031a Check C3 rendering, layout, and BMP compatibility in `crosspoint-reader/crosspoint-simulator` or `serialx/eink-qemu`. Verify Wi-Fi pull on real hardware, or in QEMU only if host networking is enabled. Do not mark the C3 profile `hardware-verified` from a simulator run alone
 
@@ -126,7 +126,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T044 Render `Focus` and `Command` in `mono1` and confirm readability. Focus was shown on the X4 Pro in 1-bit; Command was checked in a preview
 - [x] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`. Ordered dithering stays the default because its pattern is stable from frame to frame; `--dither floyd-steinberg` on the CLI and `dither` in MCP select error diffusion
 - [x] T046 Sleep-test each layout on the reference device at least once in the dock orientation from M0. All five were shown on the X4 Pro in portrait by 2026-12-21, each pulled over Funnel on a single sleep
-- [ ] T047 On UC8279-class panels, check ghosting after successive sleep frames and note refresh guidance
+- [x] T047 On UC8279-class panels, check ghosting after successive sleep frames and note refresh guidance. Five successive frames on a UC8279 X4 Pro showed no ghosting in photos; the sleep screen is drawn with a full refresh. No extra refresh guidance is needed for sleep frames
 - [x] T048 Update README setup steps with the verified plugin install and Tailscale commands. The steps are in `plugins/inkslate/README.md`, linked from the README
 
 **Checkpoint:** Phase 1 exit criteria in `ROADMAP.md` are met. MVP is complete.
