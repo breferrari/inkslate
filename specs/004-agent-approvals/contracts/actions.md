@@ -20,6 +20,7 @@ Rules:
 - `page` and `count` appear together, and only in a description that has a `tag`. In a description with a `button` and without all three, the app draws the buttons inert.
 - A description holds at most four buttons, and at most one `h` row of buttons.
 - The 1,024-byte limit covers the whole body, the tag included.
+- An approval's question is never cut. When the page would pass the limit, its other texts are cut, and each cut text ends in `...`.
 - A stored description of an earlier version is not served. The reader is answered as if nothing were set, until a layout is set again.
 - A pending approval served to a reader without a secret ends with `text small Buttons are off for this reader.` in place of its buttons.
 - The host writes `tag` on every description it serves to a reader that has an action secret, with buttons or without. To a reader without one it serves no `tag`, no `page`, no `count`, and no `button`.

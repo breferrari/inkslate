@@ -152,6 +152,7 @@ fn bad_requests_change_nothing() {
 fn malformed_entries_do_not_parse() {
     let cases = [
         r#"{ "layout": "nope", "payload": {} }"#,
+        r#"{ "layout": "focus", "payload": { "session": "s", "target": "t" }, "mode": "mono1" }"#,
         r#"{ "layout": "image" }"#,
         r#"{ "layout": "image", "file_path": "a.png", "image_base64": "aGk=", "media_type": "image/png" }"#,
         r#"{ "layout": "image", "image_base64": "aGk=" }"#,
@@ -278,6 +279,17 @@ fn damaged_playlist_reported() {
         "{:?}",
         status.problems
     );
+}
+
+#[test]
+fn damaged_playlist_cleared() {
+    let host = host();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    fs::write(host.slot("playlist.json"), b"{").unwrap();
+
+    assert!(host.dock.clear_playlist(None).unwrap());
+    assert!(!host.slot("playlist.json").exists());
+    assert!(!host.dock.clear_playlist(None).unwrap());
 }
 
 #[test]

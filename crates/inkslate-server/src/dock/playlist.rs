@@ -3,7 +3,7 @@ use inkslate_render::{Fit, Layout, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Dock, IMAGE, ImageRequest, Slot, readable};
+use super::{Dock, IMAGE, ImageRequest, Slot, is_damage, readable};
 use crate::{Error, ImageSource, Result, clock};
 
 /// The shortest time a playlist may show one entry.
@@ -257,7 +257,10 @@ impl Dock {
         let devices = self.devices()?;
         let slot = self.hold(&devices.resolve(device)?.id)?;
         let device = &slot.device;
-        let existed = self.load(device)?.is_some();
+        let existed = match self.load(device) {
+            Err(e) if is_damage(&e) => true,
+            loaded => loaded?.is_some(),
+        };
         self.drop_playlist(&slot)?;
         Ok(existed)
     }

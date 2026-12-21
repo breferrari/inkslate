@@ -1,7 +1,7 @@
 use std::io::Cursor;
 
 use image::imageops::{self, FilterType};
-use image::{GrayImage, ImageReader, Limits};
+use image::{DynamicImage, GrayImage, ImageDecoder, ImageReader, Limits};
 use inkslate_core::Size;
 use serde::{Deserialize, Serialize};
 
@@ -38,8 +38,8 @@ impl std::fmt::Debug for Picture {
 }
 
 impl Picture {
-    /// Decodes a PNG, JPEG, BMP, or WebP file. Colour becomes gray, and
-    /// transparent areas become paper.
+    /// Decodes a PNG, JPEG, BMP, or WebP file, turned the way its camera
+    /// says. Colour becomes gray, and transparent areas become paper.
     ///
     /// # Errors
     ///
@@ -57,7 +57,13 @@ impl Picture {
             .with_guessed_format()
             .map_err(|e| failed(&e))?;
         reader.limits(limits);
-        let decoded = reader.decode().map_err(|e| failed(&e))?;
+        let mut decoder = reader.into_decoder().map_err(|e| failed(&e))?;
+        if decoder.total_bytes() > MAX_DECODE_BYTES {
+            return Err(Error::Decode("the image takes too much memory".into()));
+        }
+        let orientation = decoder.orientation().map_err(|e| failed(&e))?;
+        let mut decoded = DynamicImage::from_decoder(decoder).map_err(|e| failed(&e))?;
+        decoded.apply_orientation(orientation);
 
         let size = Size::new(decoded.width(), decoded.height());
         let gray = if decoded.color().has_alpha() {

@@ -104,7 +104,7 @@ flowchart TB
 | Device registry | Registered units, `panel_variant`, optional `gray_levels`, orientation, `is_primary`, pull token, and frame slot |
 | Layout state | Caller-supplied structured payloads from `dock_set_layout` or the CLI, persisted locally; the daemon does not fetch or generate external sources |
 | Layout engine | Compose snapshot `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing` at the profile size. Widget and status frames stamp `MMM DD · HH:MM` from `data_updated_at` |
-| Dither pipeline | Resize, grayscale, dither with `Device.gray_levels` or the `panel_variant` perceptual table, encode a 2-bit BMP with native levels `0/85/170/255`, rotate only when orientation differs from `sleep_screen_size` |
+| Dither pipeline | Turn a photo the way its Exif data says, resize, grayscale, dither with `Device.gray_levels` or the `panel_variant` perceptual table, encode a 2-bit BMP with native levels `0/85/170/255`, rotate only when orientation differs from `sleep_screen_size` |
 | Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
 | CLI | Local and tailnet operator commands, including CLI-only device and token management |
 | MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`, and for approvals `dock_ask`, `dock_answer`, and `dock_withdraw` |

@@ -10,7 +10,7 @@ use super::problem::{
 use super::{Dock, Request, Shown, frame_path};
 use crate::describe::{self, Buttons, Refused};
 use crate::host::{self, Answer};
-use crate::page::Page;
+use crate::page::{Page, Trust};
 
 impl Dock {
     /// Makes the request that is due, and shows what the host answers.
@@ -46,6 +46,11 @@ impl Dock {
                 match saved {
                     Ok(path) if host::one_bit(&path) => Shown::Picture,
                     Ok(_) => Shown::Problem(GRAY_PICTURE),
+                    // The picture on the card is replaced only by a whole one.
+                    Err(_) if on_panel => {
+                        self.away = true;
+                        return None;
+                    }
                     Err(_) => Shown::Problem(NOT_REACHED),
                 }
             }
@@ -61,14 +66,16 @@ impl Dock {
     #[inline(never)]
     fn take(&mut self, text: String) {
         let Page { text, time, trust } = Page::open(text, self.settings.as_ref());
+        // The last page was not put on the card if it failed its check.
+        let unkept = self.page.trust == Trust::Failed;
         self.page.time = time;
         self.page.trust = trust;
         self.shown = match describe::read(&text, Buttons::default()).map(|_| ()) {
             Ok(()) => {
-                if text != self.page.text {
+                if trust != Trust::Failed && (unkept || text != self.page.text) {
                     host::keep(&text);
-                    self.page.text = text;
                 }
+                self.page.text = text;
                 Shown::Page
             }
             Err(Refused::Version) => Shown::Problem(UPDATE_NEEDED),

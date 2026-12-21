@@ -56,6 +56,14 @@ fn decodes_each_format() {
 }
 
 #[test]
+fn camera_orientation_applied() {
+    // An Exif block whose one entry, tag 0x0112, says to turn a quarter turn.
+    let exif = b"\xFF\xE1\x00\x22Exif\0\0MM\0\x2A\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+    let photo = [&JPEG[..2], exif, &JPEG[2..]].concat();
+    assert_eq!(Picture::decode(&photo).unwrap().size(), Size::new(64, 96));
+}
+
+#[test]
 fn rejects_what_is_not_an_image() {
     let truncated = &PNG[..PNG.len() / 2];
     for bytes in [&b"<svg></svg>"[..], b"", truncated] {

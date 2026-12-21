@@ -7,7 +7,7 @@ mod problem;
 use alloc::vec;
 
 use xpui::prelude::*;
-use xpui::{Canvas, Key, Pen, Point, Rect, VStack};
+use xpui::{Canvas, Key, Pen, Point, Rect, SwipeDir, VStack};
 use xpui_dessen::{Error, files, library};
 
 use crate::describe::{self, Buttons};
@@ -23,6 +23,8 @@ pub enum Msg {
     Fetch,
     /// A tap on the button at this place.
     Act(u8),
+    /// Let go of the button that waits for its second tap.
+    Disarm,
 }
 
 /// The band's name when the host gave none.
@@ -75,6 +77,15 @@ impl Default for Dock {
     }
 }
 
+impl Dock {
+    /// Whether the page on the panel has a button that takes a tap.
+    fn pressable(&self) -> bool {
+        matches!(self.shown, Shown::Page)
+            && self.page.trust == Trust::Verified
+            && describe::press(&self.page.text, 0).is_some()
+    }
+}
+
 /// Where the host's picture is kept on the card.
 fn frame_path() -> Result<files::Path, Error> {
     files::cache("frame.bmp")
@@ -120,8 +131,15 @@ impl Screen for Dock {
     }
 
     fn on_key(&self, key: Key) -> Option<Msg> {
-        let pressable = matches!(self.shown, Shown::Page) && self.page.trust == Trust::Verified;
-        (key == Key::Confirm && !pressable).then_some(Msg::Refresh)
+        match key {
+            Key::Confirm => (!self.pressable()).then_some(Msg::Refresh),
+            Key::Back => None,
+            _ => self.armed.map(|_| Msg::Disarm),
+        }
+    }
+
+    fn on_swipe(&self, _direction: SwipeDir) -> Option<Msg> {
+        self.armed.map(|_| Msg::Disarm)
     }
 
     fn on_background_tap(&self, _point: Point) -> Option<Msg> {
@@ -136,6 +154,7 @@ impl Screen for Dock {
             Msg::Refresh => self.request = self.request.or(Some(Request::Screen)),
             Msg::Act(place) if armed == Some(place) => self.request = Some(Request::Press(place)),
             Msg::Act(place) => self.armed = Some(place),
+            Msg::Disarm => {}
             Msg::Fetch => self.fetch(),
         }
     }

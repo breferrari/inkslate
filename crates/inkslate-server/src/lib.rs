@@ -11,6 +11,7 @@ mod dock;
 mod error;
 mod limit;
 mod listen;
+mod log;
 mod mcp;
 mod media;
 mod pull;

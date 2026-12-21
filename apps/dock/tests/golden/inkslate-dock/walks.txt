@@ -25,3 +25,5 @@ approval-unsent approval-unsent waiting
 approval-stale signed waiting
 approval-forged approval-forged waiting
 approval-no-secret approval-no-secret waiting
+approval-moved approval-armed waiting
+approved-keys approval waiting

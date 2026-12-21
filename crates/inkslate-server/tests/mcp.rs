@@ -465,6 +465,10 @@ async fn tool_errors_are_results() {
             "dock_set_layout",
             json!({ "device_id": "nope", "layout": "focus", "payload": { "session": "s", "target": "t" } }),
         ),
+        (
+            "dock_set_layout",
+            json!({ "deviceId": "shelf", "layout": "focus", "payload": { "session": "s", "target": "t" } }),
+        ),
         ("dock_set_layout", mode),
         ("dock_set_layout", dither),
         ("dock_set_layout", turned),

@@ -136,6 +136,9 @@ impl Description {
     /// Describes an approval in `state`, which it reached at `when`, a time
     /// as the reader shows it.
     ///
+    /// To stay within [`MAX_DESCRIPTION_BYTES`] every text but the question is
+    /// cut, and a cut text ends in dots: the owner decides on what is shown.
+    ///
     /// A pending approval has its two buttons only when `page` is given. A
     /// reader that cannot sign a press is told its buttons are off.
     #[must_use]
@@ -145,9 +148,17 @@ impl Description {
         when: &str,
         page: Option<PageMark>,
     ) -> Description {
-        let parts = approval_parts(approval, state, when, page.is_some());
+        let buttons = page.is_some();
         let page = page.filter(|_| state == ApprovalState::Pending);
-        Description::new(approval_band(state), page, parts).trimmed()
+        let mut most = MAX_WORDS_BYTES;
+        loop {
+            let parts = approval_parts(approval, state, when, buttons, most);
+            let described = Description::new(approval_band(state), page.clone(), parts);
+            if described.fits() || most <= MIN_WORDS_BYTES {
+                return described;
+            }
+            most /= 2;
+        }
     }
 
     fn new(band: &str, page: Option<PageMark>, mut parts: Vec<Component>) -> Description {
@@ -268,6 +279,17 @@ fn clip(line: &mut String, most: usize) {
     }
 }
 
+/// `said` within `most` bytes, ending in dots when it was cut.
+fn marked(said: &str, most: usize) -> String {
+    const DOTS: &str = "...";
+    let mut said = said.to_owned();
+    if said.len() > most {
+        clip(&mut said, most.saturating_sub(DOTS.len()));
+        said.push_str(DOTS);
+    }
+    said
+}
+
 /// Cuts every text and label under `component` to `most` bytes.
 fn cut(component: &mut Component, most: usize) {
     match component {
@@ -300,7 +322,13 @@ fn approval_parts(
     state: ApprovalState,
     when: &str,
     buttons: bool,
+    most: usize,
 ) -> Vec<Component> {
+    let question = text(
+        TextRole::Bold,
+        &marked(approval.question(), MAX_WORDS_BYTES),
+    );
+    let asker = marked(approval.asker(), most);
     if state != ApprovalState::Pending {
         let decided = match state {
             ApprovalState::Approved => "Approved",
@@ -309,31 +337,29 @@ fn approval_parts(
             _ => "Expired",
         };
         return vec![
-            Component::Card(
-                "REQUEST".into(),
-                vec![
-                    text(TextRole::Bold, approval.question()),
-                    small(approval.asker()),
-                ],
-            ),
+            Component::Card("REQUEST".into(), vec![question, small(&asker)]),
             text(TextRole::Body, &format!("{decided} at {when}")),
         ];
     }
-    let asks = edges(text(TextRole::Bold, approval.asker()), small(when));
+    let asks = edges(text(TextRole::Bold, &asker), small(when));
     let mut parts = vec![Component::Card(
         "REQUEST".into(),
-        vec![
-            asks,
-            text(TextRole::Bold, approval.question()),
-            small(approval.context()),
-        ],
+        vec![asks, question, small(&marked(approval.context(), most))],
     )];
     parts.extend(ruled(approval.facts().iter().map(|(name, value)| {
-        edges(small(name), text(TextRole::Body, value))
+        edges(
+            small(&marked(name, most)),
+            text(TextRole::Body, &marked(value, most)),
+        )
     })));
     if !approval.changes().is_empty() {
         let mut lines = vec![small("CHANGE")];
-        lines.extend(approval.changes().iter().map(|change| small(change)));
+        lines.extend(
+            approval
+                .changes()
+                .iter()
+                .map(|change| small(&marked(change, most))),
+        );
         parts.push(Component::Column(4, lines));
     }
     parts.push(Component::Spacer);
@@ -594,6 +620,33 @@ mod tests {
         let text = Description::approval(&largest, ApprovalState::Pending, "14:10", mark).to_text();
         assert!(text.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
         assert!(text.contains("button fill approve Approve"));
+    }
+
+    #[test]
+    fn question_shown_whole() {
+        let words = |count: usize| {
+            "слово ".repeat(count)[..]
+                .chars()
+                .take(count)
+                .collect::<String>()
+        };
+        let question = format!(
+            "{}, кроме продакшена",
+            "Выпустить сборку 412 для всех клиентов прямо сейчас"
+        );
+        let new = inkslate_core::NewApproval {
+            asker: words(24),
+            question: question.clone(),
+            context: words(96),
+            facts: vec![(words(16), words(32)); 3],
+            changes: vec![words(48); 3],
+            limit_secs: None,
+        };
+        let asked = Approval::new("9f2c41d07a3be518", new, 0).unwrap();
+        let text = Description::approval(&asked, ApprovalState::Pending, "14:10", mark()).to_text();
+        assert!(text.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
+        assert!(text.contains(&format!(" text bold {question}\n")), "{text}");
+        assert!(text.contains("...\n"), "a cut text says so: {text}");
     }
 
     #[test]

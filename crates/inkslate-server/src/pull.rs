@@ -13,7 +13,7 @@ use axum::routing::{get, post};
 use crate::dock::{Pressed, ServedFrame, ServedScreen};
 use crate::limit::RateLimiter;
 use crate::listen::guarded;
-use crate::{Dock, Result};
+use crate::{Dock, Result, log};
 
 const BEARER: &str = "bearer ";
 
@@ -129,7 +129,7 @@ async fn with_token<T: Send + 'static>(
     match tokio::task::spawn_blocking(move || work(&token)).await {
         Ok(Ok(done)) => Ok(done),
         Ok(Err(error)) => {
-            eprintln!("error: {error}");
+            log::error(error);
             Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),

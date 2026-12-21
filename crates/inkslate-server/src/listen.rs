@@ -12,7 +12,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::limit::RateLimiter;
-use crate::{Dock, Error, McpConfig, PullConfig, Result, clock, mcp_router, pull_router};
+use crate::{Dock, Error, McpConfig, PullConfig, Result, log, mcp_router, pull_router};
 
 const FORWARDED_FOR: &str = "x-forwarded-for";
 
@@ -103,23 +103,22 @@ async fn run_playlists(dock: Arc<Dock>) {
         timer.tick().await;
         let dock = Arc::clone(&dock);
         let ticks = tokio::task::spawn_blocking(move || dock.tick()).await;
-        let time = clock::log_time();
         match ticks {
             Ok(Ok(ticks)) => {
                 for tick in ticks {
                     match tick.outcome {
-                        Ok(frame) => println!(
-                            "{time}  playlist  {} now shows {}",
+                        Ok(frame) => log::line(format_args!(
+                            "playlist  {} now shows {}",
                             tick.device_id, frame.layout
-                        ),
+                        )),
                         Err(e) => {
-                            println!("{time}  playlist  {} failed: {e}", tick.device_id);
+                            log::line(format_args!("playlist  {} failed: {e}", tick.device_id));
                         }
                     }
                 }
             }
-            Ok(Err(e)) => println!("{time}  playlist  failed: {e}"),
-            Err(e) => println!("{time}  playlist  failed: {e}"),
+            Ok(Err(e)) => log::line(format_args!("playlist  failed: {e}")),
+            Err(e) => log::line(format_args!("playlist  failed: {e}")),
         }
     }
 }
@@ -146,11 +145,10 @@ pub(crate) async fn guarded(
     } else {
         StatusCode::TOO_MANY_REQUESTS.into_response()
     };
-    println!(
-        "{}  {client}  {method} {path}  {}",
-        clock::log_time(),
+    log::line(format_args!(
+        "{client}  {method} {path}  {}",
         response.status().as_u16()
-    );
+    ));
     response
 }
 

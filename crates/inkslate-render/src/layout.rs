@@ -24,7 +24,12 @@ pub use media::MediaPayload;
 
 /// A layout and the content it shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "layout", content = "payload", rename_all = "snake_case")]
+#[serde(
+    tag = "layout",
+    content = "payload",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
 pub enum Layout {
     /// The operator's glance screen.
     Command(CommandPayload),

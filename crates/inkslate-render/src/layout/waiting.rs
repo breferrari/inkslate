@@ -9,6 +9,8 @@ pub(super) fn draw(painter: &mut Painter<'_>, approval: &Approval, asked: &str) 
     let top = painter.band("WAITING", None);
     let rows = !approval.facts().is_empty() || !approval.changes().is_empty();
     let mut columns = painter.columns(top, rows);
+    let closing = painter.closing_height();
+    columns.main.reserve(closing);
 
     painter.card(&mut columns.main, "REQUEST", |painter, inner| {
         painter.heading(inner, approval.asker(), &Trailing::Time(asked));
@@ -28,6 +30,7 @@ pub(super) fn draw(painter: &mut Painter<'_>, approval: &Approval, asked: &str) 
             painter.says_close(column, change, Face::Small, 1);
         }
     }
+    columns.main.release(closing);
     painter.rule(&mut columns.main);
     painter.says(
         &mut columns.main,

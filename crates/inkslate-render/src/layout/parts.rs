@@ -67,6 +67,16 @@ pub(crate) struct Column {
 }
 
 impl Column {
+    /// Keeps `height` pixels at the end of the column free, until
+    /// [`Column::release`] is called with the same height.
+    pub(crate) fn reserve(&mut self, height: i32) {
+        self.bottom -= height;
+    }
+
+    pub(crate) fn release(&mut self, height: i32) {
+        self.bottom += height;
+    }
+
     /// Moves to where the next part starts. `false` when fewer than `needed`
     /// pixels are left for it.
     fn open(&mut self, needed: i32) -> bool {
@@ -211,6 +221,11 @@ impl Painter<'_> {
             self.text(line, column.x, column.y + self.px(face.px()), style);
             column.y += line_height;
         }
+    }
+
+    /// The height of a rule and one bold line under it, with their gaps.
+    pub(crate) fn closing_height(&self) -> i32 {
+        self.px(GAP) * 2 + self.px(2.0).max(1) + self.px(Face::Bold.px() * 1.3)
     }
 
     /// Draws a bold name at the left and something at the right, on one line.

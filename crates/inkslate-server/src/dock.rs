@@ -13,7 +13,7 @@ use inkslate_render::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::{Error, ImageSource, Result, clock, sign};
+use crate::{Error, ImageSource, Result, clock, log, sign};
 
 pub use approval::Outcome;
 pub(crate) use approval::Pressed;
@@ -414,7 +414,7 @@ fn readable_or_logged<T, E: Into<Error>>(
     let mut problems = Vec::new();
     let read = readable(record, &mut problems)?;
     for problem in problems {
-        eprintln!("error: {problem}");
+        log::error(problem);
     }
     Ok(read)
 }
