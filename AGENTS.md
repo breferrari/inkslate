@@ -93,6 +93,6 @@ dsn check
 dsn test
 ```
 
-`dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). It has no Windows release. Its dependencies are pinned by the committed `apps/dock/Cargo.lock`. Open every new reference screen under `apps/dock/tests/golden/` before keeping it.
+`dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). It has no Windows release. [`apps/dock/README.md`](apps/dock/README.md#tools) says how to get it, the emulator, and a firmware, and how to run the app on a reader's real firmware without a reader. Its dependencies are pinned by the committed `apps/dock/Cargo.lock`. Open every new reference screen under `apps/dock/tests/golden/` before keeping it.
 
 Before a push, read [`README.md`](README.md) and the documents under [`docs/`](docs) against the change, and update anything it made stale.
