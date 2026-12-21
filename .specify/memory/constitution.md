@@ -1,6 +1,6 @@
 # inkslate Constitution
 
-**Version**: 1.7.0  
+**Version**: 1.7.1  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-21  
 **Status**: Binding
@@ -21,6 +21,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.6.1** (2026-12-21): The full-refresh duty applies to whichever runtime controls refresh. In Phases 0–1 that is the firmware, so the project documents operator guidance instead.
 - **1.6.2** (2026-12-21): The frame contract names `sleep_screen_size`, matching principle I, instead of the profile’s resolution.
 - **1.7.0** (2026-12-21): In Phase 2 a device app MAY lay out and draw a host-sent description built from a fixed component vocabulary. On an X4 Pro, a full host frame took seconds to draw inside the app sandbox, printed every gray as solid ink, and could not mark a button. The host still decides the content, and pictures are still rendered on the host.
+- **1.7.1** (2026-12-21): Principle III names the screen description beside the frame as something the device pulls from the read-only endpoint. It adds no write route.
 
 ## Core Principles
 
@@ -59,7 +60,7 @@ The host decides what every screen shows. In Phase 0–1 the reader displays a f
 
 The dock MUST work on any Wi-Fi network. Placement of the device and the home server MUST NOT matter.
 
-- The control plane stays private on the operator’s tailnet. The device pulls the latest frame from a public, token-gated, read-only HTTPS endpoint.
+- The control plane stays private on the operator’s tailnet. The device pulls the latest frame, and in Phase 2 the latest screen description, from a public, token-gated, read-only HTTPS endpoint.
 - The public pull surface MUST NOT expose MCP, CLI, or general write APIs. Phase 1 frame GET stays read-only. Phase 2 MAY add one token-gated action route for reader button presses.
 - Pull credentials MUST be treated as bearer secrets, rotated per device, and kept out of logs, agent context, and public READMEs.
 - Device registration, primary-device selection, removal, and token rotation MUST stay on the operator CLI. They MUST NOT be MCP tools.

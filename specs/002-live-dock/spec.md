@@ -11,7 +11,7 @@ See [`docs/decisions.md`](../../docs/decisions.md#interactive-dock-primitives) a
 
 ## Current status
 
-This is a specification only. `plan.md` and `tasks.md` are not written, and they should not be until the open questions are answered on hardware and the runtime decision is made. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
+[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
 
 ## Problem statement
 

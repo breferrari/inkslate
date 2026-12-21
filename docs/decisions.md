@@ -54,6 +54,14 @@ The three Phase 2 questions asked here have first answers, recorded with their e
 2. On an X4 Pro, a frame's gray planes print as solid ink. Whether text and fills drawn by the app show true gray is not yet tested.
 3. An open, idle app does not hold off auto-sleep.
 
+## Where the reader app lives
+
+The Phase 2 reader app lives in this repository, in `apps/dock/`, outside the host Cargo workspace.
+
+The app and the host are two sides of one contract, the screen description. One repository keeps the format, the host that writes it, and the app that reads it in the same change and the same review. The app builds for another target with another toolchain, so the root `Cargo.toml` excludes its folder and the host's four checks do not build it. It has its own checks, listed in the Phase 2 plan.
+
+Two spikes were built outside this repository before the decision. They are evidence for the spec, not the implementation.
+
 ## TLS trade-off
 
 Plugin downloads go through `src/util/PluginHttp.cpp`. That client calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull stays read-only, scoped to one device, and revocable. Frames stay free of secrets.
