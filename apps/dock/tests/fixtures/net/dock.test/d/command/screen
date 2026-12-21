@@ -1,24 +1,26 @@
-inkslate 1
-title Command
-v 16
- text small UP NEXT
- text title Release review
+inkslate 2
+band COMMAND
+card NEXT
+ text bold Release review
  text body 22:00, 25 min
- rule
+v 4
  h 8
   text bold inkslate-host
   spacer
-  badge OK
- text body Frames current
+  pill line OK
+ text small Frames current
+rule
+v 4
  h 8
   text bold ci-runner
   spacer
-  badge SYNC
- text body Job 1842 packing
+  pill fill SYNC
+ text small Job 1842 packing
+rule
+v 4
  h 8
   text bold release-watch
   spacer
-  badge LIVE
- text body v0.4.1 published
- spacer
- text small Dec 21, 12:42
+  pill line LIVE
+ text small v0.4.1 published
+now 13:42

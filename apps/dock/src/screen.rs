@@ -5,10 +5,9 @@ use core::cell::Cell;
 
 use xpui::prelude::*;
 use xpui::{
-    AnyView, Badge, ButtonStyle, Canvas, ContentUnavailable, Divider, Font, HStack, Key,
-    NavigationScreen, Pen, Point, ProgressView, Rect, Spacer, VStack,
+    Alignment, AnyView, ButtonStyle, Canvas, ContentUnavailable, Divider, Edges, Font, HStack, Ink,
+    Key, NavigationScreen, Pen, Point, Rect, SegmentDigits, Shape, Size, Spacer, VStack,
 };
-use xpui_dessen::app::{Need, has};
 use xpui_dessen::{Error, files, library};
 
 use crate::describe::{Described, Node, Refused, Style};
@@ -18,9 +17,13 @@ use crate::host::{self, Answer, Settings};
 pub enum Msg {
     /// Ask the host again.
     Refresh,
-    /// A button whose action is at this place in the description's list.
-    Act(usize),
 }
+
+/// The side of one session square, and the room between two.
+const SQUARE: i32 = 22;
+const SQUARE_GAP: i32 = 10;
+/// The width of one digit of a time. It is twice as tall.
+const DIGIT: i32 = 72;
 
 /// Why nothing from the host is shown.
 #[derive(Clone, Copy)]
@@ -100,6 +103,69 @@ impl Dock {
     }
 }
 
+/// Words in paper on an ink plate of this shape.
+fn plate(words: &str, font: Font, pad: (i32, i32), shape: Shape) -> AnyView<'_, Msg> {
+    Text::new(words)
+        .font(font)
+        .bold()
+        .foreground(Ink::White)
+        .padding_edges(Edges::HORIZONTAL, pad.0)
+        .padding_edges(Edges::VERTICAL, pad.1)
+        .background(shape, Ink::Black)
+        .boxed()
+}
+
+/// The bar across the top: the screen's name, and when the host answered.
+fn band<'a>(name: &'a str, corner: &'a str) -> AnyView<'a, Msg> {
+    HStack::new(8)
+        .align(Alignment::Center)
+        .extend([
+            Text::new(name).bold().foreground(Ink::White).boxed(),
+            Spacer::new().boxed(),
+            Text::new(corner)
+                .font(Font::ui_small())
+                .foreground(Ink::White)
+                .boxed(),
+        ])
+        .padding(10)
+        .background(Shape::Rect, Ink::Black)
+        .boxed()
+}
+
+/// One digit of a time.
+fn digit(value: u32) -> AnyView<'static, Msg> {
+    SegmentDigits::new(value).digit_width(DIGIT).boxed()
+}
+
+/// The two dots between hours and minutes.
+fn colon() -> AnyView<'static, Msg> {
+    Canvas::new(|pen: &Pen, bounds: Rect| {
+        for third in [1, 2] {
+            let dot = Rect::new(bounds.x(), bounds.y() + third * DIGIT * 2 / 3 - 6, 12, 12);
+            pen.fill(dot, Shape::Rect, Ink::Black);
+        }
+    })
+    .sized(|_| Size::new(12, DIGIT * 2))
+    .boxed()
+}
+
+fn squares(done: u32, total: u32) -> AnyView<'static, Msg> {
+    let (done, total) = (done as i32, total as i32);
+    Canvas::new(move |pen: &Pen, bounds: Rect| {
+        for at in 0..total {
+            let left = bounds.x() + at * (SQUARE + SQUARE_GAP);
+            let square = Rect::new(left, bounds.y(), SQUARE, SQUARE);
+            if at < done {
+                pen.fill(square, Shape::Rect, Ink::Black);
+            } else {
+                pen.stroke(square, Shape::Rect, 2, Ink::Black);
+            }
+        }
+    })
+    .sized(move |_| Size::new(total * (SQUARE + SQUARE_GAP), SQUARE))
+    .boxed()
+}
+
 /// The view of one described component.
 fn view(node: &Node) -> AnyView<'_, Msg> {
     match node {
@@ -108,31 +174,59 @@ fn view(node: &Node) -> AnyView<'_, Msg> {
             gap,
             children,
         } => VStack::new(*gap).extend(children.iter().map(view)).boxed(),
-        Node::Stack { gap, children, .. } => {
-            HStack::new(*gap).extend(children.iter().map(view)).boxed()
-        }
-        Node::Card(children) => VStack::new(8)
+        Node::Stack { gap, children, .. } => HStack::new(*gap)
+            .align(Alignment::Center)
             .extend(children.iter().map(view))
-            .padding(12)
-            .border(2)
+            .boxed(),
+        Node::Card(label, children) => VStack::new(0)
+            .extend([
+                HStack::new(0)
+                    .extend([
+                        plate(label, Font::ui_small(), (8, 4), Shape::Rect),
+                        Spacer::new().boxed(),
+                    ])
+                    .boxed(),
+                VStack::new(8)
+                    .extend(children.iter().map(view))
+                    .padding(12)
+                    .boxed(),
+            ])
+            .border(3)
             .boxed(),
         Node::Text(style, words) => {
             let text = Text::new(words.as_str()).wrap();
             match style {
-                Style::Title => text.font(Font::title()),
                 Style::Body => text,
                 Style::Bold => text.bold(),
                 Style::Small => text.font(Font::ui_small()),
             }
             .boxed()
         }
+        Node::Digits(hours, minutes) => {
+            let tens = (*hours >= 10).then(|| digit(hours / 10));
+            HStack::new(10)
+                .extend(tens.into_iter().chain([
+                    digit(hours % 10),
+                    colon(),
+                    digit(minutes / 10 % 10),
+                    digit(minutes % 10),
+                ]))
+                .boxed()
+        }
+        Node::Squares(done, total) => squares(*done, *total),
+        Node::Pill {
+            filled: true,
+            label,
+        } => plate(label, Font::ui_small(), (10, 4), Shape::Capsule),
+        Node::Pill { label, .. } => Text::new(label.as_str())
+            .font(Font::ui_small())
+            .bold()
+            .padding_edges(Edges::HORIZONTAL, 10)
+            .padding_edges(Edges::VERTICAL, 4)
+            .border(2)
+            .boxed(),
         Node::Rule => Divider::new().boxed(),
         Node::Spacer => Spacer::new().boxed(),
-        Node::Badge(label) => Badge::new(label.as_str()).boxed(),
-        Node::Progress(done, total) => ProgressView::value(*done, *total).boxed(),
-        Node::Button(action, label) => Button::new(label.as_str(), Msg::Act(*action))
-            .style(ButtonStyle::Prominent)
-            .boxed(),
     }
 }
 
@@ -177,31 +271,23 @@ fn frame() -> AnyView<'static, Msg> {
 impl Screen for Dock {
     type Message = Msg;
 
-    fn title(&self) -> Option<&'static str> {
-        Some("Inkslate")
-    }
-
     fn body(&self) -> impl View<Msg> {
-        let hint = if has(Need::Touch) {
-            "Tap to refresh."
-        } else {
-            "Press Confirm to refresh."
+        let content = match &self.shown {
+            Shown::Connecting => {
+                ContentUnavailable::new("Connecting", "Asking the inkslate host.").boxed()
+            }
+            Shown::Screen(described) => VStack::new(16)
+                .extend(
+                    core::iter::once(band(&described.band, &described.now))
+                        .chain(described.root.iter().map(view)),
+                )
+                .boxed(),
+            Shown::Frame => frame(),
+            Shown::Problem(error) => problem(*error),
         };
-        let (content, detail) = match &self.shown {
-            Shown::Connecting => (
-                ContentUnavailable::new("Connecting", "Asking the inkslate host.").boxed(),
-                "",
-            ),
-            Shown::Screen(described) => (
-                VStack::new(16)
-                    .extend(described.root.iter().map(view))
-                    .boxed(),
-                described.title.as_str(),
-            ),
-            Shown::Frame => (frame(), ""),
-            Shown::Problem(error) => (problem(*error), ""),
-        };
-        NavigationScreen::new(content).detail(detail).hint(hint)
+        NavigationScreen::new(content)
+            .bar_title(false)
+            .bar_rule(false)
     }
 
     fn tick(&self) -> Option<Msg> {
@@ -216,12 +302,7 @@ impl Screen for Dock {
         Some(Msg::Refresh)
     }
 
-    fn update(&mut self, message: Msg) {
-        if let (Msg::Act(place), Shown::Screen(described)) = (message, &self.shown)
-            && described.actions.get(place).map(String::as_str) != Some("refresh")
-        {
-            return;
-        }
+    fn update(&mut self, _message: Msg) {
         self.ask();
     }
 }

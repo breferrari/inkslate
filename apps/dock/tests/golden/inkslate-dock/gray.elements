@@ -1,7 +1,5 @@
-button 185,457 110x50 | Retry
-text 170,331 139x34 | Gray Picture
-text 16,16 90x34 | Inkslate
-text 210,465 60x34 | Retry
-text 197,773 86x18 | Tap to refresh.
-text 20,377 439x34 | This app shows 1-bit pictures only. The
-text 54,411 372x34 | sleep screen still shows this one.
+button 185,468 110x50 | Retry
+text 170,342 139x34 | Gray Picture
+text 210,476 60x34 | Retry
+text 20,388 439x34 | This app shows 1-bit pictures only. The
+text 54,422 372x34 | sleep screen still shows this one.

@@ -2,24 +2,28 @@
 //! space deeper than its parent.
 //!
 //! ```text
-//! inkslate 1
-//! title Focus
-//! v 16
-//!  text title Live dock on dessen
-//!  progress 3 4
-//!  button refresh Refresh
+//! inkslate 2
+//! band FOCUS
+//! text bold Live dock on dessen
+//! squares 3 4
+//! digits 14 35
+//! card NEXT
+//!  text body Record the demo
+//! now 13:42
 //! ```
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 /// The description version this app reads.
-const VERSION: &str = "inkslate 1";
+const VERSION: &str = "inkslate 2";
+
+/// The most squares one row holds.
+const MAX_SQUARES: u32 = 8;
 
 /// How a text is set.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Style {
-    Title,
     Body,
     Bold,
     Small,
@@ -34,26 +38,31 @@ pub enum Node {
         gap: i32,
         children: Vec<Node>,
     },
-    /// Children in an outlined box.
-    Card(Vec<Node>),
+    /// Children in an outlined box, under this label.
+    Card(String, Vec<Node>),
     Text(Style, String),
+    /// A time: hours, then minutes.
+    Digits(u32, u32),
+    /// This many squares filled, of this many.
+    Squares(u32, u32),
+    /// A short label in a capsule, filled when it needs a look.
+    Pill {
+        filled: bool,
+        label: String,
+    },
     Rule,
     /// What is left of the room, empty.
     Spacer,
-    Badge(String),
-    Progress(u32, u32),
-    /// A button and the action it sends the host, by its place in
-    /// [`Described::actions`].
-    Button(usize, String),
 }
 
 /// A described screen.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Described {
-    pub title: String,
+    /// The name in the band.
+    pub band: String,
     pub root: Vec<Node>,
-    /// The action each button names, in the order the buttons come.
-    pub actions: Vec<String>,
+    /// When the host answered, as it wrote it. Empty on a kept screen.
+    pub now: String,
 }
 
 /// Why a description was not read.
@@ -71,20 +80,29 @@ impl Described {
     /// # Errors
     ///
     /// [`Refused::Version`] unless the first line is this app's version, and
-    /// [`Refused::Line`] for a component it does not know.
+    /// [`Refused::Line`] for a missing band, a component it does not know, or
+    /// a second card.
     pub fn read(text: &str) -> Result<Described, Refused> {
         let mut lines = text.lines().enumerate().peekable();
         if lines.next().map(|(_, line)| line.trim_end()) != Some(VERSION) {
             return Err(Refused::Version);
         }
-        let mut described = Described::default();
+        let band = lines
+            .next()
+            .and_then(|(_, line)| line.strip_prefix("band "))
+            .ok_or(Refused::Line(2))?;
+        let mut described = Described {
+            band: band.trim().into(),
+            ..Described::default()
+        };
+        let mut cards = 0;
+        described.root = children(&mut lines, 0, &mut cards)?;
         if let Some((_, line)) = lines.peek()
-            && let Some(title) = line.strip_prefix("title ")
+            && let Some(now) = line.strip_prefix("now ")
         {
-            described.title = title.trim().into();
+            described.now = now.trim().into();
             lines.next();
         }
-        described.root = children(&mut lines, 0, &mut described.actions)?;
         match lines.next() {
             Some((at, _)) => Err(Refused::Line(at + 1)),
             None => Ok(described),
@@ -94,12 +112,14 @@ impl Described {
 
 type Lines<'a> = core::iter::Peekable<core::iter::Enumerate<core::str::Lines<'a>>>;
 
+/// Two whole numbers with a space between.
+fn pair(said: &str) -> Option<(u32, u32)> {
+    let (first, second) = said.split_once(' ')?;
+    Some((first.parse().ok()?, second.parse().ok()?))
+}
+
 /// The components at `depth`, each with the deeper lines under it.
-fn children(
-    lines: &mut Lines<'_>,
-    depth: usize,
-    actions: &mut Vec<String>,
-) -> Result<Vec<Node>, Refused> {
+fn children(lines: &mut Lines<'_>, depth: usize, cards: &mut u32) -> Result<Vec<Node>, Refused> {
     let mut made = Vec::new();
     while let Some((at, line)) = lines.peek().copied() {
         let line = line.trim_end();
@@ -108,7 +128,7 @@ fn children(
             lines.next();
             continue;
         }
-        if line.len() - rest.len() != depth {
+        if line.len() - rest.len() != depth || (depth == 0 && rest.starts_with("now ")) {
             break;
         }
         lines.next();
@@ -118,13 +138,18 @@ fn children(
             "v" | "h" => Node::Stack {
                 across: kind == "h",
                 gap: said.parse().map_err(|_| refused)?,
-                children: children(lines, depth + 1, actions)?,
+                children: children(lines, depth + 1, cards)?,
             },
-            "card" => Node::Card(children(lines, depth + 1, actions)?),
+            "card" => {
+                *cards += 1;
+                if *cards > 1 {
+                    return Err(refused);
+                }
+                Node::Card(said.into(), children(lines, depth + 1, cards)?)
+            }
             "text" => {
                 let (style, words) = said.split_once(' ').ok_or(refused)?;
                 let style = match style {
-                    "title" => Style::Title,
                     "body" => Style::Body,
                     "bold" => Style::Bold,
                     "small" => Style::Small,
@@ -132,21 +157,28 @@ fn children(
                 };
                 Node::Text(style, words.into())
             }
+            "digits" => {
+                let (hours, minutes) = pair(said).ok_or(refused)?;
+                Node::Digits(hours, minutes)
+            }
+            "squares" => match pair(said) {
+                Some((done, total)) if total <= MAX_SQUARES => Node::Squares(done, total),
+                _ => return Err(refused),
+            },
+            "pill" => {
+                let (kind, label) = said.split_once(' ').ok_or(refused)?;
+                let filled = match kind {
+                    "fill" => true,
+                    "line" => false,
+                    _ => return Err(refused),
+                };
+                Node::Pill {
+                    filled,
+                    label: label.into(),
+                }
+            }
             "rule" => Node::Rule,
             "spacer" => Node::Spacer,
-            "badge" => Node::Badge(said.into()),
-            "progress" => {
-                let (done, total) = said.split_once(' ').ok_or(refused)?;
-                Node::Progress(
-                    done.parse().map_err(|_| refused)?,
-                    total.parse().map_err(|_| refused)?,
-                )
-            }
-            "button" => {
-                let (action, label) = said.split_once(' ').ok_or(refused)?;
-                actions.push(action.into());
-                Node::Button(actions.len() - 1, label.into())
-            }
             _ => return Err(refused),
         });
     }

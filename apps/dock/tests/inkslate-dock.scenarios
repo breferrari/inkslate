@@ -4,7 +4,7 @@ app = inkslate-dock
 manifest = app.json
 
 walk command sizes=480x800 fs=fixtures/storage/command net=fixtures/net expect="Release review" :
-check bar "Inkslate" is detail=Command
+
 walk focus sizes=480x800 fs=fixtures/storage/focus net=fixtures/net expect="Live dock on dessen" :
 walk agent-feed sizes=480x800 fs=fixtures/storage/agent-feed net=fixtures/net expect="release-watch" :
 walk media sizes=480x800 fs=fixtures/storage/media net=fixtures/net expect="Night Ferry" :

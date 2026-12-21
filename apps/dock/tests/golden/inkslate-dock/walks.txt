@@ -8,7 +8,7 @@ unknown unknown waiting
 no-settings no-settings waiting
 no-host no-host waiting
 refused refused waiting
-kept-away media waiting
+kept-away kept-away waiting
 kept-back focus waiting
 again focus waiting
 long long waiting

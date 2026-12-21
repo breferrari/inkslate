@@ -1,9 +1,7 @@
-inkslate 1
-title Now Playing
-v 16
- text small Apple Music
- text title Night Ferry
- text body Harbor Line
- text small Low Tide
- spacer
- text small Dec 21, 12:42
+inkslate 2
+band NOW PLAYING
+text small Apple Music
+text bold Night Ferry
+text body Harbor Line
+text small Low Tide
+now 13:42

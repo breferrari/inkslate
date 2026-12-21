@@ -1,6 +1,4 @@
-button 184,440 110x50 | Retry
-text 16,16 90x34 | Inkslate
-text 172,348 135x34 | No Host Set
-text 39,394 401x34 | Put the dock file in the app's folder.
-text 209,448 60x34 | Retry
-text 197,773 86x18 | Tap to refresh.
+button 184,451 110x50 | Retry
+text 172,359 135x34 | No Host Set
+text 39,405 401x34 | Put the dock file in the app's folder.
+text 209,459 60x34 | Retry
