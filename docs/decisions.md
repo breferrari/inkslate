@@ -62,6 +62,15 @@ The app and the host are two sides of one contract, the screen description. One 
 
 Two spikes were built outside this repository before the decision. They are evidence for the spec, not the implementation.
 
+The app is GPL-3.0-only, as the repository is. Its dependencies were read on 2026-12-21 at the commits the spikes used:
+
+| Dependency | Licence | May a GPL-3.0-only app link it |
+| --- | --- | --- |
+| `xpui` (`bbf706e`) | MIT, with a `LICENSE` file | Yes |
+| `xpui-dessen` (`bd89782`) | MIT, with a `LICENSE` file | Yes |
+| `xpui-chrome` (`7dc085b`) | MIT, with a `LICENSE` file | Yes |
+| `dessen` Rust SDK (`0d9a4f0`) | MIT in the crate's `Cargo.toml`. The repository has no licence file | Yes, on the crate's declaration. A licence file upstream would settle it |
+
 ## TLS trade-off
 
 Plugin downloads go through `src/util/PluginHttp.cpp`. That client calls `setInsecure()` because no CA bundle ships. Phase 1 relies on unverified HTTPS plus a high-entropy bearer token. An on-path attacker on untrusted Wi-Fi could intercept the pull token or substitute the BMP. The pull stays read-only, scoped to one device, and revocable. Frames stay free of secrets.

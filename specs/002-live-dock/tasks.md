@@ -13,7 +13,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** Clear what could stop the app from living in this repository.
 
-- [ ] T049 Read the licences of `xpui`, `xpui-dessen`, `xpui-chrome`, and `dessen` at the commits the app will pin, and record in `docs/decisions.md`, under "Where the reader app lives", whether a GPL-3.0-only app may link each. Stop and ask the owner if one may not
+- [x] T049 Read the licences of `xpui`, `xpui-dessen`, `xpui-chrome`, and `dessen` at the commits the app will pin, and record in `docs/decisions.md`, under "Where the reader app lives", whether a GPL-3.0-only app may link each. Stop and ask the owner if one may not
 - [ ] T050 Confirm that `dsn` installs and runs `dsn check` and `dsn test` on a Linux CI runner, using a throwaway branch or a local Linux container. Record the install command and the time it takes in `specs/002-live-dock/plan.md`, under "How the checks treat the app". If it does not run, stop and ask the owner
 
 **Checkpoint:** Both answers are written down. Neither blocks.
