@@ -1,7 +1,7 @@
 use inkslate_core::GrayLevels;
 use serde::{Deserialize, Serialize};
 
-use crate::{Canvas, Tone};
+use crate::{Canvas, MONO_PALETTE, Tone};
 
 /// The gray depth of a served frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -58,9 +58,6 @@ const BAYER: [[u32; 8]; 8] = [
     [63, 31, 55, 23, 61, 29, 53, 21],
 ];
 
-/// What a 1-bit panel shows for each index.
-const MONO_LEVELS: [u8; 2] = [0, 255];
-
 /// How far from paper a light fill stays ink in a 1-bit frame.
 const MONO_OUTLINE: usize = 2;
 
@@ -78,7 +75,7 @@ pub(crate) fn quantize(canvas: &Canvas, levels: GrayLevels, output: Output) -> V
             canvas.pixels().iter().map(|&g| nearest_native(g)).collect(),
             &levels,
         ),
-        Mode::Mono1 => (mono_interface(canvas), &MONO_LEVELS),
+        Mode::Mono1 => (mono_interface(canvas), &MONO_PALETTE),
     };
     match output.dither {
         Dither::Ordered => {

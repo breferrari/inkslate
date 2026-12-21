@@ -5,15 +5,14 @@ use image::{GrayImage, ImageReader, Limits};
 use inkslate_core::Size;
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Rect, Result};
+use crate::canvas::mix;
+use crate::{Error, Rect, Result, Tone};
 
 /// The widest or tallest image the host will decode.
 pub const MAX_PICTURE_SIDE: u32 = 8192;
 
 /// Memory one decode may use.
 const MAX_DECODE_BYTES: u64 = 256 * 1024 * 1024;
-
-const PAPER: u8 = 255;
 
 /// How a picture fills an area of a different shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -60,10 +59,14 @@ impl Picture {
         reader.limits(limits);
         let decoded = reader.decode().map_err(|e| failed(&e))?;
 
-        let source = decoded.into_luma_alpha8();
-        let (width, height) = source.dimensions();
-        let gray = source.pixels().map(|pixel| over_paper(pixel.0)).collect();
-        Self::from_gray(Size::new(width, height), gray)
+        let size = Size::new(decoded.width(), decoded.height());
+        let gray = if decoded.color().has_alpha() {
+            let source = decoded.into_luma_alpha8();
+            source.pixels().map(|pixel| over_paper(pixel.0)).collect()
+        } else {
+            decoded.into_luma8().into_raw()
+        };
+        Self::from_gray(size, gray)
     }
 
     /// A picture from one gray value per pixel, row by row from the top.
@@ -146,8 +149,7 @@ fn scale(value: u32, numerator: u32, denominator: u32) -> u32 {
 }
 
 fn over_paper([gray, alpha]: [u8; 2]) -> u8 {
-    let alpha = u32::from(alpha);
-    ((u32::from(gray) * alpha + u32::from(PAPER) * (255 - alpha) + 127) / 255) as u8
+    mix(Tone::Paper.gray(), gray, alpha)
 }
 
 #[cfg(test)]
@@ -200,6 +202,23 @@ mod tests {
         assert_eq!(over_paper([0, 255]), 0);
         assert_eq!(over_paper([100, 255]), 100);
         assert_eq!(over_paper([0, 128]), 127);
+    }
+
+    #[test]
+    fn opaque_matches_alpha() {
+        for bytes in [
+            &include_bytes!("../../../testdata/gradient-96x64.jpg")[..],
+            include_bytes!("../../../testdata/bands-480x800.bmp"),
+        ] {
+            let decoded = image::load_from_memory(bytes).unwrap();
+            assert!(!decoded.color().has_alpha());
+            let gray: Vec<u8> = decoded
+                .to_luma_alpha8()
+                .pixels()
+                .map(|pixel| over_paper(pixel.0))
+                .collect();
+            assert_eq!(Picture::decode(bytes).unwrap().pixels.into_raw(), gray);
+        }
     }
 
     #[test]

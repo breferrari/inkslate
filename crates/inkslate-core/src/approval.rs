@@ -1,19 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result};
+use crate::random::random;
+use crate::{Error, Result, hex};
 
 /// The time limit of an approval that names none, in seconds.
 pub const DEFAULT_LIMIT_SECS: u64 = 15 * 60;
 /// The longest time limit an approval may have, in seconds.
 pub const MAX_LIMIT_SECS: u64 = 24 * 60 * 60;
-
-const MAX_ROWS: usize = 3;
-const MAX_ASKER: usize = 24;
-const MAX_QUESTION: usize = 80;
-const MAX_CONTEXT: usize = 96;
-const MAX_FACT_NAME: usize = 16;
-const MAX_FACT_VALUE: usize = 32;
-const MAX_CHANGE: usize = 48;
 
 /// What an approval is asked with.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +79,21 @@ pub struct Approval {
 }
 
 impl Approval {
+    /// The most facts, and the most lines of change.
+    pub const MAX_ROWS: usize = 3;
+    /// The most characters in the asker's name.
+    pub const MAX_ASKER: usize = 24;
+    /// The most characters in the question.
+    pub const MAX_QUESTION: usize = 80;
+    /// The most characters in the line of context.
+    pub const MAX_CONTEXT: usize = 96;
+    /// The most characters in a fact's name.
+    pub const MAX_FACT_NAME: usize = 16;
+    /// The most characters in a fact's value.
+    pub const MAX_FACT_VALUE: usize = 32;
+    /// The most characters in a line of change.
+    pub const MAX_CHANGE: usize = 48;
+
     /// A pending approval asked at `now`, with `id` naming it.
     ///
     /// # Errors
@@ -93,13 +101,13 @@ impl Approval {
     /// [`Error::InvalidApproval`] when a part is missing, too long, holds a
     /// line break, or the time limit is zero or over 24 hours.
     pub fn new(id: impl Into<String>, new: NewApproval, now: u64) -> Result<Self> {
-        let asker = line("asker", &new.asker, MAX_ASKER, true)?;
-        let question = line("question", &new.question, MAX_QUESTION, true)?;
-        let context = line("context", &new.context, MAX_CONTEXT, false)?;
-        if new.facts.len() > MAX_ROWS {
+        let asker = line("asker", &new.asker, Self::MAX_ASKER, true)?;
+        let question = line("question", &new.question, Self::MAX_QUESTION, true)?;
+        let context = line("context", &new.context, Self::MAX_CONTEXT, false)?;
+        if new.facts.len() > Self::MAX_ROWS {
             return Err(invalid("at most three facts"));
         }
-        if new.changes.len() > MAX_ROWS {
+        if new.changes.len() > Self::MAX_ROWS {
             return Err(invalid("at most three lines of change"));
         }
         let facts = new
@@ -107,15 +115,15 @@ impl Approval {
             .iter()
             .map(|(name, value)| {
                 Ok((
-                    line("fact name", name, MAX_FACT_NAME, true)?,
-                    line("fact value", value, MAX_FACT_VALUE, true)?,
+                    line("fact name", name, Self::MAX_FACT_NAME, true)?,
+                    line("fact value", value, Self::MAX_FACT_VALUE, true)?,
                 ))
             })
             .collect::<Result<_>>()?;
         let changes = new
             .changes
             .iter()
-            .map(|change| line("change", change, MAX_CHANGE, true))
+            .map(|change| line("change", change, Self::MAX_CHANGE, true))
             .collect::<Result<_>>()?;
         let limit_secs = new.limit_secs.unwrap_or(DEFAULT_LIMIT_SECS);
         if limit_secs == 0 || limit_secs > MAX_LIMIT_SECS {
@@ -141,10 +149,7 @@ impl Approval {
     /// [`Error::InvalidApproval`] as [`Approval::new`], and
     /// [`Error::Random`] when the operating system cannot supply randomness.
     pub fn ask(new: NewApproval, now: u64) -> Result<Self> {
-        let mut bytes = [0u8; 8];
-        getrandom::fill(&mut bytes).map_err(|e| Error::Random(e.to_string()))?;
-        let id: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-        Self::new(id, new, now)
+        Self::new(hex(&random::<8>()?), new, now)
     }
 
     /// The name the asker reads its outcome by.

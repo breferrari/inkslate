@@ -1,0 +1,96 @@
+//! Asking the host, and what its answer puts on the panel.
+
+use alloc::string::String;
+
+use xpui_dessen::Error;
+
+use super::problem::{
+    GRAY_PICTURE, NO_SETTINGS, NOT_REACHED, NOT_READ, TOKEN_REFUSED, UPDATE_NEEDED,
+};
+use super::{Dock, Request, Shown, frame_path};
+use crate::describe::{self, Buttons, Refused};
+use crate::host::{self, Answer};
+use crate::page::Page;
+
+impl Dock {
+    /// Makes the request that is due, and shows what the host answers.
+    pub(super) fn fetch(&mut self) {
+        let served = match self.request.take() {
+            Some(Request::Press(place)) => self.send(place),
+            _ => self.ask(),
+        };
+        if let Some(text) = served {
+            self.take(text);
+        }
+    }
+
+    /// Asks the host for the screen. Gives the page it served, or shows what
+    /// it has in place of one.
+    #[inline(never)]
+    fn ask(&mut self) -> Option<String> {
+        let Some(settings) = &self.settings else {
+            self.shown = Shown::Problem(NO_SETTINGS);
+            return None;
+        };
+        let answer = settings.screen();
+        self.away = answer.is_err();
+        let on_panel = match self.shown {
+            Shown::Page => !self.page.text.is_empty(),
+            Shown::Picture => true,
+            Shown::Problem(_) => false,
+        };
+        self.shown = match answer {
+            Ok(Answer::Screen(text)) => return Some(text),
+            Ok(Answer::NoScreen) => {
+                let saved = frame_path().and_then(|path| settings.frame(&path).map(|()| path));
+                match saved {
+                    Ok(path) if host::one_bit(&path) => Shown::Picture,
+                    Ok(_) => Shown::Problem(GRAY_PICTURE),
+                    Err(_) => Shown::Problem(NOT_REACHED),
+                }
+            }
+            // What is already on the panel stays when the host is away.
+            Err(Error::Unavailable | Error::Io) if on_panel => return None,
+            Err(Error::Denied) => Shown::Problem(TOKEN_REFUSED),
+            Err(_) => Shown::Problem(NOT_REACHED),
+        };
+        None
+    }
+
+    /// Shows a page the host served, if it reads.
+    #[inline(never)]
+    fn take(&mut self, text: String) {
+        let Page { text, time, trust } = Page::open(text, self.settings.as_ref());
+        self.page.time = time;
+        self.page.trust = trust;
+        self.shown = match describe::read(&text, Buttons::default()).map(|_| ()) {
+            Ok(()) => {
+                if text != self.page.text {
+                    host::keep(&text);
+                    self.page.text = text;
+                }
+                Shown::Page
+            }
+            Err(Refused::Version) => Shown::Problem(UPDATE_NEEDED),
+            Err(Refused::Line(_)) => Shown::Problem(NOT_READ),
+        };
+    }
+
+    /// Sends the press of the button at `place`, and gives the page the host
+    /// answers with.
+    #[inline(never)]
+    fn send(&mut self, place: u8) -> Option<String> {
+        let sent = match (&self.settings, describe::press(&self.page.text, place)) {
+            (Some(settings), Some((page, count, action))) => {
+                settings.press(page, count, action).ok()
+            }
+            _ => None,
+        };
+        self.unsent = sent.is_none();
+        self.away &= self.unsent;
+        match sent {
+            Some(text) if text.is_empty() => self.ask(),
+            sent => sent,
+        }
+    }
+}

@@ -8,6 +8,7 @@ extern crate alloc;
 
 mod describe;
 mod host;
+mod page;
 mod screen;
 
 use xpui::{App, SelectionStyle};

@@ -1,51 +1,31 @@
 //! The MCP endpoint, driven through its router without a socket.
 
+mod common;
+
 use std::fs;
 use std::sync::Arc;
+
+use common::{Host, PNG};
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use http_body_util::BodyExt;
-use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
-use inkslate_server::{Dock, McpConfig, mcp_router, pull_router};
+use inkslate_core::{DeviceId, DeviceRegistry, ProfileRegistry};
+use inkslate_server::{McpConfig, mcp_router, pull_router};
 use serde_json::{Value, json};
-use tempfile::TempDir;
+
 use tower::ServiceExt;
 
-const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
 const STATELESS: &str = "2026-07-28";
 
-struct Host {
-    _temp: TempDir,
-    data: DataDir,
-    dock: Arc<Dock>,
-    tokens: Vec<String>,
+fn host() -> Host {
+    Host::with(&[("desk", "xteink-x4-pro"), ("shelf", "xteink-x3")])
 }
 
 impl Host {
-    fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
-        let data = DataDir::at(temp.path());
-        let profiles = ProfileRegistry::builtin().unwrap();
-        let mut devices = DeviceRegistry::default();
-        let mut tokens = Vec::new();
-        for (name, profile) in [("desk", "xteink-x4-pro"), ("shelf", "xteink-x3")] {
-            let new = NewDevice::new(DeviceId::new(name).unwrap(), profile);
-            let device = devices.add(new, &profiles).unwrap();
-            tokens.push(device.pull_token.expose().to_owned());
-        }
-        devices.save(&data.devices_file()).unwrap();
-        fs::create_dir_all(data.media_dir()).unwrap();
-        fs::write(data.media_dir().join("art.png"), PNG).unwrap();
-        Self {
-            dock: Arc::new(Dock::open(data.clone()).unwrap()),
-            _temp: temp,
-            data,
-            tokens,
-        }
-    }
-
     fn router(&self) -> Router {
         mcp_router(Arc::clone(&self.dock), McpConfig::default())
     }
@@ -113,7 +93,7 @@ fn focus() -> Value {
 
 #[tokio::test]
 async fn handshake_era() {
-    let host = Host::new();
+    let host = host();
     let init = json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": { "protocolVersion": "2025-06-18", "capabilities": {},
@@ -150,7 +130,7 @@ async fn handshake_era() {
 
 #[tokio::test]
 async fn stateless_era() {
-    let host = Host::new();
+    let host = host();
     let version = ("mcp-protocol-version", STATELESS);
 
     let discover = stateless("server/discover", json!({}));
@@ -193,7 +173,7 @@ async fn stateless_era() {
 
 #[tokio::test]
 async fn stateless_rejections() {
-    let host = Host::new();
+    let host = host();
     let version = ("mcp-protocol-version", STATELESS);
     let list = stateless("tools/list", json!({}));
     let call = stateless(
@@ -263,7 +243,7 @@ async fn stateless_rejections() {
 
 #[tokio::test]
 async fn transport_rules() {
-    let host = Host::new();
+    let host = host();
     let send =
         |method: Method, uri: &'static str, content_type: &'static str, body: &'static str| {
             let router = host.router();
@@ -322,7 +302,7 @@ async fn transport_rules() {
 
 #[tokio::test]
 async fn foreign_origins_are_refused() {
-    let host = Host::new();
+    let host = host();
     let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" });
 
     let (status, _) = host
@@ -350,7 +330,7 @@ async fn foreign_origins_are_refused() {
 
 #[tokio::test]
 async fn rate_limit() {
-    let host = Host::new();
+    let host = host();
     let config = McpConfig {
         requests_per_minute: 2,
         ..McpConfig::default()
@@ -378,7 +358,7 @@ async fn rate_limit() {
 
 #[tokio::test]
 async fn tool_list_is_fixed() {
-    let host = Host::new();
+    let host = host();
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
     let (_, body) = host.post(&list, &[]).await;
     let tools = body["result"]["tools"].as_array().unwrap();
@@ -411,7 +391,7 @@ async fn tool_list_is_fixed() {
 
 #[tokio::test]
 async fn set_layout_and_status() {
-    let host = Host::new();
+    let host = host();
     let frame = host.tool_ok("dock_set_layout", focus()).await;
     assert_eq!(frame["layout"], "focus");
     assert_eq!(frame["device_id"], "desk");
@@ -442,7 +422,7 @@ async fn set_layout_and_status() {
 
 #[tokio::test]
 async fn mode_and_dither() {
-    let host = Host::new();
+    let host = host();
     let mut mono = focus();
     mono["mode"] = "mono1".into();
     let frame = host.tool_ok("dock_set_layout", mono).await;
@@ -465,7 +445,7 @@ async fn mode_and_dither() {
 
 #[tokio::test]
 async fn tool_errors_are_results() {
-    let host = Host::new();
+    let host = host();
     let mut mode = focus();
     mode["mode"] = "gray16".into();
     let mut dither = focus();
@@ -525,7 +505,7 @@ async fn tool_errors_are_results() {
 
 #[tokio::test]
 async fn set_image_both_ways() {
-    let host = Host::new();
+    let host = host();
     let by_path = host
         .tool_ok(
             "dock_set_image",
@@ -535,23 +515,7 @@ async fn set_image_both_ways() {
     assert_eq!(by_path["layout"], "image");
     assert_eq!(by_path["show_stamp"], false);
 
-    let encoded = {
-        use std::fmt::Write;
-        let table = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut out = String::new();
-        for chunk in PNG.chunks(3) {
-            let n =
-                chunk.iter().fold(0u32, |n, &b| n << 8 | u32::from(b)) << (8 * (3 - chunk.len()));
-            for i in 0..4 {
-                if i <= chunk.len() {
-                    write!(out, "{}", table[(n >> (18 - 6 * i) & 63) as usize] as char).unwrap();
-                } else {
-                    out.push('=');
-                }
-            }
-        }
-        out
-    };
+    let encoded = STANDARD.encode(PNG);
     let inline = host
         .tool_ok(
             "dock_set_image",
@@ -564,7 +528,7 @@ async fn set_image_both_ways() {
 
 #[tokio::test]
 async fn playlist_actions() {
-    let host = Host::new();
+    let host = host();
     let empty = host
         .tool_ok("dock_playlist", json!({ "action": "get" }))
         .await;
@@ -600,7 +564,7 @@ async fn playlist_actions() {
 
 #[tokio::test]
 async fn tokens_never_leave() {
-    let host = Host::new();
+    let host = host();
     host.tool_ok("dock_set_layout", focus()).await;
     let mut seen = String::new();
     for (name, arguments) in [
@@ -627,7 +591,7 @@ async fn tokens_never_leave() {
 
 #[tokio::test]
 async fn listeners_do_not_share_routes() {
-    let host = Host::new();
+    let host = host();
     let pull = pull_router(
         Arc::clone(&host.dock),
         inkslate_server::PullConfig::default(),
@@ -662,7 +626,7 @@ impl Host {
 
 #[tokio::test]
 async fn approval_asked_and_read() {
-    let host = Host::new();
+    let host = host();
     let secret = host.enable_actions("desk");
     let none = host.tool_error("dock_answer", json!({ "id": "x" })).await;
     assert!(none.contains("no approval has been asked"), "{none}");
@@ -708,7 +672,7 @@ async fn approval_asked_and_read() {
 
 #[tokio::test]
 async fn approval_tools_refuse() {
-    let host = Host::new();
+    let host = host();
     let off = host
         .tool_error("dock_ask", json!({ "asker": "a", "question": "b" }))
         .await;
@@ -741,7 +705,7 @@ async fn approval_tools_refuse() {
 
 #[tokio::test]
 async fn answers_belong_to_their_asker() {
-    let host = Host::new();
+    let host = host();
     host.enable_actions("desk");
     let ask = |asker: &str| json!({ "asker": asker, "question": "Go?" });
     let first = host.tool_ok("dock_ask", ask("a")).await;

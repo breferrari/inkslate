@@ -4,6 +4,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::atomic::{self, Access};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::lock::{self, DataLock};
@@ -98,12 +99,7 @@ impl DataDir {
     ///
     /// [`Error::Io`] when a frame exists but cannot be read.
     pub fn read_frame(&self, id: &DeviceId) -> Result<Option<Vec<u8>>> {
-        let path = self.frame_file(id);
-        match fs::read(&path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Error::io(path, e)),
-        }
+        read(&self.frame_file(id))
     }
 
     /// Stores the description of a reader's current frame.
@@ -112,10 +108,7 @@ impl DataDir {
     ///
     /// [`Error::Io`] when the file cannot be written.
     pub fn write_frame_meta(&self, meta: &FrameMeta) -> Result<()> {
-        let path = self.frame_meta_file(&meta.device_id);
-        let text =
-            serde_json::to_string_pretty(meta).map_err(|e| Error::parse(path.display(), e))?;
-        atomic::write(&path, text.as_bytes(), Access::Default)
+        write_json(&self.frame_meta_file(&meta.device_id), meta)
     }
 
     /// The description of a reader's current frame, or `None` when there is none.
@@ -144,12 +137,7 @@ impl DataDir {
     /// [`Error::Io`] when `name` is not a plain file name or the file
     /// exists but cannot be read.
     pub fn read_slot_file(&self, id: &DeviceId, name: &str) -> Result<Option<Vec<u8>>> {
-        let path = self.slot_file(id, name)?;
-        match fs::read(&path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Error::io(path, e)),
-        }
+        read(&self.slot_file(id, name)?)
     }
 
     /// A named JSON record from a reader's slot, or `None` when it does not
@@ -165,6 +153,22 @@ impl DataDir {
         name: &str,
     ) -> Result<Option<T>> {
         read_json(&self.slot_file(id, name)?)
+    }
+
+    /// Stores a named JSON record in a reader's slot, replacing it in one step.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] when the record cannot be written as JSON, and
+    /// [`Error::Io`] when `name` is not a plain file name or the file cannot
+    /// be written.
+    pub fn write_slot_json<T: Serialize>(
+        &self,
+        id: &DeviceId,
+        name: &str,
+        record: &T,
+    ) -> Result<()> {
+        write_json(&self.slot_file(id, name)?, record)
     }
 
     /// Deletes a named file from a reader's slot. A missing file is not an error.
@@ -188,10 +192,7 @@ impl DataDir {
     ///
     /// [`Error::Io`] when the file cannot be written.
     pub fn write_pull(&self, id: &DeviceId, record: &PullRecord) -> Result<()> {
-        let path = self.pull_file(id, record.outcome);
-        let text =
-            serde_json::to_string_pretty(record).map_err(|e| Error::parse(path.display(), e))?;
-        atomic::write(&path, text.as_bytes(), Access::Default)
+        write_json(&self.pull_file(id, record.outcome), record)
     }
 
     /// A reader's most recent pull of a frame or the placeholder, or `None`
@@ -277,11 +278,23 @@ fn locate(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     base.map(|base| base.join(APP_DIR))
 }
 
+/// A file's bytes, or `None` when it does not exist.
+fn read(path: &Path) -> Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Error::io(path, e)),
+    }
+}
+
+fn write_json(path: &Path, record: &impl Serialize) -> Result<()> {
+    let text = serde_json::to_vec_pretty(record).map_err(|e| Error::parse(path.display(), e))?;
+    atomic::write(path, &text, Access::Default)
+}
+
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(Error::io(path, e)),
+    let Some(bytes) = read(path)? else {
+        return Ok(None);
     };
     serde_json::from_slice(&bytes)
         .map(Some)

@@ -87,28 +87,21 @@ impl FocusPayload {
 pub(super) fn draw(painter: &mut Painter<'_>, payload: &FocusPayload, stamp: Option<&str>) {
     let top = painter.band("FOCUS", stamp);
     let ends = payload.ends.as_deref().and_then(clock_time);
-    let (mut main, mut side) = match ends {
-        Some(_) if painter.is_landscape() => painter.halves(top),
-        _ => (painter.page(top), painter.page(top)),
-    };
+    let mut columns = painter.columns(top, ends.is_some());
 
-    painter.says(&mut main, &payload.session, Face::Small, 1);
-    painter.says(&mut main, &payload.target, Face::Bold, 3);
+    painter.says(&mut columns.main, &payload.session, Face::Small, 1);
+    painter.says(&mut columns.main, &payload.target, Face::Bold, 3);
     match payload.sessions {
-        Some(sessions) => painter.squares(&mut main, sessions),
-        None => painter.says(&mut main, &payload.progress, Face::Small, 1),
+        Some(sessions) => painter.squares(&mut columns.main, sessions),
+        None => painter.says(&mut columns.main, &payload.progress, Face::Small, 1),
     }
     if let Some((hours, minutes)) = ends {
-        let column = if painter.is_landscape() {
-            &mut side
-        } else {
-            &mut main
-        };
+        let column = columns.rest();
         painter.says(column, "ENDS AT", Face::Small, 1);
         painter.digits(column, hours, minutes);
     }
     if let Some(next) = &payload.next {
-        painter.card(&mut main, "NEXT", |painter, inner| {
+        painter.card(&mut columns.main, "NEXT", |painter, inner| {
             painter.says(inner, next, Face::Body, 2);
         });
     }

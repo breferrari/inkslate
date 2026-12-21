@@ -2,10 +2,10 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result};
+use crate::random::random;
+use crate::{Error, Result, hex};
 
 const RANDOM_BYTES: usize = 32;
-const HEX: &[u8; 16] = b"0123456789abcdef";
 
 /// The secret a reader and the host share to sign pages and presses.
 ///
@@ -22,14 +22,7 @@ impl ActionSecret {
     ///
     /// [`Error::Random`] when the operating system cannot supply randomness.
     pub fn generate() -> Result<Self> {
-        let mut bytes = [0u8; RANDOM_BYTES];
-        getrandom::fill(&mut bytes).map_err(|e| Error::Random(e.to_string()))?;
-        let mut text = String::with_capacity(RANDOM_BYTES * 2);
-        for byte in bytes {
-            text.push(char::from(HEX[usize::from(byte >> 4)]));
-            text.push(char::from(HEX[usize::from(byte & 15)]));
-        }
-        Ok(Self(text))
+        Ok(Self(hex(&random::<RANDOM_BYTES>()?)))
     }
 
     /// The secret itself, for the reader's settings file or the devices file.
@@ -55,7 +48,8 @@ impl TryFrom<String> for ActionSecret {
     type Error = Error;
 
     fn try_from(text: String) -> Result<Self> {
-        if text.len() == RANDOM_BYTES * 2 && text.bytes().all(|b| HEX.contains(&b)) {
+        let digits = text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+        if text.len() == RANDOM_BYTES * 2 && digits {
             Ok(Self(text))
         } else {
             Err(Error::InvalidSecret)

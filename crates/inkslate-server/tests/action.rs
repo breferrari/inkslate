@@ -1,35 +1,40 @@
 //! Approvals: the page a reader is served, the signed press that answers it,
 //! and everything that must not.
 
-use std::fs;
-use std::sync::Arc;
+mod common;
+
+use std::ops::Deref;
 use std::time::Duration;
 
-use axum::Router;
+use common::{bytes, text};
+
 use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
 use hmac::{Hmac, Mac};
-use http_body_util::BodyExt;
-use inkslate_core::{
-    ApprovalState, DataDir, DeviceId, DeviceRegistry, NewApproval, NewDevice, ProfileRegistry,
-};
+
+use inkslate_core::{ApprovalState, DeviceId, DeviceRegistry, NewApproval, ProfileRegistry, hex};
 use inkslate_render::{FocusPayload, Layout, MAX_DESCRIPTION_BYTES, Output};
-use inkslate_server::{Dock, Error, ImageRequest, PlaylistRequest, PullConfig, pull_router};
+use inkslate_server::{Error, ImageRequest, PlaylistRequest};
 use sha2::Sha256;
-use tempfile::TempDir;
+
 use tower::ServiceExt;
 
 const SCREEN: &str = "/d/desk/screen";
 const FRAME: &str = "/d/desk/frame.bmp";
 const ACTION: &str = "/d/desk/action";
-const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
 
+/// A dock and the action secret of its reader.
 struct Host {
-    _temp: TempDir,
-    data: DataDir,
-    dock: Arc<Dock>,
-    token: String,
+    base: common::Host,
     secret: String,
+}
+
+impl Deref for Host {
+    type Target = common::Host;
+
+    fn deref(&self) -> &common::Host {
+        &self.base
+    }
 }
 
 impl Host {
@@ -43,34 +48,10 @@ impl Host {
     }
 
     fn without_actions() -> Self {
-        let temp = tempfile::tempdir().unwrap();
-        let data = DataDir::at(temp.path());
-        let profiles = ProfileRegistry::builtin().unwrap();
-        let mut devices = DeviceRegistry::default();
-        let token = devices
-            .add(NewDevice::new(desk(), "xteink-x4-pro"), &profiles)
-            .unwrap()
-            .pull_token
-            .expose()
-            .to_owned();
-        devices.save(&data.devices_file()).unwrap();
-        fs::create_dir_all(data.media_dir()).unwrap();
-        fs::write(data.media_dir().join("art.png"), PNG).unwrap();
         Self {
-            dock: Arc::new(Dock::open(data.clone()).unwrap()),
-            _temp: temp,
-            data,
-            token,
+            base: common::Host::desk(),
             secret: String::new(),
         }
-    }
-
-    fn router(&self, requests_per_minute: u32) -> Router {
-        let config = PullConfig {
-            requests_per_minute,
-            ..PullConfig::default()
-        };
-        pull_router(Arc::clone(&self.dock), config)
     }
 
     fn set_focus(&self) {
@@ -92,6 +73,19 @@ impl Host {
         self.dock.ask(None, question(None)).unwrap().id
     }
 
+    /// Moves the time the approval was asked back past its limit.
+    fn run_out(&self) {
+        let mut held: serde_json::Value = self
+            .data
+            .read_slot_json(&desk(), "approval.json")
+            .unwrap()
+            .unwrap();
+        held["approval"]["asked_at"] = 0.into();
+        self.data
+            .write_slot_json(&desk(), "approval.json", &held)
+            .unwrap();
+    }
+
     fn state(&self) -> ApprovalState {
         self.dock.approval(None, None).unwrap().unwrap().state
     }
@@ -99,11 +93,7 @@ impl Host {
     fn sign(&self, signed: &str) -> String {
         let mut mac = Hmac::<Sha256>::new_from_slice(self.secret.as_bytes()).unwrap();
         mac.update(signed.as_bytes());
-        mac.finalize()
-            .into_bytes()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        hex(&mac.finalize().into_bytes())
     }
 
     fn press(&self, page: &str, action: &str, count: u64) -> String {
@@ -116,10 +106,10 @@ impl Host {
         let request = Request::builder()
             .method(Method::GET)
             .uri(uri)
-            .header("authorization", format!("Bearer {}", self.token))
+            .header("authorization", format!("Bearer {}", self.tokens[0]))
             .body(Body::empty())
             .unwrap();
-        self.router(1000).oneshot(request).await.unwrap()
+        self.pull_router(1000).oneshot(request).await.unwrap()
     }
 
     async fn post(&self, token: Option<&str>, body: String) -> Response<Body> {
@@ -128,11 +118,11 @@ impl Host {
             builder = builder.header("authorization", format!("Bearer {token}"));
         }
         let request = builder.body(Body::from(body)).unwrap();
-        self.router(1000).oneshot(request).await.unwrap()
+        self.pull_router(1000).oneshot(request).await.unwrap()
     }
 
     async fn send(&self, body: String) -> Response<Body> {
-        self.post(Some(&self.token), body).await
+        self.post(Some(&self.tokens[0]), body).await
     }
 
     async fn screen(&self) -> String {
@@ -177,21 +167,6 @@ fn question(limit_secs: Option<u64>) -> NewApproval {
         changes: vec!["+ retries: 5".into()],
         limit_secs,
     }
-}
-
-async fn text(response: Response<Body>) -> String {
-    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    String::from_utf8(bytes.to_vec()).unwrap()
-}
-
-async fn bytes(response: Response<Body>) -> Vec<u8> {
-    response
-        .into_body()
-        .collect()
-        .await
-        .unwrap()
-        .to_bytes()
-        .to_vec()
 }
 
 #[tokio::test]
@@ -360,9 +335,9 @@ async fn withdrawn_page_is_stale() {
 async fn late_press_is_stale() {
     let host = Host::new();
     host.set_focus();
-    let id = host.dock.ask(None, question(Some(1))).unwrap().id;
+    let id = host.ask();
     assert!(host.screen().await.contains("band APPROVAL"));
-    tokio::time::sleep(Duration::from_millis(1100)).await;
+    host.run_out();
 
     assert_eq!(host.state(), ApprovalState::Expired);
     assert!(host.screen().await.starts_with("inkslate 3\nband FOCUS\n"));
@@ -404,10 +379,10 @@ async fn only_post_is_served() {
         let request = Request::builder()
             .method(method.clone())
             .uri(ACTION)
-            .header("authorization", format!("Bearer {}", host.token))
+            .header("authorization", format!("Bearer {}", host.tokens[0]))
             .body(Body::empty())
             .unwrap();
-        let response = host.router(1000).oneshot(request).await.unwrap();
+        let response = host.pull_router(1000).oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method}");
     }
 }
@@ -415,7 +390,7 @@ async fn only_post_is_served() {
 #[tokio::test]
 async fn presses_are_rate_limited() {
     let host = Host::new();
-    let router = host.router(2);
+    let router = host.pull_router(2);
     let mut last = StatusCode::OK;
     for _ in 0..3 {
         let request = Request::builder()
@@ -575,7 +550,7 @@ fn secrets_stay_out_of_text() {
         format!("{refused} {refused:?}"),
     ] {
         assert!(!shown.contains(&host.secret), "{shown}");
-        assert!(!shown.contains(&host.token), "{shown}");
+        assert!(!shown.contains(&host.tokens[0]), "{shown}");
     }
 }
 

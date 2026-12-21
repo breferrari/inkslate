@@ -1,30 +1,14 @@
 //! The `inkslate device` commands, run as the real binary against a temporary
 //! data directory.
 
+mod common;
+
 use std::fs;
-use std::process::{Command, Output};
+use std::process::Output;
 
-use tempfile::TempDir;
-
-struct Sandbox {
-    data: TempDir,
-}
+use common::{Sandbox, token_in};
 
 impl Sandbox {
-    fn new() -> Self {
-        Self {
-            data: tempfile::tempdir().unwrap(),
-        }
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_inkslate"))
-            .args(args)
-            .env("INKSLATE_DATA_DIR", self.data.path())
-            .output()
-            .unwrap()
-    }
-
     fn ok(&self, args: &[&str]) -> String {
         let output = self.run(args);
         assert!(
@@ -41,10 +25,6 @@ impl Sandbox {
         stderr(&output)
     }
 
-    fn add(&self, id: &str, profile: &str) -> String {
-        token_in(&self.ok(&["device", "add", id, "--profile", profile]))
-    }
-
     fn devices_file(&self) -> String {
         fs::read_to_string(self.data.path().join("devices.json")).unwrap()
     }
@@ -52,14 +32,6 @@ impl Sandbox {
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
-fn token_in(stdout: &str) -> String {
-    stdout
-        .lines()
-        .find_map(|line| line.strip_prefix("Pull token: "))
-        .expect("a pull token line")
-        .to_owned()
 }
 
 #[test]

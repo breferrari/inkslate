@@ -1,7 +1,13 @@
 //! The frame a reader sleeps on while an approval waits, through the public API.
 
-use inkslate_core::{Approval, EVEN_LEVELS, NewApproval, Size};
-use inkslate_render::{Canvas, Renderer, Rotation, Target, encoded_len};
+mod common;
+
+use std::ops::Range;
+
+use common::{RENDERER, count, plain_target};
+
+use inkslate_core::{Approval, NewApproval, Size};
+use inkslate_render::{Canvas, encoded_len};
 
 const SIZES: [Size; 4] = [
     Size::new(480, 800),
@@ -27,28 +33,18 @@ fn approval() -> Approval {
 }
 
 fn compose(approval: &Approval, size: Size) -> Canvas {
-    Renderer::new()
-        .unwrap()
-        .compose_waiting(approval, "14:10", size)
+    RENDERER.compose_waiting(approval, "14:10", size)
 }
 
-fn ink(canvas: &Canvas, x: std::ops::Range<u32>, y: std::ops::Range<u32>) -> usize {
-    y.flat_map(|y| x.clone().map(move |x| (x, y)))
-        .filter(|&(x, y)| canvas.gray_at(x, y) == Some(0))
-        .count()
+fn ink(canvas: &Canvas, x: Range<u32>, y: Range<u32>) -> usize {
+    count(canvas, x, y, |gray| gray == 0)
 }
 
 #[test]
 fn every_size_encodes() {
-    let renderer = Renderer::new().unwrap();
     for size in SIZES {
-        let target = Target {
-            layout_size: size,
-            served_size: size,
-            rotation: Rotation::None,
-            levels: EVEN_LEVELS,
-        };
-        let frame = renderer.waiting(&approval(), "14:10", &target).unwrap();
+        let target = plain_target(size);
+        let frame = RENDERER.waiting(&approval(), "14:10", &target).unwrap();
         assert_eq!(frame.bmp.len(), encoded_len(size.width, size.height));
     }
 }

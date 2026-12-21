@@ -38,12 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             artwork: None,
         };
         for size in sizes.clone() {
-            let target = Target {
-                layout_size: size,
-                served_size: size,
-                rotation: Rotation::None,
-                levels: EVEN_LEVELS,
-            };
+            let target = plain_target(size);
             let frame = renderer.render(&content, &target, Output::default())?;
             let name = format!(
                 "{}-{}x{}.bmp",
@@ -70,18 +65,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let approval = Approval::new("9f2c41d07a3be518", new, 0)?;
     for size in sizes {
-        let target = Target {
-            layout_size: size,
-            served_size: size,
-            rotation: Rotation::None,
-            levels: EVEN_LEVELS,
-        };
+        let target = plain_target(size);
         let frame = renderer.waiting(&approval, "14:10", &target)?;
         let path = out.join(format!("waiting-{}x{}.bmp", size.width, size.height));
         fs::write(&path, frame.bmp)?;
         println!("{}", path.display());
     }
     Ok(())
+}
+
+fn plain_target(size: Size) -> Target {
+    Target {
+        layout_size: size,
+        rotation: Rotation::None,
+        levels: EVEN_LEVELS,
+    }
 }
 
 fn sample_command() -> CommandPayload {

@@ -1,7 +1,7 @@
+mod schema;
 mod tools;
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use axum::Router;
 use axum::body::Bytes;
@@ -15,9 +15,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 
+use crate::Dock;
 use crate::limit::RateLimiter;
-use crate::listen::client_address;
-use crate::{Dock, clock};
+use crate::listen::guarded;
 
 /// The revision that carries its version on every request and has no handshake.
 const STATELESS: &str = "2026-07-28";
@@ -99,26 +99,11 @@ pub fn mcp_router(dock: Arc<Dock>, config: McpConfig) -> Router {
         .with_state(state)
 }
 
-/// Refuses foreign browser origins, applies the rate limit, and writes one
-/// log line per request. Arguments are never logged.
+/// Refuses foreign browser origins.
 async fn guard(State(state): State<McpState>, request: Request, next: Next) -> Response {
-    let client = client_address(request.headers(), request.extensions());
-    let method = request.method().clone();
-    let path = request.uri().path().to_owned();
-
-    let response = if !origin_allowed(request.headers(), &state.allowed_origins) {
-        StatusCode::FORBIDDEN.into_response()
-    } else if state.limiter.allow(client, Instant::now()) {
-        next.run(request).await
-    } else {
-        StatusCode::TOO_MANY_REQUESTS.into_response()
-    };
-    println!(
-        "{}  {client}  {method} {path}  {}",
-        clock::log_time(),
-        response.status().as_u16()
-    );
-    response
+    let allowed = origin_allowed(request.headers(), &state.allowed_origins);
+    let refused = (!allowed).then_some(StatusCode::FORBIDDEN);
+    guarded(&state.limiter, refused, request, next).await
 }
 
 /// A request with no `Origin` is not from a browser. One with an `Origin`
@@ -189,7 +174,7 @@ async fn endpoint(State(state): State<McpState>, headers: HeaderMap, body: Bytes
     if !is_json {
         return StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response();
     }
-    let message: Value = match serde_json::from_slice(&body) {
+    let mut message: Value = match serde_json::from_slice(&body) {
         Ok(message) => message,
         Err(e) => {
             let failure = Failure::bad_request(PARSE_ERROR, format!("not JSON: {e}"));
@@ -204,7 +189,10 @@ async fn endpoint(State(state): State<McpState>, headers: HeaderMap, body: Bytes
         return StatusCode::ACCEPTED.into_response();
     };
     let method = method.to_owned();
-    let params = message.get("params").cloned().unwrap_or(Value::Null);
+    let params = message
+        .get_mut("params")
+        .map(Value::take)
+        .unwrap_or_default();
 
     let era = match era_of(&method, &params, &headers) {
         Ok(era) => era,
@@ -308,7 +296,7 @@ fn handle(dock: &Dock, era: Era, method: &str, params: Value) -> Result<Value, F
             "cacheScope": "private",
         }),
         ("tools/list", _) => {
-            let mut listed = json!({ "tools": tools::list() });
+            let mut listed = json!({ "tools": schema::list() });
             if era == Era::Stateless {
                 listed["ttlMs"] = LIST_TTL_MS.into();
                 listed["cacheScope"] = "private".into();

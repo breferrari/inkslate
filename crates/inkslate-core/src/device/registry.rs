@@ -196,13 +196,8 @@ impl DeviceRegistry {
     /// do not increase from black to white.
     pub fn set_gray_levels(&mut self, id: &DeviceId, levels: Option<GrayLevels>) -> Result<()> {
         let index = self.require(id)?;
-        if let Some(levels) = &levels
-            && !gray::is_increasing(levels)
-        {
-            return Err(Error::InvalidDevice {
-                id: id.clone(),
-                reason: format!("gray levels {levels:?} must increase from black to white"),
-            });
+        if let Some(levels) = &levels {
+            gray::check(id, levels)?;
         }
         self.devices[index].gray_levels = levels;
         Ok(())

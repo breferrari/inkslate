@@ -7,12 +7,14 @@ use alloc::vec::Vec;
 use xpui_dessen::http::Request;
 use xpui_dessen::{Error, files, system};
 
+use crate::page::Trust;
+
 /// The longest description read, in bytes: the contract's limit.
 const LONGEST: usize = 1024;
 /// Room for the request's own text before the answer.
 const REQUEST: usize = 512;
 /// The length of a page's last line: `tag`, 64 hex digits, and the line end.
-pub const TAG_LINE: usize = 69;
+const TAG_LINE: usize = 69;
 
 /// What the host answered a request for the screen.
 pub enum Answer {
@@ -82,25 +84,27 @@ impl Settings {
         }
     }
 
-    /// Whether this reader has a secret to sign with.
-    pub fn signs(&self) -> bool {
-        !self.key.is_empty()
-    }
-
-    /// Whether the last line of a page is its tag under this reader's key.
-    pub fn verified(&self, page: &str) -> bool {
-        let Some((body, tag)) = page.as_bytes().split_last_chunk::<TAG_LINE>() else {
-            return false;
+    /// Checks the tag of a page and takes it off: `tag`, the page's last line.
+    pub fn check(&self, page: &mut String) -> Trust {
+        let failed = if self.key.is_empty() {
+            Trust::Unchecked
+        } else {
+            Trust::Failed
         };
-        if !self.signs() || !tag.starts_with(b"tag ") {
-            return false;
+        let Some((body, tag)) = page.as_bytes().split_last_chunk::<TAG_LINE>() else {
+            return failed;
+        };
+        if !tag.starts_with(b"tag ") || !body.ends_with(b"\n") {
+            return failed;
         }
-        let ours = sign(&self.key, body);
-        let mut differs = 0;
-        for (ours, theirs) in ours.iter().zip(&tag[4..]) {
-            differs |= ours ^ theirs;
+        let mut differs = self.key.is_empty();
+        if !differs {
+            for (ours, theirs) in sign(&self.key, body).iter().zip(&tag[4..]) {
+                differs |= ours != theirs;
+            }
         }
-        differs == 0
+        page.truncate(page.len() - TAG_LINE);
+        if differs { failed } else { Trust::Verified }
     }
 
     /// Sends a press of `action` on the page `page`, whose counter is

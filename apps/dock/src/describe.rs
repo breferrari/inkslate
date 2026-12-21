@@ -45,8 +45,6 @@ pub struct Buttons {
     pub armed: Option<u8>,
     /// The button whose press is on its way to the host.
     pub sending: Option<u8>,
-    /// How many buttons have been read so far. A caller leaves it at 0.
-    pub seen: u8,
 }
 
 /// Why a description was not read.
@@ -65,9 +63,22 @@ struct Lines<'a> {
     at: usize,
     /// The line that starts at `at`, counted from 1.
     line: usize,
+    /// How many cards and buttons have been read so far.
+    cards: u8,
+    buttons: u8,
 }
 
 impl<'a> Lines<'a> {
+    fn new(text: &'a str) -> Self {
+        Lines {
+            text,
+            at: 0,
+            line: 1,
+            cards: 0,
+            buttons: 0,
+        }
+    }
+
     fn end(&self) -> usize {
         let rest = self.text.as_bytes().get(self.at..).unwrap_or_default();
         let length = rest.iter().position(|&byte| byte == b'\n');
@@ -155,12 +166,10 @@ fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<
     .boxed()
 }
 
-/// A button, from its line after the word `button`: live when the page's
+/// The button at `place`, from its line after the word `button`: live when the page's
 /// tag verified, and else the same capsule in a grey outline that takes no tap.
 #[inline(never)]
-fn button<'a>(said: &'a str, buttons: &mut Buttons) -> AnyView<'a, Msg> {
-    let place = buttons.seen;
-    buttons.seen += 1;
+fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     let (style, said) = word(said);
     let label = if buttons.sending == Some(place) {
         "Sending..."
@@ -189,8 +198,7 @@ fn button<'a>(said: &'a str, buttons: &mut Buttons) -> AnyView<'a, Msg> {
 fn children<'a>(
     lines: &mut Lines<'a>,
     depth: usize,
-    cards: &mut u8,
-    buttons: &mut Buttons,
+    buttons: &Buttons,
 ) -> Result<Vec<AnyView<'a, Msg>>, Refused> {
     let mut made = Vec::new();
     while let Some(line) = lines.peek() {
@@ -209,7 +217,7 @@ fn children<'a>(
         made.push(match kind {
             "v" | "h" => {
                 let gap = number(said).ok_or(refused)? as i32;
-                let inside = children(lines, depth + 1, cards, buttons)?;
+                let inside = children(lines, depth + 1, buttons)?;
                 if kind == "v" {
                     VStack::new(gap).extend(inside).boxed()
                 } else {
@@ -220,15 +228,15 @@ fn children<'a>(
                 }
             }
             "card" => {
-                *cards += 1;
-                if *cards > 1 {
+                lines.cards += 1;
+                if lines.cards > 1 {
                     return Err(refused);
                 }
                 let label = HStack::new(0)
                     .extend([plate(said, (8, 4), Shape::Rect), Spacer::new().boxed()])
                     .boxed();
                 let inside = VStack::new(8)
-                    .extend(children(lines, depth + 1, cards, buttons)?)
+                    .extend(children(lines, depth + 1, buttons)?)
                     .padding(12)
                     .boxed();
                 VStack::new(0).extend([label, inside]).border(3).boxed()
@@ -277,7 +285,11 @@ fn children<'a>(
                     .boxed(),
                 _ => return Err(refused),
             },
-            "button" => button(said, buttons),
+            "button" => {
+                let place = lines.buttons;
+                lines.buttons += 1;
+                button(said, place, buttons)
+            }
             "rule" => Divider::new().boxed(),
             "spacer" => Spacer::new().boxed(),
             _ => return Err(refused),
@@ -299,11 +311,7 @@ fn mark<'a>(lines: &mut Lines<'a>) -> Option<(&'a str, &'a str)> {
 /// The identity and counter of the page `text` describes, and the action of
 /// its button at `place`.
 pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
-    let mut lines = Lines {
-        text,
-        at: 0,
-        line: 1,
-    };
+    let mut lines = Lines::new(text);
     lines.step();
     lines.step();
     let (page, count) = mark(&mut lines)?;
@@ -328,11 +336,7 @@ pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
 /// [`Refused::Line`] for a missing band, a component it does not know, or a
 /// second card.
 pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
-    let mut lines = Lines {
-        text,
-        at: 0,
-        line: 1,
-    };
+    let mut lines = Lines::new(text);
     if lines.peek() != Some(VERSION) {
         return Err(Refused::Version);
     }
@@ -344,7 +348,7 @@ pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, M
     lines.step();
     let marked = mark(&mut lines).is_some();
     buttons.live &= marked;
-    let views = children(&mut lines, 0, &mut 0, &mut buttons)?;
+    let views = children(&mut lines, 0, &buttons)?;
     match lines.peek() {
         Some(_) => Err(Refused::Line(lines.line)),
         None => Ok((band, views)),

@@ -52,7 +52,7 @@ Three things are needed, none of them in this repository.
 
 | Tool | For | Where it comes from |
 |---|---|---|
-| `dsn`, the [Dessen CLI](https://github.com/Free-Ink/dessen-cli) | Building, checking, and testing the app | `cargo install --git https://github.com/Free-Ink/dessen-cli` on Linux and macOS |
+| `dsn`, the [Dessen CLI](https://github.com/Free-Ink/dessen-cli) | Building, checking, and testing the app | Its [install script](https://github.com/Free-Ink/dessen-cli#install), or `cargo binstall --git https://github.com/Free-Ink/dessen-cli dessen-cli`, on Linux and macOS |
 | [eink-qemu](https://github.com/serialx/eink-qemu) | Running the app on a reader's real firmware, without a reader | Its release archives: the command-line tool, and one emulator per chip |
 | A CrossPoint firmware with dessen | The emulator, and a reader | Built from the [`feat/dessen-apps`](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) branch. No stable release has dessen yet |
 

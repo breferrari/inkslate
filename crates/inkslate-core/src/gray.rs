@@ -1,3 +1,5 @@
+use crate::{DeviceId, Error, Result};
+
 /// Perceived gray of a panel's four levels, black to white.
 ///
 /// These steer host dithering only. The served BMP always carries the native
@@ -23,9 +25,16 @@ pub fn reference_levels(profile_id: &str, panel_variant: &str) -> GrayLevels {
     }
 }
 
-/// True when the levels run strictly from dark to light.
-pub(crate) fn is_increasing(levels: &GrayLevels) -> bool {
-    levels.is_sorted_by(|a, b| a < b)
+/// Refuses levels measured on reader `id` that do not run strictly from
+/// dark to light.
+pub(crate) fn check(id: &DeviceId, levels: &GrayLevels) -> Result<()> {
+    if levels.is_sorted_by(|a, b| a < b) {
+        return Ok(());
+    }
+    Err(Error::InvalidDevice {
+        id: id.clone(),
+        reason: format!("gray levels {levels:?} must increase from black to white"),
+    })
 }
 
 #[cfg(test)]
@@ -56,8 +65,9 @@ mod tests {
 
     #[test]
     fn increasing_check() {
-        assert!(is_increasing(&[0, 43, 125, 255]));
-        assert!(!is_increasing(&[0, 125, 125, 255]));
-        assert!(!is_increasing(&[255, 170, 85, 0]));
+        let id = DeviceId::new("desk").unwrap();
+        assert!(check(&id, &[0, 43, 125, 255]).is_ok());
+        assert!(check(&id, &[0, 125, 125, 255]).is_err());
+        assert!(check(&id, &[255, 170, 85, 0]).is_err());
     }
 }

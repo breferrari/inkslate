@@ -19,9 +19,7 @@ pub enum Rotation {
 pub struct Target {
     /// The size layouts are composed at.
     pub layout_size: Size,
-    /// The size of the served BMP, which is the reader's sleep-screen size.
-    pub served_size: Size,
-    /// How the composed image is turned to reach `served_size`.
+    /// How the composed image is turned to reach the served size.
     pub rotation: Rotation,
     /// The grays the panel shows, for dithering images.
     pub levels: GrayLevels,
@@ -36,8 +34,7 @@ impl Target {
     #[must_use]
     pub fn for_device(device: &Device, profile: &DeviceProfile) -> Self {
         let layout_size = device.layout_size(profile);
-        let served_size = profile.sleep_screen_size;
-        let rotation = if layout_size == served_size {
+        let rotation = if layout_size == profile.sleep_screen_size {
             Rotation::None
         } else if device.orientation == Orientation::LandscapeCw {
             Rotation::CounterClockwise
@@ -46,9 +43,17 @@ impl Target {
         };
         Self {
             layout_size,
-            served_size,
             rotation,
             levels: device.dither_levels(),
+        }
+    }
+
+    /// The size of the served BMP, which is the reader's sleep-screen size.
+    #[must_use]
+    pub fn served_size(&self) -> Size {
+        match self.rotation {
+            Rotation::None => self.layout_size,
+            Rotation::Clockwise | Rotation::CounterClockwise => self.layout_size.rotated(),
         }
     }
 }
@@ -130,7 +135,7 @@ mod tests {
     fn portrait_target() {
         let target = target("xteink-x4-pro", Orientation::Portrait, Some("uc8279"));
         assert_eq!(target.layout_size, Size::new(480, 800));
-        assert_eq!(target.served_size, Size::new(480, 800));
+        assert_eq!(target.served_size(), Size::new(480, 800));
         assert_eq!(target.rotation, Rotation::None);
         assert_eq!(target.levels, [0, 43, 125, 255]);
     }
@@ -139,7 +144,7 @@ mod tests {
     fn landscape_targets() {
         let cw = target("eego-a4", Orientation::LandscapeCw, None);
         assert_eq!(cw.layout_size, Size::new(768, 552));
-        assert_eq!(cw.served_size, Size::new(552, 768));
+        assert_eq!(cw.served_size(), Size::new(552, 768));
         assert_eq!(cw.rotation, Rotation::CounterClockwise);
 
         let ccw = target("eego-a4", Orientation::LandscapeCcw, None);

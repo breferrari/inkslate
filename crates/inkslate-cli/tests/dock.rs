@@ -1,15 +1,17 @@
 //! `inkslate set-layout`, `inkslate set-image` and `inkslate serve`, run as the
 //! real binary.
 
+mod common;
+
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, Output, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use tempfile::TempDir;
+use common::Sandbox;
 
 const PAYLOAD: &str = r#"{
     "up_next": { "title": "Release review", "detail": "22:00 · 25 min" },
@@ -19,36 +21,11 @@ const PAYLOAD: &str = r#"{
 const CHART: &[u8] = include_bytes!("../../../testdata/chart-480x800.bmp");
 const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
 
-struct Sandbox {
-    data: TempDir,
-}
-
 impl Sandbox {
     fn with_desk() -> (Self, String) {
-        let sandbox = Self {
-            data: tempfile::tempdir().unwrap(),
-        };
-        let output = sandbox.run(&["device", "add", "desk", "--profile", "xteink-x4-pro"]);
-        assert!(output.status.success());
-        let token = String::from_utf8(output.stdout)
-            .unwrap()
-            .lines()
-            .find_map(|line| line.strip_prefix("Pull token: "))
-            .unwrap()
-            .to_owned();
+        let sandbox = Self::new();
+        let token = sandbox.add("desk", "xteink-x4-pro");
         (sandbox, token)
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_inkslate"));
-        command
-            .args(args)
-            .env("INKSLATE_DATA_DIR", self.data.path());
-        command
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        self.command(args).output().unwrap()
     }
 
     fn payload_file(&self, text: &str) -> PathBuf {

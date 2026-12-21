@@ -1,9 +1,13 @@
 //! Image decoding and the image frame, through the public API.
 
+mod common;
+
+use common::{RENDERER, histogram, plain_target};
+
 use inkslate_core::{EVEN_LEVELS, GrayLevels, Size};
 use inkslate_render::{
-    Canvas, Dither, Error, Fit, ImageContent, Mode, Output, Picture, Presentation, Renderer,
-    Rotation, Target, encoded_len_1bit,
+    Canvas, Dither, Error, Fit, ImageContent, Mode, Output, Picture, Presentation, Target,
+    encoded_len_1bit,
 };
 
 const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
@@ -12,7 +16,6 @@ const BMP: &[u8] = include_bytes!("../../../testdata/bands-480x800.bmp");
 const CHART: &[u8] = include_bytes!("../../../testdata/chart-480x800.bmp");
 
 const PORTRAIT: Size = Size::new(480, 800);
-const PIXEL_OFFSET: usize = 70;
 
 fn content(presentation: Presentation) -> ImageContent {
     ImageContent {
@@ -26,26 +29,14 @@ fn content(presentation: Presentation) -> ImageContent {
 }
 
 fn compose(content: &ImageContent, size: Size) -> Canvas {
-    Renderer::new().unwrap().compose_image(content, size)
+    RENDERER.compose_image(content, size)
 }
 
 fn target(levels: GrayLevels) -> Target {
     Target {
-        layout_size: PORTRAIT,
-        served_size: PORTRAIT,
-        rotation: Rotation::None,
         levels,
+        ..plain_target(PORTRAIT)
     }
-}
-
-fn histogram(bmp: &[u8]) -> [usize; 4] {
-    let mut counts = [0; 4];
-    for byte in &bmp[PIXEL_OFFSET..] {
-        for shift in [6, 4, 2, 0] {
-            counts[usize::from(byte >> shift & 3)] += 1;
-        }
-    }
-    counts
 }
 
 fn mean(canvas: &Canvas, x: std::ops::Range<u32>, y: std::ops::Range<u32>) -> u32 {
@@ -130,7 +121,6 @@ fn contain_leaves_paper() {
 
 #[test]
 fn every_size_renders() {
-    let renderer = Renderer::new().unwrap();
     let sizes = [
         PORTRAIT,
         Size::new(800, 480),
@@ -145,7 +135,7 @@ fn every_size_renders() {
         ] {
             let mut content = content(presentation);
             content.stamp = Some("Dec 20 · 14:32".into());
-            let canvas = renderer.compose_image(&content, size);
+            let canvas = RENDERER.compose_image(&content, size);
             assert_eq!(canvas.size(), size);
         }
     }
@@ -153,24 +143,23 @@ fn every_size_renders() {
 
 #[test]
 fn image_is_dithered_to_panel_levels() {
-    let renderer = Renderer::new().unwrap();
     let content = content(Presentation::Gallery);
 
-    let even = renderer
+    let even = RENDERER
         .render_image(&content, &target(EVEN_LEVELS), Output::default())
         .unwrap();
     let counts = histogram(&even.bmp);
     assert!(counts[1] > 40_000 && counts[2] > 40_000, "{counts:?}");
 
     let dark_panel: GrayLevels = [0, 43, 125, 255];
-    let uc8279 = renderer
+    let uc8279 = RENDERER
         .render_image(&content, &target(dark_panel), Output::default())
         .unwrap();
     let shifted = histogram(&uc8279.bmp);
     assert!(shifted[3] > counts[3], "more paper to offset darker grays");
     assert_ne!(even.bmp, uc8279.bmp);
 
-    let diffused = renderer
+    let diffused = RENDERER
         .render_image(
             &content,
             &target(EVEN_LEVELS),
@@ -185,10 +174,7 @@ fn image_is_dithered_to_panel_levels() {
 
 #[test]
 fn chart_matches_testdata() {
-    let chart = Renderer::new()
-        .unwrap()
-        .chart(&target(EVEN_LEVELS))
-        .unwrap();
+    let chart = RENDERER.chart(&target(EVEN_LEVELS)).unwrap();
     assert!(
         chart.bmp == CHART,
         "testdata/chart-480x800.bmp is out of date"
@@ -202,8 +188,7 @@ fn mono_image_is_one_bit() {
         mode: Mode::Mono1,
         dither: Dither::FloydSteinberg,
     };
-    let frame = Renderer::new()
-        .unwrap()
+    let frame = RENDERER
         .render_image(
             &content(Presentation::Gallery),
             &target(EVEN_LEVELS),

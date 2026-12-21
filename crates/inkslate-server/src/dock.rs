@@ -1,24 +1,28 @@
 mod approval;
+mod image;
 mod playlist;
+mod status;
 
 use inkslate_core::{
-    ApprovalState, DataDir, DataLock, Device, DeviceId, DeviceRegistry, FrameMeta, Orientation,
-    ProfileRegistry, PullOutcome, PullRecord,
+    DataDir, DataLock, Device, DeviceId, DeviceRegistry, FrameMeta, ProfileRegistry, PullOutcome,
+    PullRecord, hex,
 };
 use inkslate_render::{
-    Content, DESCRIPTION_VERSION, Description, Dither, Fit, Frame, ImageContent, Layout,
-    MediaPayload, Mode, Output, Picture, Presentation, Renderer, Target,
+    Content, DESCRIPTION_VERSION, Description, Frame, ImageContent, Layout, MediaPayload, Output,
+    Picture, Renderer, Target,
 };
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{Error, ImageSource, Result, clock};
+use crate::{Error, ImageSource, Result, clock, sign};
 
 pub use approval::Outcome;
 pub(crate) use approval::Pressed;
+pub use image::ImageRequest;
+pub(crate) use image::MEDIA_TYPES;
 pub use playlist::{
     EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
 };
+pub use status::Status;
 
 const CHART: &str = "chart";
 pub(crate) const IMAGE: &str = "image";
@@ -42,117 +46,13 @@ struct Slot {
     _lock: DataLock,
 }
 
-/// An image to show, and how.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(try_from = "ImageFields")]
-pub struct ImageRequest {
-    /// Where the image comes from.
-    pub source: ImageSource,
-    /// How it fills its area.
-    pub fit: Fit,
-    /// How the frame is dressed.
-    pub presentation: Presentation,
-    /// A short name, drawn when captioned.
-    pub title: Option<String>,
-    /// A one-line credit, drawn when captioned.
-    pub caption: Option<String>,
-    /// Whether to draw the payload-age stamp.
-    pub show_stamp: bool,
-    /// The gray depth and dithering of the frame.
-    pub output: Output,
-}
-
-/// An image request as callers write it.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ImageFields {
-    file_path: Option<String>,
-    image_base64: Option<String>,
-    media_type: Option<String>,
-    #[serde(default)]
-    fit: Fit,
-    #[serde(default)]
-    presentation: Presentation,
-    title: Option<String>,
-    caption: Option<String>,
-    #[serde(default)]
+/// A frame ready to publish, and what is recorded with it.
+struct Rendered {
+    frame: Frame,
+    layout: &'static str,
     show_stamp: bool,
-    #[serde(default)]
-    mode: Mode,
-    #[serde(default)]
-    dither: Dither,
-}
-
-const MEDIA_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/bmp", "image/webp"];
-
-impl TryFrom<ImageFields> for ImageRequest {
-    type Error = Error;
-
-    fn try_from(fields: ImageFields) -> Result<Self> {
-        let source = match (fields.file_path, fields.image_base64) {
-            (Some(path), None) => ImageSource::MediaFile(path),
-            (None, Some(text)) => {
-                let known = fields
-                    .media_type
-                    .as_deref()
-                    .is_some_and(|media_type| MEDIA_TYPES.contains(&media_type));
-                if !known {
-                    return Err(Error::Image(format!(
-                        "image_base64 needs media_type, one of {}",
-                        MEDIA_TYPES.join(", ")
-                    )));
-                }
-                ImageSource::from_base64(&text)?
-            }
-            _ => {
-                return Err(Error::Image(
-                    "give exactly one of file_path or image_base64".into(),
-                ));
-            }
-        };
-        Ok(Self {
-            source,
-            fit: fields.fit,
-            presentation: fields.presentation,
-            title: fields.title,
-            caption: fields.caption,
-            show_stamp: fields.show_stamp,
-            output: Output {
-                mode: fields.mode,
-                dither: fields.dither,
-            },
-        })
-    }
-}
-
-/// What a reader will show after its next sleep, and when it last pulled.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Status {
-    /// The reader.
-    pub device_id: DeviceId,
-    /// Its hardware model.
-    pub profile_id: String,
-    /// The panel controller it reports.
-    pub panel_variant: String,
-    /// How it sits in its dock.
-    pub orientation: Orientation,
-    /// Whether it is the default for commands that name no reader.
-    pub is_primary: bool,
-    /// The stored frame, or `None` when the reader would get the placeholder.
-    pub frame: Option<FrameMeta>,
-    /// Its most recent authenticated pull of a frame.
-    pub last_pull: Option<PullRecord>,
-    /// Its most recent authenticated pull of the screen's description.
-    pub last_screen_pull: Option<PullRecord>,
-    /// Its playlist, when one is set.
-    pub playlist: Option<Playlist>,
-    /// The last approval asked on it, when one was.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub approval: Option<Outcome>,
-    /// The stored records that are damaged, each with the reason. What they
-    /// held is left out above.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub problems: Vec<String>,
+    /// The description the reader's app is served, or `None` for a picture.
+    screen: Option<String>,
 }
 
 /// What the pull listener answers a request for a screen description.
@@ -166,11 +66,6 @@ pub(crate) enum ServedScreen {
     Text(String),
 }
 
-/// The description of a layout, as the reader fetches it.
-pub(crate) fn describe(layout: &Layout) -> String {
-    Description::of(layout).to_text()
-}
-
 /// A frame as the pull listener serves it.
 #[derive(Debug)]
 pub(crate) struct ServedFrame {
@@ -179,16 +74,6 @@ pub(crate) struct ServedFrame {
     pub(crate) device: Device,
     /// `None` for the placeholder served before any content is set.
     pub(crate) rendered_at: Option<String>,
-}
-
-impl Status {
-    /// Whether an approval waits for its answer on this reader.
-    #[must_use]
-    pub fn approval_pending(&self) -> bool {
-        self.approval
-            .as_ref()
-            .is_some_and(|approval| approval.state == ApprovalState::Pending)
-    }
 }
 
 impl Dock {
@@ -265,11 +150,8 @@ impl Dock {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let now = clock::now();
-        let frame = self.render_layout(device, &layout, &now.stamp, output)?;
-        let slot = self.hold_rendered(device)?;
-        self.drop_playlist(&slot)?;
-        let screen = describe(&layout);
-        self.publish(&slot, &frame, layout.name(), &now.utc, true, Some(&screen))
+        let rendered = self.render_layout(device, &layout, &now.stamp, output)?;
+        self.replace(device, &rendered, &now.utc)
     }
 
     /// Renders a caller's image for a reader, or for the primary when none is
@@ -289,10 +171,8 @@ impl Dock {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let now = clock::now();
-        let frame = self.render_image(device, request, &now.stamp)?;
-        let slot = self.hold_rendered(device)?;
-        self.drop_playlist(&slot)?;
-        self.publish(&slot, &frame, IMAGE, &now.utc, request.show_stamp, None)
+        let rendered = self.render_image(device, request, &now.stamp)?;
+        self.replace(device, &rendered, &now.utc)
     }
 
     /// Stores the gray calibration chart as a reader's frame, or the
@@ -304,10 +184,13 @@ impl Dock {
     pub fn set_chart(&self, device: Option<&DeviceId>) -> Result<FrameMeta> {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
-        let frame = self.renderer.chart(&self.target(device)?)?;
-        let slot = self.hold_rendered(device)?;
-        self.drop_playlist(&slot)?;
-        self.publish(&slot, &frame, CHART, &clock::now().utc, false, None)
+        let rendered = Rendered {
+            frame: self.renderer.chart(&self.target(device)?)?,
+            layout: CHART,
+            show_stamp: false,
+            screen: None,
+        };
+        self.replace(device, &rendered, &clock::now().utc)
     }
 
     fn render_layout(
@@ -316,7 +199,7 @@ impl Dock {
         layout: &Layout,
         stamp: &str,
         output: Output,
-    ) -> Result<Frame> {
+    ) -> Result<Rendered> {
         let artwork = match layout {
             Layout::Media(payload) => self.artwork(payload)?,
             _ => None,
@@ -326,12 +209,22 @@ impl Dock {
             stamp: Some(stamp.to_owned()),
             artwork,
         };
-        Ok(self
-            .renderer
-            .render(&content, &self.target(device)?, output)?)
+        Ok(Rendered {
+            frame: self
+                .renderer
+                .render(&content, &self.target(device)?, output)?,
+            layout: layout.name(),
+            show_stamp: true,
+            screen: Some(Description::of(layout).to_text()),
+        })
     }
 
-    fn render_image(&self, device: &Device, request: &ImageRequest, stamp: &str) -> Result<Frame> {
+    fn render_image(
+        &self,
+        device: &Device,
+        request: &ImageRequest,
+        stamp: &str,
+    ) -> Result<Rendered> {
         let content = ImageContent {
             picture: request.source.load(&self.data)?,
             fit: request.fit,
@@ -340,9 +233,14 @@ impl Dock {
             caption: request.caption.clone(),
             stamp: request.show_stamp.then(|| stamp.to_owned()),
         };
-        Ok(self
-            .renderer
-            .render_image(&content, &self.target(device)?, request.output)?)
+        Ok(Rendered {
+            frame: self
+                .renderer
+                .render_image(&content, &self.target(device)?, request.output)?,
+            layout: IMAGE,
+            show_stamp: request.show_stamp,
+            screen: None,
+        })
     }
 
     fn artwork(&self, payload: &MediaPayload) -> Result<Option<Picture>> {
@@ -359,20 +257,30 @@ impl Dock {
         source.load(&self.data).map(Some)
     }
 
+    /// Publishes a frame set on its own, in place of the reader's playlist.
+    fn replace(
+        &self,
+        device: &Device,
+        rendered: &Rendered,
+        data_updated_at: &str,
+    ) -> Result<FrameMeta> {
+        let slot = self.hold_rendered(device)?;
+        self.drop_playlist(&slot)?;
+        self.publish(&slot, rendered, data_updated_at)
+    }
+
     fn publish(
         &self,
         slot: &Slot,
-        frame: &Frame,
-        layout: &str,
+        rendered: &Rendered,
         data_updated_at: &str,
-        show_stamp: bool,
-        screen: Option<&str>,
     ) -> Result<FrameMeta> {
         let device = &slot.device;
+        let frame = &rendered.frame;
         let meta = FrameMeta {
             device_id: device.id.clone(),
             profile_id: device.profile_id.clone(),
-            layout: layout.to_owned(),
+            layout: rendered.layout.to_owned(),
             orientation: device.orientation,
             mode: frame.mode.as_str().to_owned(),
             panel_variant: device.panel_variant.clone(),
@@ -381,48 +289,17 @@ impl Dock {
             hash: sha256_hex(&frame.bmp),
             rendered_at: clock::now().utc,
             data_updated_at: data_updated_at.to_owned(),
-            show_stamp,
+            show_stamp: rendered.show_stamp,
         };
         self.data.write_frame(&device.id, &frame.bmp)?;
         self.data.write_frame_meta(&meta)?;
-        match screen {
+        match &rendered.screen {
             Some(text) => self
                 .data
                 .write_slot_file(&device.id, SCREEN_FILE, text.as_bytes())?,
             None => self.data.remove_slot_file(&device.id, SCREEN_FILE)?,
         }
         Ok(meta)
-    }
-
-    /// What a reader, or the primary when none is named, will show next and
-    /// when it last pulled.
-    ///
-    /// # Errors
-    ///
-    /// [`crate::Error::Core`] for an unknown device or unreadable records.
-    pub fn status(&self, device: Option<&DeviceId>) -> Result<Status> {
-        let devices = self.devices()?;
-        let device = devices.resolve(device)?;
-        let mut problems = Vec::new();
-        let frame = readable(self.data.read_frame_meta(&device.id), &mut problems)?;
-        let last_pull = readable(self.data.read_pull(&device.id), &mut problems)?;
-        let last_screen_pull = readable(self.data.read_screen_pull(&device.id), &mut problems)?;
-        let playlist = readable(self.load(device), &mut problems)?
-            .map(|state| playlist::view(device, &state, frame.clone()));
-        let approval = readable(self.last_outcome(device), &mut problems)?;
-        Ok(Status {
-            device_id: device.id.clone(),
-            profile_id: device.profile_id.clone(),
-            panel_variant: device.panel_variant.clone(),
-            orientation: device.orientation,
-            is_primary: device.is_primary,
-            frame,
-            last_pull,
-            last_screen_pull,
-            playlist,
-            approval,
-            problems,
-        })
     }
 
     /// The screen description for the reader named `device_id`, if `token` is
@@ -444,7 +321,7 @@ impl Dock {
             hash: sha256_hex(text.as_bytes()),
         };
         let _ = self.data.write_pull(&device.id, &record);
-        Ok(ServedScreen::Text(approval::served(device, &text)))
+        Ok(ServedScreen::Text(sign::served(device, &text)))
     }
 
     /// What a reader's screen is now, as it is stored: its pending approval,
@@ -464,7 +341,7 @@ impl Dock {
     fn screen_now(&self, device: &Device) -> Result<Option<String>> {
         Ok(self
             .screen_text(device)?
-            .map(|text| approval::served(device, &text)))
+            .map(|text| sign::served(device, &text)))
     }
 
     /// The frame for the reader named `device_id`, if `token` is its pull
@@ -481,11 +358,7 @@ impl Dock {
         let (bmp, rendered_at, outcome) = match (waiting, self.data.read_frame(&device.id)?) {
             (Some(bmp), _) => (bmp, None, PullOutcome::Frame),
             (None, Some(bmp)) => {
-                let mut problems = Vec::new();
-                let meta = readable(self.data.read_frame_meta(&device.id), &mut problems)?;
-                for problem in problems {
-                    eprintln!("error: {problem}");
-                }
+                let meta = readable_or_logged(self.data.read_frame_meta(&device.id))?;
                 (bmp, meta.map(|meta| meta.rendered_at), PullOutcome::Frame)
             }
             (None, None) => {
@@ -534,11 +407,20 @@ fn readable<T, E: Into<Error>>(
     }
 }
 
+/// As [`readable`], with the reason logged.
+fn readable_or_logged<T, E: Into<Error>>(
+    record: std::result::Result<Option<T>, E>,
+) -> Result<Option<T>> {
+    let mut problems = Vec::new();
+    let read = readable(record, &mut problems)?;
+    for problem in problems {
+        eprintln!("error: {problem}");
+    }
+    Ok(read)
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&Sha256::digest(bytes))
 }
 
 #[cfg(test)]

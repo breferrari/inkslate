@@ -84,6 +84,23 @@ impl Column {
     }
 }
 
+/// The columns of a page: one, or two side by side.
+pub(crate) struct Columns {
+    pub(crate) main: Column,
+    side: Option<Column>,
+}
+
+impl Columns {
+    pub(crate) fn are_two(&self) -> bool {
+        self.side.is_some()
+    }
+
+    /// Where what follows the main part goes: beside it, or else under it.
+    pub(crate) fn rest(&mut self) -> &mut Column {
+        self.side.as_mut().unwrap_or(&mut self.main)
+    }
+}
+
 impl Painter<'_> {
     /// Draws the band with the screen's name and, in its corner, when the
     /// payload was set. Returns the y under it.
@@ -116,6 +133,23 @@ impl Painter<'_> {
             bottom: self.height() - margin,
             gap: self.px(GAP),
             started: false,
+        }
+    }
+
+    /// The frame under `top`, in two columns when it is wide and there is
+    /// something to put in the second.
+    pub(crate) fn columns(&self, top: i32, two: bool) -> Columns {
+        if two && self.is_landscape() {
+            let (main, side) = self.halves(top);
+            Columns {
+                main,
+                side: Some(side),
+            }
+        } else {
+            Columns {
+                main: self.page(top),
+                side: None,
+            }
         }
     }
 

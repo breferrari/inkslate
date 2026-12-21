@@ -63,20 +63,16 @@ impl CommandPayload {
 
 pub(super) fn draw(painter: &mut Painter<'_>, payload: &CommandPayload, stamp: Option<&str>) {
     let top = painter.band("COMMAND", stamp);
-    let split = painter.is_landscape() && payload.up_next.is_some() && !payload.feeds.is_empty();
-    let (mut main, mut side) = if split {
-        painter.halves(top)
-    } else {
-        (painter.page(top), painter.page(top))
-    };
+    let both = payload.up_next.is_some() && !payload.feeds.is_empty();
+    let mut columns = painter.columns(top, both);
 
     if let Some(up_next) = &payload.up_next {
-        painter.card(&mut main, "NEXT", |painter, inner| {
+        painter.card(&mut columns.main, "NEXT", |painter, inner| {
             painter.says(inner, &up_next.title, Face::Bold, 2);
             painter.says(inner, &up_next.detail, Face::Body, 2);
         });
     }
-    let column = if split { &mut side } else { &mut main };
+    let column = columns.rest();
     if !payload.feeds.is_empty() {
         painter.says(column, "WHEN IT SLEPT", Face::Small, 1);
     }

@@ -152,9 +152,7 @@ impl Canvas {
             return;
         }
         let index = self.index(x, y);
-        let (old, new) = (u32::from(self.pixels[index]), u32::from(tone.gray()));
-        let coverage = u32::from(coverage);
-        self.pixels[index] = ((old * (255 - coverage) + new * coverage + 127) / 255) as u8;
+        self.pixels[index] = mix(self.pixels[index], tone.gray(), coverage);
     }
 
     pub(crate) fn pixels(&self) -> &[u8] {
@@ -181,6 +179,12 @@ impl Canvas {
             span(area.y, area.height, self.size.height),
         )
     }
+}
+
+/// `over` laid on `under` by `coverage`, where 255 hides `under`.
+pub(crate) fn mix(under: u8, over: u8, coverage: u8) -> u8 {
+    let (under, over, coverage) = (u32::from(under), u32::from(over), u32::from(coverage));
+    ((under * (255 - coverage) + over * coverage + 127) / 255) as u8
 }
 
 #[cfg(test)]

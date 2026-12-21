@@ -100,25 +100,6 @@ impl Fonts {
         }
     }
 
-    /// The largest size at or below `px` at which `text` fits `max_width`,
-    /// stepping down by `step` and stopping at `floor`.
-    #[must_use]
-    pub fn fitted_px(
-        &self,
-        text: &str,
-        weight: Weight,
-        px: f32,
-        max_width: f32,
-        floor: f32,
-        step: f32,
-    ) -> f32 {
-        let mut size = px;
-        while size > floor && self.width(text, weight, size) > max_width {
-            size = (size - step).max(floor);
-        }
-        size
-    }
-
     /// `text` broken into lines no wider than `max_width`, at spaces only.
     ///
     /// A single word wider than `max_width` keeps a line to itself.
@@ -269,23 +250,6 @@ mod tests {
             (30, 60),
             bold(40.0),
             Align::Left,
-        );
-    }
-
-    #[test]
-    fn fitting_shrinks() {
-        let fonts = Fonts::load().unwrap();
-        let text = "A much longer headline than fits";
-        let fitted = fonts.fitted_px(text, Weight::Bold, 54.0, 440.0, 20.0, 2.0);
-        assert!(fitted < 54.0);
-        assert!(fonts.width(text, Weight::Bold, fitted) <= 440.0);
-        assert_eq!(
-            fonts.fitted_px("Short", Weight::Bold, 54.0, 440.0, 20.0, 2.0),
-            54.0
-        );
-        assert_eq!(
-            fonts.fitted_px(text, Weight::Bold, 54.0, 10.0, 20.0, 2.0),
-            20.0
         );
     }
 

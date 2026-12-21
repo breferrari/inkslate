@@ -2,7 +2,7 @@ use inkslate_core::{Approval, ApprovalState, Device, DeviceId, NewApproval};
 use inkslate_render::{ACTION_APPROVE, ACTION_REJECT, Description, PageMark};
 use serde::{Deserialize, Serialize};
 
-use super::{Dock, Slot, is_damage};
+use super::{Dock, Slot, is_damage, readable_or_logged};
 use crate::sign::{self, TAG_DIGITS};
 use crate::{Error, Result, clock};
 
@@ -231,11 +231,10 @@ impl Dock {
             return Ok(Pressed::Refused);
         }
         let now = clock::unix_now();
-        let Some(mut held) = self.held(&device.id)?.filter(|held| {
-            held.approval.id() == press.page
-                && press.count > held.count
-                && held.approval.is_pending(now)
-        }) else {
+        let Some(mut held) = self
+            .pending(&device.id, now)?
+            .filter(|held| held.approval.id() == press.page && press.count > held.count)
+        else {
             return Ok(Pressed::Stale(self.screen_now(device)?));
         };
         let state = match press.action {
@@ -248,17 +247,14 @@ impl Dock {
         self.keep(&slot, &held)?;
         let decided =
             Description::approval(&held.approval, state, &clock::hour_minute(now), None).to_text();
-        Ok(Pressed::Accepted(served(device, &decided)))
+        Ok(Pressed::Accepted(sign::served(device, &decided)))
     }
 
     /// The page of a reader's pending approval, as it is stored: without the
     /// answer time and the tag.
     pub(super) fn waiting_page(&self, device: &Device) -> Result<Option<String>> {
         let now = clock::unix_now();
-        let Some(held) = self
-            .held(&device.id)?
-            .filter(|held| held.approval.is_pending(now))
-        else {
+        let Some(held) = self.pending(&device.id, now)? else {
             return Ok(None);
         };
         let mark = device.action_secret.as_ref().map(|_| PageMark {
@@ -277,11 +273,7 @@ impl Dock {
 
     /// The sleep frame of a reader's pending approval.
     pub(super) fn waiting_frame(&self, device: &Device) -> Result<Option<Vec<u8>>> {
-        let now = clock::unix_now();
-        let pending = self
-            .held(&device.id)?
-            .is_some_and(|held| held.approval.is_pending(now));
-        if !pending {
+        if self.pending(&device.id, clock::unix_now())?.is_none() {
             return Ok(None);
         }
         Ok(self.data.read_slot_file(&device.id, WAITING_FILE)?)
@@ -290,13 +282,13 @@ impl Dock {
     /// A reader's approval, or `None` without one that can be read. A damaged
     /// record is logged and set aside, so the reader keeps its screen.
     fn held(&self, id: &DeviceId) -> Result<Option<Held>> {
-        match self.stored(id) {
-            Err(e) if is_damage(&e) => {
-                eprintln!("error: {e}");
-                Ok(None)
-            }
-            stored => stored,
-        }
+        readable_or_logged(self.stored(id))
+    }
+
+    /// A reader's approval while it waits for its answer. It is on top of
+    /// whatever else the reader shows.
+    fn pending(&self, id: &DeviceId, now: u64) -> Result<Option<Held>> {
+        Ok(self.held(id)?.filter(|held| held.approval.is_pending(now)))
     }
 
     fn stored(&self, id: &DeviceId) -> Result<Option<Held>> {
@@ -304,28 +296,10 @@ impl Dock {
     }
 
     fn keep(&self, slot: &Slot, held: &Held) -> Result<()> {
-        let text = serde_json::to_vec_pretty(held)
-            .map_err(|e| Error::Approval(format!("the approval cannot be stored: {e}")))?;
         Ok(self
             .data
-            .write_slot_file(&slot.device.id, APPROVAL_FILE, &text)?)
+            .write_slot_json(&slot.device.id, APPROVAL_FILE, held)?)
     }
-}
-
-/// A stored description as a reader gets it: with the time of the answer,
-/// and with a tag when the reader has an action secret.
-pub(super) fn served(device: &Device, stored: &str) -> String {
-    let mut text = format!("{stored}now {}\n", clock::answer_time());
-    let tag = device
-        .action_secret
-        .as_ref()
-        .and_then(|secret| sign::tag(secret, text.as_bytes()));
-    if let Some(tag) = tag {
-        text.push_str("tag ");
-        text.push_str(&tag);
-        text.push('\n');
-    }
-    text
 }
 
 /// Refuses when `id` names another approval than the one the reader holds.

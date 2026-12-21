@@ -3,7 +3,7 @@ use inkslate_render::{Fit, Layout, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Dock, IMAGE, ImageRequest, Slot, describe, readable};
+use super::{Dock, IMAGE, ImageRequest, Slot, readable};
 use crate::{Error, ImageSource, Result, clock};
 
 /// The shortest time a playlist may show one entry.
@@ -123,13 +123,6 @@ impl Entry {
             Self::Image(_) => IMAGE,
         }
     }
-
-    fn screen(&self) -> Option<String> {
-        match self {
-            Self::Layout { content } => Some(describe(content)),
-            Self::Image(_) => None,
-        }
-    }
 }
 
 fn inline_file(index: usize) -> String {
@@ -171,7 +164,7 @@ impl Dock {
         let mut inline = Vec::new();
         let mut first = None;
         for (index, entry) in request.entries.iter().enumerate() {
-            let frame = match entry {
+            let rendered = match entry {
                 EntryRequest::Layout(layout) => {
                     entries.push(Entry::Layout {
                         content: layout.clone(),
@@ -198,7 +191,7 @@ impl Dock {
                     self.render_image(device, image, &now.stamp)?
                 }
             };
-            first.get_or_insert(frame);
+            first.get_or_insert(rendered);
         }
 
         let slot = self.hold_rendered(device)?;
@@ -215,18 +208,8 @@ impl Dock {
             entries,
         };
         self.save(&slot, &state)?;
-        let shown = &state.entries[0];
         let frame = first
-            .map(|frame| {
-                self.publish(
-                    &slot,
-                    &frame,
-                    shown.name(),
-                    &state.set_at,
-                    shows_stamp(shown),
-                    shown.screen().as_deref(),
-                )
-            })
+            .map(|rendered| self.publish(&slot, &rendered, &state.set_at))
             .transpose()?;
         Ok(view(device, &state, frame))
     }
@@ -335,7 +318,7 @@ impl Dock {
                 device.id
             )));
         };
-        let frame = match entry {
+        let rendered = match entry {
             Entry::Layout { content } => {
                 self.render_layout(device, content, &state.stamp, Output::default())?
             }
@@ -344,14 +327,7 @@ impl Dock {
                 self.render_image(device, &request, &state.stamp)?
             }
         };
-        let meta = self.publish(
-            slot,
-            &frame,
-            entry.name(),
-            &state.set_at,
-            shows_stamp(entry),
-            entry.screen().as_deref(),
-        )?;
+        let meta = self.publish(slot, &rendered, &state.set_at)?;
         Ok((state, meta))
     }
 
@@ -380,11 +356,9 @@ impl Dock {
     }
 
     fn save(&self, slot: &Slot, state: &State) -> Result<()> {
-        let text = serde_json::to_vec_pretty(state)
-            .map_err(|e| Error::Playlist(format!("cannot store the playlist: {e}")))?;
         Ok(self
             .data
-            .write_slot_file(&slot.device.id, STATE_FILE, &text)?)
+            .write_slot_json(&slot.device.id, STATE_FILE, state)?)
     }
 }
 
@@ -400,12 +374,5 @@ pub(super) fn view(device: &Device, state: &State, frame: Option<FrameMeta>) -> 
             .map(|entry| entry.name().to_owned())
             .collect(),
         frame,
-    }
-}
-
-fn shows_stamp(entry: &Entry) -> bool {
-    match entry {
-        Entry::Layout { .. } => true,
-        Entry::Image(image) => image.show_stamp,
     }
 }

@@ -1,13 +1,15 @@
 use std::fmt;
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
+use crate::random::random;
 use crate::{Error, Result};
 
 const RANDOM_BYTES: usize = 32;
 const MIN_LEN: usize = 32;
-const BASE64_URL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /// The secret a reader sends to pull its frame.
 ///
@@ -24,9 +26,7 @@ impl PullToken {
     ///
     /// [`Error::Random`] when the operating system cannot supply randomness.
     pub fn generate() -> Result<Self> {
-        let mut bytes = [0u8; RANDOM_BYTES];
-        getrandom::fill(&mut bytes).map_err(|e| Error::Random(e.to_string()))?;
-        Ok(Self(base64_url(&bytes)))
+        Ok(Self(URL_SAFE_NO_PAD.encode(random::<RANDOM_BYTES>()?)))
     }
 
     /// The secret itself, for writing to the reader's config or the devices file.
@@ -52,7 +52,8 @@ impl TryFrom<String> for PullToken {
     type Error = Error;
 
     fn try_from(text: String) -> Result<Self> {
-        if text.len() >= MIN_LEN && text.bytes().all(|b| BASE64_URL.contains(&b)) {
+        let url_safe = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+        if text.len() >= MIN_LEN && text.bytes().all(url_safe) {
             Ok(Self(text))
         } else {
             Err(Error::InvalidToken)
@@ -66,35 +67,9 @@ impl From<PullToken> for String {
     }
 }
 
-/// Unpadded URL-safe base64.
-fn base64_url(bytes: &[u8]) -> String {
-    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let group = chunk
-            .iter()
-            .enumerate()
-            .fold(0u32, |acc, (i, &b)| acc | u32::from(b) << (16 - 8 * i));
-        for position in 0..=chunk.len() {
-            let sextet = (group >> (18 - 6 * position)) & 0x3f;
-            text.push(char::from(BASE64_URL[sextet as usize]));
-        }
-    }
-    text
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn base64_vectors() {
-        assert_eq!(base64_url(b""), "");
-        assert_eq!(base64_url(b"f"), "Zg");
-        assert_eq!(base64_url(b"fo"), "Zm8");
-        assert_eq!(base64_url(b"foo"), "Zm9v");
-        assert_eq!(base64_url(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64_url(&[0xfb, 0xff]), "-_8");
-    }
 
     #[test]
     fn generated_tokens_differ() {

@@ -50,26 +50,19 @@ impl Device {
     }
 
     pub(crate) fn validate(&self, profile: &DeviceProfile) -> Result<()> {
-        let invalid = |reason: String| {
-            Err(Error::InvalidDevice {
-                id: self.id.clone(),
-                reason,
-            })
-        };
         if !profile.allows_panel_variant(&self.panel_variant) {
-            return invalid(format!(
-                "panel variant {:?} is not one of {:?} for profile {}",
-                self.panel_variant, profile.panel_controllers, profile.id
-            ));
+            return Err(Error::InvalidDevice {
+                id: self.id.clone(),
+                reason: format!(
+                    "panel variant {:?} is not one of {:?} for profile {}",
+                    self.panel_variant, profile.panel_controllers, profile.id
+                ),
+            });
         }
-        if let Some(levels) = &self.gray_levels
-            && !gray::is_increasing(levels)
-        {
-            return invalid(format!(
-                "gray levels {levels:?} must increase from black to white"
-            ));
+        match &self.gray_levels {
+            Some(levels) => gray::check(&self.id, levels),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 

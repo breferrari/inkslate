@@ -1,6 +1,9 @@
 use hmac::{Hmac, Mac};
-use inkslate_core::ActionSecret;
+use inkslate_core::{ActionSecret, Device, hex};
 use sha2::Sha256;
+use subtle::ConstantTimeEq;
+
+use crate::clock;
 
 /// The digits of a tag or a press's signature: HMAC-SHA256 in lowercase hex.
 pub(crate) const TAG_DIGITS: usize = 64;
@@ -10,42 +13,28 @@ pub(crate) const TAG_DIGITS: usize = 64;
 pub(crate) fn tag(secret: &ActionSecret, signed: &[u8]) -> Option<String> {
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.key()).ok()?;
     mac.update(signed);
-    Some(
-        mac.finalize()
-            .into_bytes()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect(),
-    )
+    Some(hex(&mac.finalize().into_bytes()))
 }
 
-/// Whether `hex` is the tag of `signed`, compared in constant time.
-pub(crate) fn verifies(secret: &ActionSecret, signed: &[u8], hex: &str) -> bool {
-    let Some(claimed) = bytes_of(hex) else {
-        return false;
-    };
-    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(secret.key()) else {
-        return false;
-    };
-    mac.update(signed);
-    mac.verify_slice(&claimed).is_ok()
+/// Whether `claimed` is the tag of `signed`, compared in constant time.
+pub(crate) fn verifies(secret: &ActionSecret, signed: &[u8], claimed: &str) -> bool {
+    tag(secret, signed).is_some_and(|ours| ours.as_bytes().ct_eq(claimed.as_bytes()).into())
 }
 
-fn bytes_of(hex: &str) -> Option<[u8; TAG_DIGITS / 2]> {
-    let digits = hex.as_bytes();
-    if digits.len() != TAG_DIGITS {
-        return None;
+/// A stored description as a reader gets it: with the time of the answer,
+/// and with a tag when the reader has an action secret.
+pub(crate) fn served(device: &Device, stored: &str) -> String {
+    let mut text = format!("{stored}now {}\n", clock::hour_minute(clock::unix_now()));
+    let tag = device
+        .action_secret
+        .as_ref()
+        .and_then(|secret| tag(secret, text.as_bytes()));
+    if let Some(tag) = tag {
+        text.push_str("tag ");
+        text.push_str(&tag);
+        text.push('\n');
     }
-    let value = |digit: u8| match digit {
-        b'0'..=b'9' => Some(digit - b'0'),
-        b'a'..=b'f' => Some(digit - b'a' + 10),
-        _ => None,
-    };
-    let mut bytes = [0u8; TAG_DIGITS / 2];
-    for (byte, pair) in bytes.iter_mut().zip(digits.chunks(2)) {
-        *byte = value(pair[0])? << 4 | value(pair[1])?;
-    }
-    Some(bytes)
+    text
 }
 
 #[cfg(test)]

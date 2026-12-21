@@ -124,25 +124,13 @@ impl Description {
     /// text is cut shorter.
     #[must_use]
     pub fn of(layout: &Layout) -> Description {
+        let describe = |layout: &Layout| Description::new(band(layout), None, parts(layout));
         let mut layout = layout.clone();
-        let mut most = MAX_WORDS_BYTES;
-        loop {
-            let mut described = Description {
-                band: band(&layout).to_owned(),
-                page: None,
-                parts: parts(&layout),
-            };
-            described.parts.iter_mut().for_each(|part| cut(part, most));
-            if described.to_text().len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES {
-                return described;
-            }
-            if !shorten(&mut layout) {
-                if most <= MIN_WORDS_BYTES {
-                    return described;
-                }
-                most /= 2;
-            }
+        let mut described = describe(&layout);
+        while !described.fits() && shorten(&mut layout) {
+            described = describe(&layout);
         }
+        described.trimmed()
     }
 
     /// Describes an approval in `state`, which it reached at `when`, a time
@@ -157,20 +145,32 @@ impl Description {
         when: &str,
         page: Option<PageMark>,
     ) -> Description {
-        let mut most = MAX_WORDS_BYTES;
-        loop {
-            let mut described = Description {
-                band: approval_band(state).to_owned(),
-                page: page.clone().filter(|_| state == ApprovalState::Pending),
-                parts: approval_parts(approval, state, when, page.is_some()),
-            };
-            described.parts.iter_mut().for_each(|part| cut(part, most));
-            let fits = described.to_text().len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES;
-            if fits || most <= MIN_WORDS_BYTES {
-                return described;
-            }
-            most /= 2;
+        let parts = approval_parts(approval, state, when, page.is_some());
+        let page = page.filter(|_| state == ApprovalState::Pending);
+        Description::new(approval_band(state), page, parts).trimmed()
+    }
+
+    fn new(band: &str, page: Option<PageMark>, mut parts: Vec<Component>) -> Description {
+        parts.iter_mut().for_each(|part| cut(part, MAX_WORDS_BYTES));
+        Description {
+            band: band.to_owned(),
+            page,
+            parts,
         }
+    }
+
+    fn fits(&self) -> bool {
+        self.to_text().len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES
+    }
+
+    /// The description with every text cut shorter until it fits.
+    fn trimmed(mut self) -> Description {
+        let mut most = MAX_WORDS_BYTES;
+        while !self.fits() && most > MIN_WORDS_BYTES {
+            most /= 2;
+            self.parts.iter_mut().for_each(|part| cut(part, most));
+        }
+        self
     }
 
     /// The description as it is stored.
@@ -319,14 +319,7 @@ fn approval_parts(
             text(TextRole::Body, &format!("{decided} at {when}")),
         ];
     }
-    let asks = Component::Row(
-        8,
-        vec![
-            text(TextRole::Bold, approval.asker()),
-            Component::Spacer,
-            small(when),
-        ],
-    );
+    let asks = edges(text(TextRole::Bold, approval.asker()), small(when));
     let mut parts = vec![Component::Card(
         "REQUEST".into(),
         vec![
@@ -336,10 +329,7 @@ fn approval_parts(
         ],
     )];
     parts.extend(ruled(approval.facts().iter().map(|(name, value)| {
-        Component::Row(
-            8,
-            vec![small(name), Component::Spacer, text(TextRole::Body, value)],
-        )
+        edges(small(name), text(TextRole::Body, value))
     })));
     if !approval.changes().is_empty() {
         let mut lines = vec![small("CHANGE")];
@@ -396,13 +386,15 @@ fn small(said: &str) -> Component {
     text(TextRole::Small, said)
 }
 
+/// One part at the left edge and one at the right.
+fn edges(left: Component, right: Component) -> Component {
+    Component::Row(8, vec![left, Component::Spacer, right])
+}
+
 /// A name at the left edge and something at the right, over a line of
 /// detail.
 fn row(name: &str, trailing: Component, detail: Component) -> Component {
-    let heading = Component::Row(
-        8,
-        vec![text(TextRole::Bold, name), Component::Spacer, trailing],
-    );
+    let heading = edges(text(TextRole::Bold, name), trailing);
     Component::Column(4, vec![heading, detail])
 }
 
@@ -464,14 +456,7 @@ fn focus(payload: &FocusPayload) -> Vec<Component> {
 fn agent_feed(payload: &AgentFeedPayload) -> Vec<Component> {
     let mut rows = payload.items.iter().map(|item| {
         (
-            Component::Row(
-                8,
-                vec![
-                    text(TextRole::Bold, &item.sender),
-                    Component::Spacer,
-                    small(&item.timestamp),
-                ],
-            ),
+            edges(text(TextRole::Bold, &item.sender), small(&item.timestamp)),
             text(TextRole::Body, &item.summary),
         )
     });

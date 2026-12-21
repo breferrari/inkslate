@@ -8,19 +8,14 @@ use super::parts::{Face, Trailing};
 pub(super) fn draw(painter: &mut Painter<'_>, approval: &Approval, asked: &str) {
     let top = painter.band("WAITING", None);
     let rows = !approval.facts().is_empty() || !approval.changes().is_empty();
-    let split = painter.is_landscape() && rows;
-    let (mut main, mut side) = if split {
-        painter.halves(top)
-    } else {
-        (painter.page(top), painter.page(top))
-    };
+    let mut columns = painter.columns(top, rows);
 
-    painter.card(&mut main, "REQUEST", |painter, inner| {
+    painter.card(&mut columns.main, "REQUEST", |painter, inner| {
         painter.heading(inner, approval.asker(), &Trailing::Time(asked));
         painter.says(inner, approval.question(), Face::Bold, 4);
         painter.says_close(inner, approval.context(), Face::Small, 3);
     });
-    let column = if split { &mut side } else { &mut main };
+    let column = columns.rest();
     for (index, (name, value)) in approval.facts().iter().enumerate() {
         if index > 0 {
             painter.rule(column);
@@ -33,6 +28,11 @@ pub(super) fn draw(painter: &mut Painter<'_>, approval: &Approval, asked: &str) 
             painter.says_close(column, change, Face::Small, 1);
         }
     }
-    painter.rule(&mut main);
-    painter.says(&mut main, "Wake the reader to answer", Face::Bold, 2);
+    painter.rule(&mut columns.main);
+    painter.says(
+        &mut columns.main,
+        "Wake the reader to answer",
+        Face::Bold,
+        2,
+    );
 }

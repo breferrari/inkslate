@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use inkslate_core::{DeviceId, GrayLevels, Orientation};
 use inkslate_render::{Dither, Fit, Mode, Output, Presentation};
+use inkslate_server::PullConfig;
 
 /// Smart-dock display host for CrossPoint Reader devices.
 #[derive(Debug, Parser)]
@@ -273,10 +274,10 @@ impl LayoutArg {
 #[derive(Debug, Args)]
 pub(crate) struct ServeArgs {
     /// The localhost port to listen on.
-    #[arg(long, default_value_t = 8788)]
+    #[arg(long, default_value_t = PullConfig::default().port)]
     pub(crate) port: u16,
     /// Requests allowed per client address per minute.
-    #[arg(long, value_name = "N", default_value_t = 60)]
+    #[arg(long, value_name = "N", default_value_t = PullConfig::default().requests_per_minute)]
     pub(crate) rate_limit: u32,
     /// Also run the MCP endpoint on this localhost port. Off when not given.
     /// Publish it to the tailnet with tailscale serve, never with Funnel.

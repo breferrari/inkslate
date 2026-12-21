@@ -1,42 +1,16 @@
 //! `Dock::set_image` and album artwork, against a temporary data directory.
 
+mod common;
+
 use std::fs;
 
-use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
+use common::{Host, PNG, PNG_BASE64};
+
+use inkslate_core::DeviceId;
 use inkslate_render::{Fit, Layout, MediaPayload, Output, Presentation};
-use inkslate_server::{Dock, Error, ImageRequest, ImageSource, MAX_IMAGE_BYTES};
-use tempfile::TempDir;
-
-const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
-const PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAEUlEQVR4nGOMYoAAJihNJgMAG34Aao1e6aYAAAAASUVORK5CYII=";
-
-struct Host {
-    _temp: TempDir,
-    data: DataDir,
-    dock: Dock,
-}
+use inkslate_server::{Error, ImageRequest, ImageSource, MAX_IMAGE_BYTES};
 
 impl Host {
-    fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
-        let data = DataDir::at(temp.path());
-        let profiles = ProfileRegistry::builtin().unwrap();
-        let mut devices = DeviceRegistry::default();
-        devices
-            .add(
-                NewDevice::new(DeviceId::new("desk").unwrap(), "xteink-x4-pro"),
-                &profiles,
-            )
-            .unwrap();
-        devices.save(&data.devices_file()).unwrap();
-        fs::create_dir_all(data.media_dir()).unwrap();
-        Self {
-            dock: Dock::open(data.clone()).unwrap(),
-            _temp: temp,
-            data,
-        }
-    }
-
     fn frame(&self) -> Option<Vec<u8>> {
         let id = DeviceId::new("desk").unwrap();
         self.data.read_frame(&id).unwrap()
@@ -62,7 +36,7 @@ fn media(extra: &str) -> Layout {
 
 #[test]
 fn inline_image_is_published() {
-    let host = Host::new();
+    let host = Host::desk();
     let meta = host
         .dock
         .set_image(None, &request(ImageSource::Inline(PNG.to_vec())))
@@ -76,7 +50,7 @@ fn inline_image_is_published() {
 
 #[test]
 fn stamp_is_recorded() {
-    let host = Host::new();
+    let host = Host::desk();
     let mut request = request(ImageSource::Inline(PNG.to_vec()));
     let plain = host.dock.set_image(None, &request).unwrap();
     request.show_stamp = true;
@@ -88,7 +62,7 @@ fn stamp_is_recorded() {
 
 #[test]
 fn media_file_is_published() {
-    let host = Host::new();
+    let host = Host::desk();
     fs::write(host.data.media_dir().join("art.png"), PNG).unwrap();
     let source = ImageSource::MediaFile("art.png".into());
     host.dock.set_image(None, &request(source)).unwrap();
@@ -97,7 +71,7 @@ fn media_file_is_published() {
 
 #[test]
 fn file_outside_media_is_refused() {
-    let host = Host::new();
+    let host = Host::desk();
     fs::write(host.data.root().join("outside.png"), PNG).unwrap();
     let devices = host.data.devices_file();
 
@@ -115,7 +89,7 @@ fn file_outside_media_is_refused() {
 
 #[test]
 fn oversized_and_broken_images_are_refused() {
-    let host = Host::new();
+    let host = Host::desk();
     let oversized = ImageSource::Inline(vec![0; MAX_IMAGE_BYTES + 1]);
     let error = host.dock.set_image(None, &request(oversized)).unwrap_err();
     assert!(matches!(error, Error::Image(_)));
@@ -128,7 +102,7 @@ fn oversized_and_broken_images_are_refused() {
 
 #[test]
 fn failed_image_keeps_the_last_frame() {
-    let host = Host::new();
+    let host = Host::desk();
     host.dock
         .set_image(None, &request(ImageSource::Inline(PNG.to_vec())))
         .unwrap();
@@ -141,7 +115,7 @@ fn failed_image_keeps_the_last_frame() {
 
 #[test]
 fn artwork_changes_the_media_frame() {
-    let host = Host::new();
+    let host = Host::desk();
     fs::write(host.data.media_dir().join("cover.png"), PNG).unwrap();
 
     let plain = host
@@ -169,7 +143,7 @@ fn artwork_changes_the_media_frame() {
 
 #[test]
 fn bad_artwork_is_refused() {
-    let host = Host::new();
+    let host = Host::desk();
     let both = format!(r#","artwork_path":"cover.png","artwork_base64":"{PNG_BASE64}""#);
     let cases = [
         r#","artwork_path":"../devices.json""#,

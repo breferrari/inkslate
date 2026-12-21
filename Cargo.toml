@@ -38,6 +38,12 @@ tempfile = "3"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
 
+# Every test process parses the bundled fonts, which is slow unoptimised.
+[profile.dev.package]
+fontdue.opt-level = 2
+ttf-parser.opt-level = 2
+hashbrown.opt-level = 2
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

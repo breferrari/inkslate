@@ -1,42 +1,17 @@
 //! Playlists: setting, advancing, the scheduler tick, and what a pull leaves alone.
 
+mod common;
+
 use std::fs;
 
-use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
+use common::{Host, PNG_BASE64};
+
+use inkslate_core::{DeviceId, hex};
 use inkslate_render::{Layout, Output};
-use inkslate_server::{Dock, Error, MAX_ENTRIES, PlaylistRequest};
+use inkslate_server::{Error, MAX_ENTRIES, PlaylistRequest};
 use sha2::{Digest, Sha256};
-use tempfile::TempDir;
-
-const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
-const PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAEUlEQVR4nGOMYoAAJihNJgMAG34Aao1e6aYAAAAASUVORK5CYII=";
-
-struct Host {
-    _temp: TempDir,
-    data: DataDir,
-    dock: Dock,
-}
 
 impl Host {
-    fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
-        let data = DataDir::at(temp.path());
-        let profiles = ProfileRegistry::builtin().unwrap();
-        let mut devices = DeviceRegistry::default();
-        for name in ["desk", "shelf"] {
-            let new = NewDevice::new(DeviceId::new(name).unwrap(), "xteink-x4-pro");
-            devices.add(new, &profiles).unwrap();
-        }
-        devices.save(&data.devices_file()).unwrap();
-        fs::create_dir_all(data.media_dir()).unwrap();
-        fs::write(data.media_dir().join("art.png"), PNG).unwrap();
-        Self {
-            dock: Dock::open(data.clone()).unwrap(),
-            _temp: temp,
-            data,
-        }
-    }
-
     fn slot(&self, name: &str) -> std::path::PathBuf {
         self.data.root().join("frames").join("desk").join(name)
     }
@@ -52,6 +27,10 @@ impl Host {
     fn layout(&self) -> String {
         self.dock.status(None).unwrap().frame.unwrap().layout
     }
+}
+
+fn host() -> Host {
+    Host::with(&[("desk", "xteink-x4-pro"), ("shelf", "xteink-x4-pro")])
 }
 
 fn request(json: &str) -> PlaylistRequest {
@@ -73,7 +52,7 @@ fn three_entries() -> PlaylistRequest {
 
 #[test]
 fn set_shows_the_first_entry() {
-    let host = Host::new();
+    let host = host();
     let playlist = host.dock.set_playlist(None, &three_entries()).unwrap();
 
     assert_eq!(playlist.index, 0);
@@ -86,7 +65,7 @@ fn set_shows_the_first_entry() {
 
 #[test]
 fn advance_wraps_around() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
 
     let second = host.dock.advance_playlist(None).unwrap();
@@ -100,7 +79,7 @@ fn advance_wraps_around() {
 
 #[test]
 fn stamp_stays_at_the_set_time() {
-    let host = Host::new();
+    let host = host();
     let set = host.dock.set_playlist(None, &three_entries()).unwrap();
     let set_at = set.frame.unwrap().data_updated_at;
 
@@ -112,7 +91,7 @@ fn stamp_stays_at_the_set_time() {
 
 #[test]
 fn tick_moves_only_what_is_due() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
     assert!(host.dock.tick().unwrap().is_empty(), "not due yet");
 
@@ -131,7 +110,7 @@ fn tick_moves_only_what_is_due() {
 
 #[test]
 fn broken_entry_does_not_stall() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
     fs::remove_file(host.data.media_dir().join("art.png")).unwrap();
 
@@ -145,7 +124,7 @@ fn broken_entry_does_not_stall() {
 
 #[test]
 fn bad_requests_change_nothing() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
 
     let focus = r#"{ "layout": "focus", "payload": { "session": "s", "target": "t" } }"#;
@@ -190,7 +169,7 @@ fn malformed_entries_do_not_parse() {
 
 #[test]
 fn direct_set_ends_the_playlist() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
     let bad: Layout =
         serde_json::from_str(r#"{"layout":"focus","payload":{"session":"s","target":"t","sessions":{"done":9,"total":4}}}"#).unwrap();
@@ -225,7 +204,7 @@ fn direct_set_ends_the_playlist() {
 
 #[test]
 fn clear_keeps_the_frame() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
 
     assert!(host.dock.clear_playlist(None).unwrap());
@@ -241,7 +220,7 @@ fn clear_keeps_the_frame() {
 
 #[test]
 fn playlists_are_per_device() {
-    let host = Host::new();
+    let host = host();
     let shelf = DeviceId::new("shelf").unwrap();
     host.dock
         .set_playlist(Some(&shelf), &three_entries())
@@ -262,7 +241,7 @@ fn playlists_are_per_device() {
 
 #[test]
 fn concurrent_sets_leave_one_result() {
-    let host = Host::new();
+    let host = host();
     let direct = r#"{ "layout": "focus", "payload": { "session": "Direct", "target": "x" } }"#;
     std::thread::scope(|scope| {
         for index in 0..6 {
@@ -279,18 +258,14 @@ fn concurrent_sets_leave_one_result() {
     });
     let status = host.dock.status(None).unwrap();
     let frame = fs::read(host.slot("frame.bmp")).unwrap();
-    let hash: String = Sha256::digest(&frame)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    assert_eq!(status.frame.unwrap().hash, hash);
+    assert_eq!(status.frame.unwrap().hash, hex(&Sha256::digest(&frame)));
     let screen = fs::read_to_string(host.slot("screen.txt")).unwrap();
     assert_eq!(screen.contains("Direct"), status.playlist.is_none());
 }
 
 #[test]
 fn damaged_playlist_reported() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
     fs::write(host.slot("playlist.json"), b"{}\n}").unwrap();
 
@@ -307,7 +282,7 @@ fn damaged_playlist_reported() {
 
 #[test]
 fn damaged_metadata_keeps_the_playlist() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_playlist(None, &three_entries()).unwrap();
     fs::write(host.slot("frame.json"), b"{").unwrap();
 
@@ -319,7 +294,7 @@ fn damaged_metadata_keeps_the_playlist() {
 
 #[test]
 fn no_playlist_reads_no_metadata() {
-    let host = Host::new();
+    let host = host();
     host.dock.set_chart(None).unwrap();
     fs::write(host.slot("frame.json"), b"{").unwrap();
     assert!(host.dock.playlist(None).unwrap().is_none());
@@ -327,7 +302,7 @@ fn no_playlist_reads_no_metadata() {
 
 #[test]
 fn frame_for_a_changed_reader_refused() {
-    let host = Host::new();
+    let host = host();
     let desk = DeviceId::new("desk").unwrap();
     let lock = host.data.lock_slot(&desk).unwrap();
     let set = std::thread::scope(|scope| {

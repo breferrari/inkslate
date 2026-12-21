@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Instant;
 
 use axum::Router;
 use axum::body::Body;
@@ -13,8 +12,8 @@ use axum::routing::{get, post};
 
 use crate::dock::{Pressed, ServedFrame, ServedScreen};
 use crate::limit::RateLimiter;
-use crate::listen::client_address;
-use crate::{Dock, clock};
+use crate::listen::guarded;
+use crate::{Dock, Result};
 
 const BEARER: &str = "bearer ";
 
@@ -67,26 +66,8 @@ pub fn pull_router(dock: Arc<Dock>, config: PullConfig) -> Router {
         .with_state(state)
 }
 
-/// Applies the rate limit and writes one log line per request.
-///
-/// The line holds the path without its query string and no headers, so a
-/// token never reaches the log.
 async fn guard(State(state): State<PullState>, request: Request, next: Next) -> Response {
-    let client = client_address(request.headers(), request.extensions());
-    let method = request.method().clone();
-    let path = request.uri().path().to_owned();
-
-    let response = if state.limiter.allow(client, Instant::now()) {
-        next.run(request).await
-    } else {
-        StatusCode::TOO_MANY_REQUESTS.into_response()
-    };
-    println!(
-        "{}  {client}  {method} {path}  {}",
-        clock::log_time(),
-        response.status().as_u16()
-    );
-    response
+    guarded(&state.limiter, None, request, next).await
 }
 
 async fn frame(
@@ -94,18 +75,11 @@ async fn frame(
     Path(device_id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let Some(token) = bearer_token(&headers) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let pulled = tokio::task::spawn_blocking(move || state.dock.pull(&device_id, &token)).await;
+    let pulled = with_token(&headers, move |token| state.dock.pull(&device_id, token)).await;
     match pulled {
-        Ok(Ok(Some(served))) => frame_response(served),
-        Ok(Ok(None)) => StatusCode::UNAUTHORIZED.into_response(),
-        Ok(Err(error)) => {
-            eprintln!("error: {error}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Ok(Some(served)) => frame_response(served),
+        Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(status) => status.into_response(),
     }
 }
 
@@ -114,20 +88,15 @@ async fn screen(
     Path(device_id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let Some(token) = bearer_token(&headers) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let pulled =
-        tokio::task::spawn_blocking(move || state.dock.pull_screen(&device_id, &token)).await;
+    let pulled = with_token(&headers, move |token| {
+        state.dock.pull_screen(&device_id, token)
+    })
+    .await;
     match pulled {
-        Ok(Ok(ServedScreen::Text(text))) => page(StatusCode::OK, text),
-        Ok(Ok(ServedScreen::Absent)) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Ok(ServedScreen::Denied)) => StatusCode::UNAUTHORIZED.into_response(),
-        Ok(Err(error)) => {
-            eprintln!("error: {error}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Ok(ServedScreen::Text(text)) => page(StatusCode::OK, text),
+        Ok(ServedScreen::Absent) => StatusCode::NOT_FOUND.into_response(),
+        Ok(ServedScreen::Denied) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(status) => status.into_response(),
     }
 }
 
@@ -137,21 +106,33 @@ async fn action(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let Some(token) = bearer_token(&headers) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let pressed =
-        tokio::task::spawn_blocking(move || state.dock.press(&device_id, &token, &body)).await;
+    let pressed = with_token(&headers, move |token| {
+        state.dock.press(&device_id, token, &body)
+    })
+    .await;
     match pressed {
-        Ok(Ok(Pressed::Accepted(text))) => page(StatusCode::OK, text),
-        Ok(Ok(Pressed::Stale(text))) => page(StatusCode::CONFLICT, text.unwrap_or_default()),
-        Ok(Ok(Pressed::Refused)) => StatusCode::FORBIDDEN.into_response(),
-        Ok(Ok(Pressed::Denied)) => StatusCode::UNAUTHORIZED.into_response(),
+        Ok(Pressed::Accepted(text)) => page(StatusCode::OK, text),
+        Ok(Pressed::Stale(text)) => page(StatusCode::CONFLICT, text.unwrap_or_default()),
+        Ok(Pressed::Refused) => StatusCode::FORBIDDEN.into_response(),
+        Ok(Pressed::Denied) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(status) => status.into_response(),
+    }
+}
+
+/// Runs `work` with the request's bearer token, off the async threads. The
+/// error is the status to answer when there is no token or the work failed.
+async fn with_token<T: Send + 'static>(
+    headers: &HeaderMap,
+    work: impl FnOnce(&str) -> Result<T> + Send + 'static,
+) -> std::result::Result<T, StatusCode> {
+    let token = bearer_token(headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    match tokio::task::spawn_blocking(move || work(&token)).await {
+        Ok(Ok(done)) => Ok(done),
         Ok(Err(error)) => {
             eprintln!("error: {error}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
     }
 }
 

@@ -51,19 +51,14 @@ pub(super) fn draw(painter: &mut Painter<'_>, payload: &AgentFeedPayload, stamp:
     let Some((newest, older)) = payload.items.split_first() else {
         return;
     };
-    let split = painter.is_landscape() && !older.is_empty();
-    let (mut main, mut side) = if split {
-        painter.halves(top)
-    } else {
-        (painter.page(top), painter.page(top))
-    };
+    let mut columns = painter.columns(top, !older.is_empty());
 
-    let lines = if split { 6 } else { 4 };
-    painter.card(&mut main, "LATEST", |painter, inner| {
+    let lines = if columns.are_two() { 6 } else { 4 };
+    painter.card(&mut columns.main, "LATEST", |painter, inner| {
         painter.heading(inner, &newest.sender, &Trailing::Time(&newest.timestamp));
         painter.says(inner, &newest.summary, Face::Body, lines);
     });
-    let column = if split { &mut side } else { &mut main };
+    let column = columns.rest();
     for (index, item) in older.iter().enumerate() {
         if index > 0 {
             painter.rule(column);
