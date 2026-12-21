@@ -81,4 +81,14 @@ cargo nextest run --workspace --profile ci
 cargo test --workspace --doc
 ```
 
+The reader app in [`apps/dock/`](apps/dock) is outside the workspace, so those four skip it. Before a commit that changes that folder, all three must pass from inside it:
+
+```bash
+cargo fmt --check
+dsn check
+dsn test
+```
+
+`dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). It has no Windows release. Its dependencies are pinned by the committed `apps/dock/Cargo.lock`. Open every new reference screen under `apps/dock/tests/golden/` before keeping it.
+
 Before a push, read [`README.md`](README.md) and the documents under [`docs/`](docs) against the change, and update anything it made stale.

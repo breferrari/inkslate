@@ -24,11 +24,11 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** An empty app that builds, is skipped by the host's checks, and has its own.
 
-- [ ] T051 Add `apps/dock/` with `Cargo.toml` (package `inkslate-dock`, `license = "GPL-3.0-only"`, `publish = false`, dependencies pinned by `rev`), `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `app.json`, and a `src/main.rs` that shows one line of text. Start from `dsn new`, not from a spike, and run `dsn report --update-budget` so the budget matches the build
-- [ ] T052 Add `exclude = ["apps/dock"]` to `[workspace]` in the root `Cargo.toml`, and confirm the four commands in `AGENTS.md` pass and do not build the app
-- [ ] T053 Add `apps/dock/build/` and `apps/dock/target/` to `.gitignore`
-- [ ] T054 Add the app's checks to `AGENTS.md`: from `apps/dock/`, `cargo fmt --check`, `dsn check`, and `dsn test`, before a commit that changes that folder. Say that `dsn` has no Windows release
-- [ ] T055 Add a job to `.github/workflows/rust.yml` that runs the three app checks on Linux when `apps/dock/**` changes, using the install command from T050
+- [x] T051 Add `apps/dock/` with `Cargo.toml` (package `inkslate-dock`, `license = "GPL-3.0-only"`, `publish = false`, dependencies pinned by the committed `Cargo.lock`: a `rev` on `xpui` alone builds two copies of it, because `xpui-dessen` asks for its `main` branch), `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `app.json`, and a `src/main.rs` that shows one line of text. Start from `dsn new`, not from a spike, and run `dsn report --update-budget` so the budget matches the build
+- [x] T052 Add `exclude = ["apps/dock"]` to `[workspace]` in the root `Cargo.toml`, and confirm the four commands in `AGENTS.md` pass and do not build the app
+- [x] T053 Add `apps/dock/build/`, `apps/dock/target/`, and `apps/dock/.cargo/local.toml` to `.gitignore`
+- [x] T054 Add the app's checks to `AGENTS.md`: from `apps/dock/`, `cargo fmt --check`, `dsn check`, and `dsn test`, before a commit that changes that folder. Say that `dsn` has no Windows release
+- [x] T055 Add `.github/workflows/dock.yml`, which runs the three app checks on Linux when `apps/dock/**` changes, with the `dessen-test` action from T050 and `locked: "true"`. It is its own workflow because a path filter applies to a whole workflow
 
 **Checkpoint:** A commit that touches only `apps/dock/` runs the app job. A commit that touches only `crates/` does not.
 

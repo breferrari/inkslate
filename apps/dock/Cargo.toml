@@ -1,0 +1,40 @@
+[package]
+name = "inkslate-dock"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "inkslate-dock"
+path = "src/main.rs"
+test = false
+bench = false
+
+[features]
+# The test build: every xpui component reports what it is to the screen tests
+# (dsn_describe), so the scenarios' checks can name it. `dsn test` builds with
+# it; a release build leaves it off and carries none of it.
+inspect = ["xpui/inspect", "xpui-dessen/inspect"]
+
+[dependencies]
+xpui = { git = "https://github.com/XPUI-Framework/xpui-framework", branch = "main" }
+xpui-dessen = { git = "https://github.com/XPUI-Framework/xpui-backends", branch = "main" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+panic = "abort"
+
+# The memory the app may use, in bytes: `dsn check` fails when one of them
+# grows past its number plus the slack. `dsn report --update-budget` writes it.
+[package.metadata.dessen.budget]
+asks = 22912
+code = 20056
+heap_peak = 176
+stack_peak = 1108
+slack = 256

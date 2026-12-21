@@ -1,0 +1,6 @@
+# The dock's screens. The format: docs/scenarios.md in the Dessen CLI repository.
+app = inkslate-dock
+manifest = app.json
+
+walk root sizes=480x800 expect="No screen yet." :
+check bar "Inkslate" is pushed=no

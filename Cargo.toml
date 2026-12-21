@@ -6,6 +6,7 @@ members = [
     "crates/inkslate-server",
     "crates/inkslate-cli",
 ]
+exclude = ["apps/dock"]
 
 [workspace.package]
 version = "0.1.0"

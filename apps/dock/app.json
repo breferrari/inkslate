@@ -1,0 +1,9 @@
+{
+  "title": "Inkslate",
+  "description": "Live dock display",
+  "id": "io.github.breferrari.inkslate-dock",
+  "version": "0.1.0",
+  "authors": [
+    "inkslate contributors"
+  ]
+}

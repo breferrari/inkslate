@@ -1,5 +1,8 @@
 # Rust build output
 /target/
+/apps/dock/target/
+/apps/dock/build/
+/apps/dock/.cargo/local.toml
 **/*.rs.bk
 *.pdb
 /mutants.out*/

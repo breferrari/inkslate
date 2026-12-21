@@ -27,7 +27,7 @@ Requirements this increment meets in part: FR-001, FR-002, FR-014, NFR-001, NFR-
 ## Technical context
 
 **Language/Version**: Rust. Host: the existing workspace. Reader: a `no_std` `dessen` app for RV32IM, built with `dsn`.  
-**Primary Dependencies**: Host: no new crates expected. Reader: `xpui`, `xpui-dessen`, `dessen`, each pinned to a commit.  
+**Primary Dependencies**: Host: no new crates expected. Reader: `xpui`, `xpui-dessen`, `dessen`, pinned by the committed `Cargo.lock`.  
 **Storage**: Host: one more file in each device's frame slot. Reader: the last description, in the app's cache folder on the SD card.  
 **Testing**: Host: `cargo-nextest`. Reader: `dsn check` and `dsn test`.  
 **Target Platform**: Any host the MVP runs on. Readers on a CrossPoint build that includes the `dessen` runtime at `122398b4` or newer. That is not a stable release.  
