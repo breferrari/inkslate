@@ -10,7 +10,8 @@ use std::path::PathBuf;
 
 use inkslate_core::{EVEN_LEVELS, Size};
 use inkslate_render::{
-    CommandPayload, Content, Dither, Feed, Layout, Renderer, Rotation, Target, UpNext,
+    AgentFeedPayload, CommandPayload, Content, Dither, Feed, FeedItem, FocusPayload, Layout,
+    MediaPayload, Renderer, Rotation, Sessions, Target, UpNext,
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -22,25 +23,34 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&out)?;
 
     let renderer = Renderer::new()?;
-    let content = Content {
-        layout: Layout::Command(sample_command()),
-        stamp: Some("Dec 20 · 14:32".into()),
-    };
-    for (name, size) in [
-        ("command-480x800", Size::new(480, 800)),
-        ("command-800x480", Size::new(800, 480)),
-        ("command-552x768", Size::new(552, 768)),
-    ] {
-        let target = Target {
-            layout_size: size,
-            served_size: size,
-            rotation: Rotation::None,
-            levels: EVEN_LEVELS,
+    let sizes = [
+        Size::new(480, 800),
+        Size::new(800, 480),
+        Size::new(552, 768),
+    ];
+    for layout in samples()? {
+        let content = Content {
+            layout,
+            stamp: Some("Dec 20 · 14:32".into()),
         };
-        let frame = renderer.render(&content, &target, Dither::Ordered)?;
-        let path = out.join(format!("{name}.bmp"));
-        fs::write(&path, frame.bmp)?;
-        println!("{}", path.display());
+        for size in sizes {
+            let target = Target {
+                layout_size: size,
+                served_size: size,
+                rotation: Rotation::None,
+                levels: EVEN_LEVELS,
+            };
+            let frame = renderer.render(&content, &target, Dither::Ordered)?;
+            let name = format!(
+                "{}-{}x{}.bmp",
+                content.layout.name(),
+                size.width,
+                size.height
+            );
+            let path = out.join(name);
+            fs::write(&path, frame.bmp)?;
+            println!("{}", path.display());
+        }
     }
     Ok(())
 }
@@ -62,4 +72,41 @@ fn sample_command() -> CommandPayload {
             feed("release-watch", "v0.4.1 published", "LIVE"),
         ],
     }
+}
+
+fn samples() -> Result<[Layout; 4], Box<dyn Error>> {
+    let item = |sender: &str, timestamp: &str, summary: &str| FeedItem {
+        sender: sender.into(),
+        timestamp: timestamp.into(),
+        summary: summary.into(),
+    };
+    let media: MediaPayload = serde_json::from_str(
+        r#"{"title":"Night Ferry","artist":"Harbor Line","album":"Low Tide","source":"Apple Music"}"#,
+    )?;
+    Ok([
+        Layout::Command(sample_command()),
+        Layout::Focus(FocusPayload {
+            session: "Focus session 2 / 4".into(),
+            target: "Draft dither notes".into(),
+            progress: "2 of 4".into(),
+            sessions: Some(Sessions { done: 2, total: 4 }),
+            next: Some("panel calibration notes".into()),
+        }),
+        Layout::AgentFeed(AgentFeedPayload {
+            items: vec![
+                item(
+                    "release-watch",
+                    "14:10",
+                    "Tag v0.1.0 published. Changelog and binaries are attached.",
+                ),
+                item(
+                    "ci-runner",
+                    "13:52",
+                    "Job 1842 finished in 6 min. All checks passed.",
+                ),
+                item("inbox", "13:05", "Two threads need a reply today."),
+            ],
+        }),
+        Layout::Media(media),
+    ])
 }

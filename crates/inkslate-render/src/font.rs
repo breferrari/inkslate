@@ -119,6 +119,31 @@ impl Fonts {
         size
     }
 
+    /// `text` broken into lines no wider than `max_width`, at spaces only.
+    ///
+    /// A single word wider than `max_width` keeps a line to itself.
+    #[must_use]
+    pub fn wrapped(&self, text: &str, weight: Weight, px: f32, max_width: f32) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut line = String::new();
+        for word in text.split_whitespace() {
+            if line.is_empty() {
+                line.push_str(word);
+                continue;
+            }
+            let candidate = format!("{line} {word}");
+            if self.width(&candidate, weight, px) > max_width {
+                lines.push(std::mem::replace(&mut line, word.to_owned()));
+            } else {
+                line = candidate;
+            }
+        }
+        if !line.is_empty() {
+            lines.push(line);
+        }
+        lines
+    }
+
     /// `text`, cut short with an ellipsis if it is wider than `max_width`.
     #[must_use]
     pub fn clipped(&self, text: &str, weight: Weight, px: f32, max_width: f32) -> String {
@@ -273,6 +298,26 @@ mod tests {
         assert!(clipped.len() < text.len());
         assert!(fonts.width(&clipped, Weight::Medium, 20.0) <= 200.0);
         assert_eq!(fonts.clipped("Short", Weight::Medium, 20.0, 200.0), "Short");
+    }
+
+    #[test]
+    fn wrapping_breaks_at_spaces() {
+        let fonts = Fonts::load().unwrap();
+        let text = "Tag v0.1.0 published and the changelog is out";
+        let lines = fonts.wrapped(text, Weight::Medium, 26.0, 300.0);
+        assert!(lines.len() > 1);
+        assert_eq!(lines.join(" "), text);
+        for line in &lines {
+            assert!(fonts.width(line, Weight::Medium, 26.0) <= 300.0, "{line}");
+        }
+        assert_eq!(
+            fonts.wrapped("  ", Weight::Medium, 26.0, 300.0),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            fonts.wrapped("unbreakable", Weight::Medium, 26.0, 10.0),
+            ["unbreakable"]
+        );
     }
 
     #[test]

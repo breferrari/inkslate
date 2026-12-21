@@ -19,5 +19,8 @@ pub use canvas::{Canvas, Rect, Tone};
 pub use error::{Error, Result};
 pub use font::{Align, Fonts, TextStyle, Weight};
 pub use frame::{Frame, Rotation, Target};
-pub use layout::{CommandPayload, Content, Feed, Layout, MAX_FEEDS, Renderer, UpNext};
+pub use layout::{
+    AgentFeedPayload, CommandPayload, Content, Feed, FeedItem, FocusPayload, Layout, MAX_FEEDS,
+    MAX_ITEMS, MAX_SESSIONS, MediaPayload, Renderer, Sessions, UpNext,
+};
 pub use quantize::Dither;

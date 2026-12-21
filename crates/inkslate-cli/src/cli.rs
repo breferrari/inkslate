@@ -38,6 +38,10 @@ pub(crate) struct SetLayoutArgs {
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub(crate) enum LayoutArg {
     Command,
+    Focus,
+    #[value(name = "agent_feed")]
+    AgentFeed,
+    Media,
 }
 
 impl LayoutArg {
@@ -45,6 +49,9 @@ impl LayoutArg {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Command => "command",
+            Self::Focus => "focus",
+            Self::AgentFeed => "agent_feed",
+            Self::Media => "media",
         }
     }
 }

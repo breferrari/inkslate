@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
-> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host registers readers, renders the Command layout as a 2-bit BMP at any profile size, and serves it to the reader behind a bearer token. The other four layouts, playlists, and MCP control come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
+> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host registers readers, renders the Command, Focus, Agent Feed, and Now Playing layouts as 2-bit BMPs at any profile size, and serves them to the reader behind a bearer token. An X4 Pro has pulled and shown a host-rendered frame. Images (AI Art and album artwork), playlists, and MCP control come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
 
 ## Preview
 
@@ -81,7 +81,7 @@ What works today:
 
 ```bash
 inkslate device add desk --profile xteink-x4-pro   # prints the pull token once
-inkslate set-layout command --payload command.json # render and store the frame
+inkslate set-layout command --payload command.json # or focus, agent_feed, media
 inkslate serve                                     # frame listener on 127.0.0.1:8788
 ```
 

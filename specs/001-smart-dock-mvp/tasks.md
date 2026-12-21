@@ -82,10 +82,10 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443 **Status:** `inkslate serve` binds to localhost only. Publishing with Funnel is an operator step.
 - [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
 - [x] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin **Result (2026-12-21, X4 Pro, UC8279):** the reader pulled the Command frame rendered by the Rust host through Funnel and showed it on that sleep. `/sleep.bmp` on the card was byte-identical to the host's stored frame.
-- [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep
+- [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep **Status:** the T025 pull was most likely on home Wi-Fi; the network was not checked at the time.
 - [ ] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds
 - [ ] T028 Confirm a bad token or stopped host leaves the previous sleep image in place
-- [ ] T029 Confirm unauthenticated Funnel GET returns 401
+- [x] T029 Confirm unauthenticated Funnel GET returns 401 **Result (2026-12-21):** 401 through Funnel without a token. Scanner requests to other paths got 404.
 - [ ] T030 Measure join + download time against the 10 s / 15 s firmware budgets
 - [ ] T031 Confirm the plugin install notes apply to a second CrossPoint stable board when a unit is available
 - [ ] T031a Check C3 rendering, layout, and BMP compatibility in `crosspoint-reader/crosspoint-simulator` or `serialx/eink-qemu`. Verify Wi-Fi pull on real hardware, or in QEMU only if host networking is enabled. Do not mark the C3 profile `hardware-verified` from a simulator run alone
@@ -98,7 +98,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Private control plane for operators and agents, scoped by registered device. Device and token management stay on the CLI.
 
-- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout command` is built. The other commands are not.
+- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout` is built for `command`, `focus`, `agent_feed`, and `media`. The other commands are not.
 - [ ] T033 Implement MCP streamable HTTP server with tools `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, using the schemas in `spec.md`. Do not expose device or token mutation tools
 - [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon
 - [ ] T033b Implement the host-side playlist scheduler tick. On the configured interval, render the next entry into that device’s frame slot. Reader frame GET does not advance the playlist
@@ -115,13 +115,13 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Five glanceable layouts that reflow to the active profile, with calibrated dither.
 
-- [ ] T038 Implement snapshot `Command` layout using profile width/height and Lyra-like spacing scaled to the panel. Show the freshness stamp `MMM DD · HH:MM` once. Do not draw a live clock or a second last-rendered time
-- [ ] T039 Implement snapshot `Focus` layout: focus target, session summary, and the freshness stamp `MMM DD · HH:MM`. Do not draw a live Pomodoro countdown
+- [x] T038 Implement snapshot `Command` layout using profile width/height and Lyra-like spacing scaled to the panel. Show the freshness stamp `MMM DD · HH:MM` once. Do not draw a live clock or a second last-rendered time
+- [x] T039 Implement snapshot `Focus` layout: focus target, session summary, and the freshness stamp `MMM DD · HH:MM`. Do not draw a live Pomodoro countdown
 - [ ] T039a Stamp Phase 0–1 widget and status frames with `MMM DD · HH:MM` from `data_updated_at` in the host timezone. A playlist re-render must keep that stamp. Omit the stamp for `dock_set_image` when `show_stamp` is false or omitted
-- [ ] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
+- [x] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
 - [ ] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image
-- [ ] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
-- [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md`
+- [ ] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter` **Status:** the card is built without artwork. A payload that carries artwork is rejected until image decoding lands.
+- [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md` **Status:** Command, Focus, Agent Feed, and Now Playing are rendered at every profile size in tests. AI Art is not built.
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
 - [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability
 - [ ] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`

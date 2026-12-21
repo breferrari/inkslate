@@ -46,6 +46,10 @@ impl<'a> Painter<'a> {
         }
     }
 
+    pub(crate) fn outline(&mut self, area: Rect, thickness: i32, tone: Tone) {
+        self.canvas.outline(area, thickness, tone);
+    }
+
     pub(crate) fn fill(&mut self, area: Rect, tone: Tone) {
         self.canvas.fill(area, tone);
     }
@@ -79,6 +83,28 @@ impl<'a> Painter<'a> {
             .fonts
             .fitted_px(text, style.weight, style.px, max_width as f32, floor, step);
         TextStyle { px, ..style }
+    }
+
+    /// `text` as at most `max_lines` lines that fit `max_width`. Text that
+    /// does not fit ends in an ellipsis.
+    pub(crate) fn wrap(
+        &self,
+        text: &str,
+        style: TextStyle,
+        max_width: i32,
+        max_lines: usize,
+    ) -> Vec<String> {
+        let mut lines = self
+            .fonts
+            .wrapped(text, style.weight, style.px, max_width as f32);
+        if lines.len() > max_lines {
+            let rest = lines.split_off(max_lines.saturating_sub(1)).join(" ");
+            lines.push(rest);
+        }
+        lines
+            .iter()
+            .map(|line| self.clip(line, style, max_width))
+            .collect()
     }
 
     pub(crate) fn clip(&self, text: &str, style: TextStyle, max_width: i32) -> String {

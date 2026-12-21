@@ -1,4 +1,7 @@
+mod agent_feed;
 mod command;
+mod focus;
+mod media;
 mod painter;
 mod parts;
 mod placeholder;
@@ -9,7 +12,10 @@ use serde::{Deserialize, Serialize};
 use crate::{Canvas, Dither, Fonts, Frame, Result, Target};
 use painter::Painter;
 
+pub use agent_feed::{AgentFeedPayload, FeedItem, MAX_ITEMS};
 pub use command::{CommandPayload, Feed, MAX_FEEDS, UpNext};
+pub use focus::{FocusPayload, MAX_SESSIONS, Sessions};
+pub use media::MediaPayload;
 
 /// A layout and the content it shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +23,12 @@ pub use command::{CommandPayload, Feed, MAX_FEEDS, UpNext};
 pub enum Layout {
     /// The operator's glance screen.
     Command(CommandPayload),
+    /// One deep-work target.
+    Focus(FocusPayload),
+    /// The latest messages from agents.
+    AgentFeed(AgentFeedPayload),
+    /// The last played track.
+    Media(MediaPayload),
 }
 
 impl Layout {
@@ -25,12 +37,18 @@ impl Layout {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Command(_) => "command",
+            Self::Focus(_) => "focus",
+            Self::AgentFeed(_) => "agent_feed",
+            Self::Media(_) => "media",
         }
     }
 
     fn validate(&self) -> Result<()> {
         match self {
             Self::Command(payload) => payload.validate(),
+            Self::Focus(payload) => payload.validate(),
+            Self::AgentFeed(payload) => payload.validate(),
+            Self::Media(payload) => payload.validate(),
         }
     }
 }
@@ -74,6 +92,9 @@ impl Renderer {
         let stamp = content.stamp.as_deref();
         match &content.layout {
             Layout::Command(payload) => command::draw(&mut painter, payload, stamp),
+            Layout::Focus(payload) => focus::draw(&mut painter, payload, stamp),
+            Layout::AgentFeed(payload) => agent_feed::draw(&mut painter, payload, stamp),
+            Layout::Media(payload) => media::draw(&mut painter, payload, stamp),
         }
         Ok(canvas)
     }

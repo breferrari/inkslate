@@ -230,9 +230,13 @@ Shared render result:
 {
   "session": "FOCUS SESSION 2 / 4",
   "target": "Draft dither notes",
-  "progress": "2 of 4 sessions"
+  "progress": "2 of 4 sessions",
+  "sessions": { "done": 2, "total": 4 },
+  "next": "panel calibration notes"
 }
 ```
+
+`sessions` and `next` are optional. When `sessions` is given, the renderer draws one square per planned session, at most eight, filled when done.
 
 **`agent_feed`**
 

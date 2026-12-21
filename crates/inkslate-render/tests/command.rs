@@ -182,7 +182,9 @@ fn payload_json_shape() {
         }
     }"#;
     let layout: Layout = serde_json::from_str(json).unwrap();
-    let Layout::Command(payload) = layout;
+    let Layout::Command(payload) = layout else {
+        panic!("expected the command layout");
+    };
     assert_eq!(payload.up_next.unwrap().title, "Release review");
     assert_eq!(payload.feeds[0].badge, "OK");
 
