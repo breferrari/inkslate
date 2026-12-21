@@ -1,0 +1,228 @@
+//! The `inkslate device` commands, run as the real binary against a temporary
+//! data directory.
+
+use std::fs;
+use std::process::{Command, Output};
+
+use tempfile::TempDir;
+
+struct Sandbox {
+    data: TempDir,
+}
+
+impl Sandbox {
+    fn new() -> Self {
+        Self {
+            data: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_inkslate"))
+            .args(args)
+            .env("INKSLATE_DATA_DIR", self.data.path())
+            .output()
+            .unwrap()
+    }
+
+    fn ok(&self, args: &[&str]) -> String {
+        let output = self.run(args);
+        assert!(
+            output.status.success(),
+            "{args:?} failed: {}",
+            stderr(&output)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn fails(&self, args: &[&str]) -> String {
+        let output = self.run(args);
+        assert!(!output.status.success(), "{args:?} should fail");
+        stderr(&output)
+    }
+
+    fn add(&self, id: &str, profile: &str) -> String {
+        token_in(&self.ok(&["device", "add", id, "--profile", profile]))
+    }
+
+    fn devices_file(&self) -> String {
+        fs::read_to_string(self.data.path().join("devices.json")).unwrap()
+    }
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn token_in(stdout: &str) -> String {
+    stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("Pull token: "))
+        .expect("a pull token line")
+        .to_owned()
+}
+
+#[test]
+fn add_prints_token() {
+    let sandbox = Sandbox::new();
+    let stdout = sandbox.ok(&[
+        "device",
+        "add",
+        "desk",
+        "--profile",
+        "xteink-x4-pro",
+        "--panel",
+        "uc8279",
+    ]);
+    assert!(stdout.contains("Registered desk (xteink-x4-pro, panel uc8279, portrait)."));
+    assert!(stdout.contains("It is the primary device."));
+    assert_eq!(token_in(&stdout).len(), 43);
+    assert!(sandbox.devices_file().contains(&token_in(&stdout)));
+}
+
+#[test]
+fn list_hides_tokens() {
+    let sandbox = Sandbox::new();
+    let desk = sandbox.add("desk", "xteink-x4-pro");
+    let shelf = sandbox.add("shelf", "xteink-x3");
+
+    let stdout = sandbox.ok(&["device", "list"]);
+    let lines: Vec<_> = stdout.lines().collect();
+    assert_eq!(
+        lines[0],
+        "ID     PROFILE        PANEL    ORIENTATION  PRIMARY"
+    );
+    assert_eq!(lines[1], "desk   xteink-x4-pro  ssd1677  portrait     yes");
+    assert_eq!(lines[2], "shelf  xteink-x3      unknown  portrait");
+    assert!(!stdout.contains(&desk));
+    assert!(!stdout.contains(&shelf));
+}
+
+#[test]
+fn empty_list() {
+    let stdout = Sandbox::new().ok(&["device", "list"]);
+    assert!(stdout.starts_with("No devices registered."));
+}
+
+#[test]
+fn add_options() {
+    let sandbox = Sandbox::new();
+    sandbox.ok(&[
+        "device",
+        "add",
+        "shelf",
+        "--profile",
+        "eego-a4",
+        "--orientation",
+        "landscape-ccw",
+        "--gray-levels",
+        "0,80,160,255",
+    ]);
+    let file = sandbox.devices_file();
+    assert!(file.contains("\"orientation\": \"landscape-ccw\""));
+    assert!(file.contains("\"panel_variant\": \"uc8279c\""));
+    assert!(sandbox.ok(&["device", "list"]).contains("landscape-ccw"));
+}
+
+#[test]
+fn bad_input_rejected() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    let before = sandbox.devices_file();
+
+    let cases: [&[&str]; 5] = [
+        &["device", "add", "desk", "--profile", "xteink-x3"],
+        &["device", "add", "attic", "--profile", "kindle"],
+        &["device", "add", "Attic", "--profile", "xteink-x3"],
+        &[
+            "device",
+            "add",
+            "attic",
+            "--profile",
+            "xteink-x4-pro",
+            "--panel",
+            "ssd1683",
+        ],
+        &[
+            "device",
+            "add",
+            "attic",
+            "--profile",
+            "xteink-x3",
+            "--gray-levels",
+            "0,9",
+        ],
+    ];
+    for args in cases {
+        assert!(!sandbox.fails(args).is_empty(), "{args:?}");
+    }
+    assert_eq!(sandbox.devices_file(), before);
+}
+
+#[test]
+fn set_primary() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    sandbox.add("shelf", "xteink-x3");
+
+    sandbox.ok(&["device", "set-primary", "shelf"]);
+    let stdout = sandbox.ok(&["device", "list"]);
+    assert!(
+        stdout
+            .lines()
+            .any(|l| l.starts_with("shelf") && l.ends_with("yes"))
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|l| l.starts_with("desk") && !l.ends_with("yes"))
+    );
+
+    let message = sandbox.fails(&["device", "set-primary", "attic"]);
+    assert!(message.contains("unknown device attic"));
+}
+
+#[test]
+fn remove_primary_needs_successor() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    sandbox.add("shelf", "xteink-x3");
+
+    let message = sandbox.fails(&["device", "remove", "desk"]);
+    assert!(message.contains("make another device primary"));
+
+    let stdout = sandbox.ok(&["device", "remove", "desk", "--new-primary", "shelf"]);
+    assert!(stdout.contains("Removed desk."));
+    assert!(stdout.contains("shelf is now the primary device."));
+
+    sandbox.ok(&["device", "remove", "shelf"]);
+    assert!(
+        sandbox
+            .ok(&["device", "list"])
+            .starts_with("No devices registered.")
+    );
+}
+
+#[test]
+fn remove_deletes_frames() {
+    let sandbox = Sandbox::new();
+    sandbox.add("desk", "xteink-x4-pro");
+    let slot = sandbox.data.path().join("frames").join("desk");
+    fs::create_dir_all(&slot).unwrap();
+    fs::write(slot.join("frame.bmp"), b"frame").unwrap();
+
+    sandbox.ok(&["device", "remove", "desk"]);
+    assert!(!slot.exists());
+}
+
+#[test]
+fn rotate_token() {
+    let sandbox = Sandbox::new();
+    let old = sandbox.add("desk", "xteink-x4-pro");
+
+    let new = token_in(&sandbox.ok(&["device", "rotate-token", "desk"]));
+    assert_ne!(old, new);
+    let file = sandbox.devices_file();
+    assert!(file.contains(&new));
+    assert!(!file.contains(&old));
+}

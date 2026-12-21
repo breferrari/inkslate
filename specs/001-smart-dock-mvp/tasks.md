@@ -50,7 +50,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 ## Device registry — before plugin install
 
-- [ ] T032 Implement `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token` in the Rust CLI. `device list` does not print pull tokens. Register the reference reader and write its pull token before M2 plugin install
+- [x] T032 Implement `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token` in the Rust CLI. `device list` does not print pull tokens. Register the reference reader and write its pull token before M2 plugin install
 
 **Checkpoint:** The reference device is registered and has a pull token.
 

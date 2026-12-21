@@ -1,0 +1,142 @@
+use std::io::Write;
+
+use inkslate_core::{Device, DeviceId, NewDevice, Orientation, PullToken};
+
+use crate::Result;
+use crate::cli::{AddArgs, DeviceCommand};
+use crate::host::Host;
+
+const TOKEN_HINT: &str =
+    "Put this token in /plugins/inkslate/config.json on the reader. It is not shown again.";
+
+pub(crate) fn run(command: DeviceCommand, host: &Host, out: &mut impl Write) -> Result<()> {
+    match command {
+        DeviceCommand::Add(args) => add(args, host, out),
+        DeviceCommand::List => list(host, out),
+        DeviceCommand::SetPrimary { id } => set_primary(&id, host, out),
+        DeviceCommand::Remove { id, new_primary } => remove(&id, new_primary.as_ref(), host, out),
+        DeviceCommand::RotateToken { id } => rotate_token(&id, host, out),
+    }
+}
+
+fn add(args: AddArgs, host: &Host, out: &mut impl Write) -> Result<()> {
+    let mut devices = host.devices()?;
+    let new = NewDevice {
+        id: args.id,
+        profile_id: args.profile,
+        panel_variant: args.panel,
+        orientation: args.orientation.into(),
+        gray_levels: args.gray_levels,
+    };
+    let device = devices.add(new, &host.profiles)?.clone();
+    host.save(&devices)?;
+
+    let role = if device.is_primary {
+        " It is the primary device."
+    } else {
+        ""
+    };
+    writeln!(
+        out,
+        "Registered {} ({}, panel {}, {}).{role}",
+        device.id,
+        device.profile_id,
+        device.panel_variant,
+        orientation_label(device.orientation),
+    )?;
+    print_token(&device.pull_token, out)
+}
+
+fn list(host: &Host, out: &mut impl Write) -> Result<()> {
+    let devices = host.devices()?;
+    if devices.is_empty() {
+        writeln!(
+            out,
+            "No devices registered. Add one with: inkslate device add"
+        )?;
+        return Ok(());
+    }
+    let rows: Vec<[String; 5]> = devices.iter().map(row).collect();
+    let header = ["ID", "PROFILE", "PANEL", "ORIENTATION", "PRIMARY"].map(str::to_owned);
+    let widths: [usize; 5] = std::array::from_fn(|column| {
+        rows.iter()
+            .chain([&header])
+            .map(|row| row[column].len())
+            .max()
+            .unwrap_or(0)
+    });
+    for row in [&header].into_iter().chain(&rows) {
+        let line = row
+            .iter()
+            .zip(widths)
+            .map(|(cell, width)| format!("{cell:<width$}"))
+            .collect::<Vec<_>>()
+            .join("  ");
+        writeln!(out, "{}", line.trim_end())?;
+    }
+    Ok(())
+}
+
+fn row(device: &Device) -> [String; 5] {
+    [
+        device.id.to_string(),
+        device.profile_id.clone(),
+        device.panel_variant.clone(),
+        orientation_label(device.orientation).to_owned(),
+        if device.is_primary { "yes" } else { "" }.to_owned(),
+    ]
+}
+
+fn set_primary(id: &DeviceId, host: &Host, out: &mut impl Write) -> Result<()> {
+    let mut devices = host.devices()?;
+    devices.set_primary(id)?;
+    host.save(&devices)?;
+    writeln!(out, "{id} is now the primary device.")?;
+    Ok(())
+}
+
+fn remove(
+    id: &DeviceId,
+    new_primary: Option<&DeviceId>,
+    host: &Host,
+    out: &mut impl Write,
+) -> Result<()> {
+    let mut devices = host.devices()?;
+    if let Some(new_primary) = new_primary {
+        devices.set_primary(new_primary)?;
+    }
+    devices.remove(id)?;
+    host.save(&devices)?;
+    host.data.remove_frame_slot(id)?;
+
+    writeln!(out, "Removed {id}.")?;
+    if let Some(new_primary) = new_primary {
+        writeln!(out, "{new_primary} is now the primary device.")?;
+    }
+    Ok(())
+}
+
+fn rotate_token(id: &DeviceId, host: &Host, out: &mut impl Write) -> Result<()> {
+    let mut devices = host.devices()?;
+    let token = devices.rotate_token(id)?.clone();
+    host.save(&devices)?;
+    writeln!(
+        out,
+        "Replaced the pull token for {id}. The old one no longer works."
+    )?;
+    print_token(&token, out)
+}
+
+fn print_token(token: &PullToken, out: &mut impl Write) -> Result<()> {
+    writeln!(out, "Pull token: {}", token.expose())?;
+    writeln!(out, "{TOKEN_HINT}")?;
+    Ok(())
+}
+
+fn orientation_label(orientation: Orientation) -> &'static str {
+    match orientation {
+        Orientation::Portrait => "portrait",
+        Orientation::LandscapeCw => "landscape-cw",
+        Orientation::LandscapeCcw => "landscape-ccw",
+    }
+}
