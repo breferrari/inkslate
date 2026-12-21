@@ -264,7 +264,7 @@ The four MVP layouts already reach the host as structured payloads, so each maps
 
 ### The reader side
 
-[`xpui`](https://github.com/XPUI-Framework/xpui-framework) is the candidate. It is a Rust component toolkit for `dessen` with stacks, text, buttons, badges, lists, and 1-bit images. It can build a tree at run time (`AnyView`, `ForEach`), which a description needs. Its template app asks for about 22 KB, inside the 64 KB every board allows.
+[`xpui`](https://github.com/XPUI-Framework/xpui-framework) is the candidate. It is a Rust component toolkit for `dessen` with stacks, text, buttons, badges, lists, and 1-bit images. It can build a tree at run time (`AnyView`, `ForEach`), which a description needs. Its template app asks for 30,480 bytes, inside the 61,440 every board allows.
 
 A first prototype interprets a line-based text description with `xpui`: stacks, a card, text in four styles, rule, spacer, badge, progress, and button. Measured in the `dsn` test runner on RV32IM, not yet on a reader:
 

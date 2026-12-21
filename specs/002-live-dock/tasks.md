@@ -14,7 +14,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 **Goal:** Clear what could stop the app from living in this repository.
 
 - [x] T049 Read the licences of `xpui`, `xpui-dessen`, `xpui-chrome`, and `dessen` at the commits the app will pin, and record in `docs/decisions.md`, under "Where the reader app lives", whether a GPL-3.0-only app may link each. Stop and ask the owner if one may not
-- [ ] T050 Confirm that `dsn` installs and runs `dsn check` and `dsn test` on a Linux CI runner, using a throwaway branch or a local Linux container. Record the install command and the time it takes in `specs/002-live-dock/plan.md`, under "How the checks treat the app". If it does not run, stop and ask the owner
+- [x] T050 Confirm that `dsn` installs and runs `dsn check` and `dsn test` on a Linux CI runner, using a throwaway branch or a local Linux container. Record the install command and the time it takes in `specs/002-live-dock/plan.md`, under "How the checks treat the app". If it does not run, stop and ask the owner
 
 **Checkpoint:** Both answers are written down. Neither blocks.
 
@@ -24,7 +24,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 **Goal:** An empty app that builds, is skipped by the host's checks, and has its own.
 
-- [ ] T051 Add `apps/dock/` with `Cargo.toml` (package `inkslate-dock`, `license = "GPL-3.0-only"`, `publish = false`, dependencies pinned by `rev`), `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `app.json`, and a `src/main.rs` that shows one line of text. Start from `dsn new`, not from a spike
+- [ ] T051 Add `apps/dock/` with `Cargo.toml` (package `inkslate-dock`, `license = "GPL-3.0-only"`, `publish = false`, dependencies pinned by `rev`), `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `app.json`, and a `src/main.rs` that shows one line of text. Start from `dsn new`, not from a spike, and run `dsn report --update-budget` so the budget matches the build
 - [ ] T052 Add `exclude = ["apps/dock"]` to `[workspace]` in the root `Cargo.toml`, and confirm the four commands in `AGENTS.md` pass and do not build the app
 - [ ] T053 Add `apps/dock/build/` and `apps/dock/target/` to `.gitignore`
 - [ ] T054 Add the app's checks to `AGENTS.md`: from `apps/dock/`, `cargo fmt --check`, `dsn check`, and `dsn test`, before a commit that changes that folder. Say that `dsn` has no Windows release

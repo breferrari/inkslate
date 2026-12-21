@@ -74,7 +74,7 @@ dsn test
 
 - `AGENTS.md` gains this rule in the same change that adds the folder.
 - CI gains a second job that runs them, only when `apps/dock/` changes.
-- `dsn` has no Windows release. On Windows it runs only from an unmerged port. The CI job therefore runs on Linux, and a Windows contributor needs that port or WSL. A task must confirm that `dsn` installs and runs in the CI job before the rule is made binding.
+- `dsn` has no Windows release. On Windows it runs only from an unmerged port. The CI job therefore runs on Linux, and a Windows contributor needs that port or WSL. A probe on 2026-12-21 confirmed it (T050). On an `ubuntu-24.04` runner, the `Free-Ink/dessen-cli/actions/dessen-test@main` action, given `app: apps/probe`, built `dsn` in about 2 minutes 30 seconds and ran `dsn check`, `dsn build --test`, and `dsn test` on a template app in a subfolder. All 15 walks passed against reference screens made on Windows. Its last step, `dsn check --budget`, failed only because a new template's budget is out of date: the template asks for 30,480 bytes and its `Cargo.toml` says 22,560. `dsn report --update-budget` writes the real numbers, so T051 runs it.
 
 ## Research
 
