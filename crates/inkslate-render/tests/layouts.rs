@@ -1,9 +1,9 @@
 //! The Focus, Agent Feed, and Now Playing layouts, through the public API.
 
-use inkslate_core::{ProfileRegistry, Size};
+use inkslate_core::{EVEN_LEVELS, ProfileRegistry, Size};
 use inkslate_render::{
-    AgentFeedPayload, Canvas, Content, Error, FeedItem, FocusPayload, Layout, MediaPayload,
-    Picture, Renderer, Sessions,
+    AgentFeedPayload, Canvas, Content, Error, FeedItem, FocusPayload, Layout, MediaPayload, Mode,
+    Output, Picture, Renderer, Rotation, Sessions, Target, encoded_len_1bit,
 };
 
 const PORTRAIT: Size = Size::new(480, 800);
@@ -68,6 +68,41 @@ fn count(canvas: &Canvas, x: std::ops::Range<u32>, y: std::ops::Range<u32>, gray
 fn non_paper(canvas: &Canvas, x: std::ops::Range<u32>, y: std::ops::Range<u32>) -> usize {
     let area = x.len() * y.len();
     area - count(canvas, x, y, 255)
+}
+
+#[test]
+fn mono_keeps_text() {
+    let renderer = Renderer::new().unwrap();
+    let mono = Output {
+        mode: Mode::Mono1,
+        ..Output::default()
+    };
+    for size in [PORTRAIT, LANDSCAPE] {
+        let target = Target {
+            layout_size: size,
+            served_size: size,
+            rotation: Rotation::None,
+            levels: EVEN_LEVELS,
+        };
+        for layout in samples() {
+            let name = layout.name();
+            let content = Content {
+                layout,
+                stamp: Some("Dec 20 · 14:32".into()),
+                artwork: None,
+            };
+            let frame = renderer.render(&content, &target, mono).unwrap();
+            assert_eq!(frame.bmp.len(), encoded_len_1bit(size.width, size.height));
+            let pixels = (size.width * size.height) as usize;
+            let paper: u32 = frame.bmp[62..].iter().map(|byte| byte.count_ones()).sum();
+            let ink = pixels.saturating_sub(paper as usize);
+            assert!(ink > 3000, "{name} at {size} keeps its text: {ink}");
+            assert!(
+                ink < pixels / 3,
+                "{name} at {size} has no flooded fill: {ink}"
+            );
+        }
+    }
 }
 
 #[test]

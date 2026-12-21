@@ -1,7 +1,7 @@
 use inkslate_core::{Device, DeviceProfile, GrayLevels, Orientation, Size};
 
 use crate::quantize::quantize;
-use crate::{Canvas, Dither, Error, Result, encode_2bit};
+use crate::{Canvas, Error, Mode, Output, Result, encode_1bit, encode_2bit};
 
 /// The quarter turn applied to a composed image before it is served.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,28 +58,37 @@ impl Target {
 pub struct Frame {
     /// The size of the BMP.
     pub size: Size,
-    /// The 2-bit BMP file.
+    /// The gray depth it was encoded at.
+    pub mode: Mode,
+    /// The BMP file: 2-bit, or 1-bit in [`Mode::Mono1`].
     pub bmp: Vec<u8>,
 }
 
 impl Frame {
-    /// Reduces a composed canvas to four levels, turns it, and encodes it.
+    /// Reduces a composed canvas to the frame's levels, turns it, and encodes it.
     ///
     /// # Errors
     ///
     /// [`Error::CanvasSize`] when the canvas was not composed at the target's
     /// layout size, and [`Error::Encode`] when the BMP cannot be written.
-    pub fn from_canvas(canvas: &Canvas, target: &Target, dither: Dither) -> Result<Self> {
+    pub fn from_canvas(canvas: &Canvas, target: &Target, output: Output) -> Result<Self> {
         if canvas.size() != target.layout_size {
             return Err(Error::CanvasSize {
                 expected: target.layout_size,
                 actual: canvas.size(),
             });
         }
-        let indexes = quantize(canvas, target.levels, dither);
+        let indexes = quantize(canvas, target.levels, output);
         let (size, indexes) = turn(indexes, canvas.size(), target.rotation);
-        let bmp = encode_2bit(size.width, size.height, &indexes)?;
-        Ok(Self { size, bmp })
+        let bmp = match output.mode {
+            Mode::Gray4 => encode_2bit(size.width, size.height, &indexes)?,
+            Mode::Mono1 => encode_1bit(size.width, size.height, &indexes)?,
+        };
+        Ok(Self {
+            size,
+            mode: output.mode,
+            bmp,
+        })
     }
 }
 
@@ -105,7 +114,7 @@ mod tests {
     use inkslate_core::{DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
 
     use super::*;
-    use crate::{MAX_FRAME_BYTES, Rect, Tone, encoded_len};
+    use crate::{MAX_FRAME_BYTES, Rect, Tone, encoded_len, encoded_len_1bit};
 
     fn target(profile_id: &str, orientation: Orientation, panel: Option<&str>) -> Target {
         let profiles = ProfileRegistry::builtin().unwrap();
@@ -162,7 +171,7 @@ mod tests {
             for orientation in [Orientation::Portrait, Orientation::LandscapeCw] {
                 let target = target(profile_id, orientation, None);
                 let canvas = Canvas::new(target.layout_size);
-                let frame = Frame::from_canvas(&canvas, &target, Dither::Ordered).unwrap();
+                let frame = Frame::from_canvas(&canvas, &target, Output::default()).unwrap();
                 assert_eq!(frame.size, served);
                 assert_eq!(frame.bmp.len(), encoded_len(served.width, served.height));
                 assert!(frame.bmp.len() <= MAX_FRAME_BYTES);
@@ -175,7 +184,7 @@ mod tests {
         let target = target("xteink-x4-pro", Orientation::LandscapeCw, None);
         let mut canvas = Canvas::new(target.layout_size);
         canvas.fill(Rect::new(0, 0, 4, 4), Tone::Ink);
-        let frame = Frame::from_canvas(&canvas, &target, Dither::Ordered).unwrap();
+        let frame = Frame::from_canvas(&canvas, &target, Output::default()).unwrap();
 
         // BMP rows run bottom-up, so the first stored row is the bottom of the
         // portrait frame, where the landscape top-left corner lands.
@@ -185,10 +194,27 @@ mod tests {
     }
 
     #[test]
+    fn mono_frame() {
+        let target = target("xteink-x4-pro", Orientation::LandscapeCw, None);
+        let mut canvas = Canvas::new(target.layout_size);
+        canvas.fill(Rect::new(0, 0, 8, 8), Tone::Dark);
+        let output = Output {
+            mode: Mode::Mono1,
+            ..Output::default()
+        };
+        let frame = Frame::from_canvas(&canvas, &target, output).unwrap();
+        assert_eq!(frame.size, Size::new(480, 800));
+        assert_eq!(frame.bmp.len(), encoded_len_1bit(480, 800));
+        assert_eq!(frame.bmp[28], 1, "bits per pixel");
+        assert_eq!(frame.bmp[62], 0x00, "the landscape corner is ink");
+        assert_eq!(frame.bmp[63], 0xFF);
+    }
+
+    #[test]
     fn wrong_canvas_size() {
         let target = target("xteink-x4-pro", Orientation::Portrait, None);
         let canvas = Canvas::new(Size::new(800, 480));
-        let result = Frame::from_canvas(&canvas, &target, Dither::Ordered);
+        let result = Frame::from_canvas(&canvas, &target, Output::default());
         assert!(matches!(result, Err(Error::CanvasSize { .. })));
     }
 }

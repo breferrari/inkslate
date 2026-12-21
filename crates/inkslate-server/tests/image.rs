@@ -3,7 +3,7 @@
 use std::fs;
 
 use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
-use inkslate_render::{Fit, Layout, MediaPayload, Presentation};
+use inkslate_render::{Fit, Layout, MediaPayload, Output, Presentation};
 use inkslate_server::{Dock, Error, ImageRequest, ImageSource, MAX_IMAGE_BYTES};
 use tempfile::TempDir;
 
@@ -51,6 +51,7 @@ fn request(source: ImageSource) -> ImageRequest {
         title: None,
         caption: None,
         show_stamp: false,
+        output: Output::default(),
     }
 }
 
@@ -143,13 +144,23 @@ fn artwork_changes_the_media_frame() {
     let host = Host::new();
     fs::write(host.data.media_dir().join("cover.png"), PNG).unwrap();
 
-    let plain = host.dock.set_layout(None, media("")).unwrap();
+    let plain = host
+        .dock
+        .set_layout(None, media(""), Output::default())
+        .unwrap();
     let by_path = host
         .dock
-        .set_layout(None, media(r#","artwork_path":"cover.png""#))
+        .set_layout(
+            None,
+            media(r#","artwork_path":"cover.png""#),
+            Output::default(),
+        )
         .unwrap();
     let inline = format!(r#","artwork_base64":"{PNG_BASE64}""#);
-    let by_base64 = host.dock.set_layout(None, media(&inline)).unwrap();
+    let by_base64 = host
+        .dock
+        .set_layout(None, media(&inline), Output::default())
+        .unwrap();
 
     assert_eq!(by_path.layout, "media");
     assert_ne!(plain.hash, by_path.hash);
@@ -167,7 +178,10 @@ fn bad_artwork_is_refused() {
         both.as_str(),
     ];
     for extra in cases {
-        let error = host.dock.set_layout(None, media(extra)).unwrap_err();
+        let error = host
+            .dock
+            .set_layout(None, media(extra), Output::default())
+            .unwrap_err();
         assert!(matches!(error, Error::Image(_)), "{extra}");
     }
     assert!(host.frame().is_none());

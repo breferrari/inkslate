@@ -1,15 +1,14 @@
 use inkslate_core::{DeviceId, Orientation};
-use inkslate_render::Layout;
+use inkslate_render::{Layout, Output};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::{Dock, EntryRequest, ImageRequest, PlaylistRequest};
 
-const GRAY4: &str = "gray4";
-
 /// The fields every rendering tool takes besides its content.
-const TARGET_KEYS: [&str; 3] = ["device_id", "orientation", "mode"];
+const TARGET_KEYS: [&str; 2] = ["device_id", "orientation"];
+const OUTPUT_KEYS: [&str; 2] = ["mode", "dither"];
 
 /// The tool definitions, in the order `tools/list` returns them.
 pub(super) fn list() -> Value {
@@ -17,7 +16,8 @@ pub(super) fn list() -> Value {
         json!({ "type": "string", "description": "A registered reader. Defaults to the primary." });
     let orientation =
         json!({ "type": "string", "enum": ["portrait", "landscape-cw", "landscape-ccw"] });
-    let mode = json!({ "type": "string", "enum": ["gray4", "mono1"], "default": "gray4" });
+    let mode = json!({ "type": "string", "enum": ["gray4", "mono1"], "default": "gray4", "description": "mono1 is ink and paper only, for text-heavy layouts." });
+    let dither = json!({ "type": "string", "enum": ["ordered", "floyd_steinberg"], "default": "ordered", "description": "How image areas are dithered." });
     let presentation = json!({ "type": "string", "enum": ["gallery", "framed", "captioned"], "default": "gallery" });
     let media_type =
         json!({ "type": "string", "enum": ["image/png", "image/jpeg", "image/bmp", "image/webp"] });
@@ -38,6 +38,7 @@ pub(super) fn list() -> Value {
                     "layout": { "type": "string", "enum": ["command", "focus", "agent_feed", "media"] },
                     "orientation": orientation,
                     "mode": mode,
+                    "dither": dither,
                     "payload": { "type": "object" }
                 },
                 "required": ["layout", "payload"]
@@ -58,6 +59,7 @@ pub(super) fn list() -> Value {
                     "media_type": media_type,
                     "orientation": orientation,
                     "mode": mode,
+                    "dither": dither,
                     "fit": { "type": "string", "enum": ["contain", "cover"], "default": "cover" },
                     "presentation": presentation,
                     "title": { "type": "string" },
@@ -140,28 +142,11 @@ pub(super) fn call(dock: &Dock, name: &str, arguments: Value) -> Option<Result<V
 struct Target {
     device_id: Option<DeviceId>,
     orientation: Option<Orientation>,
-    mode: Option<String>,
 }
 
 impl Target {
-    /// Splits the target fields out of a tool's arguments.
-    fn take(arguments: &mut Value) -> Result<Self, String> {
-        let mut own = Map::new();
-        if let Some(fields) = arguments.as_object_mut() {
-            for key in TARGET_KEYS {
-                if let Some(value) = fields.remove(key) {
-                    own.insert(key.to_owned(), value);
-                }
-            }
-        }
-        parse(Value::Object(own))
-    }
-
-    /// Refuses frame options the host cannot honour for this reader.
+    /// Refuses an orientation the reader is not registered with.
     fn check(&self, dock: &Dock) -> Result<(), String> {
-        if self.mode.as_deref().is_some_and(|mode| mode != GRAY4) {
-            return Err(format!("only mode {GRAY4} is supported"));
-        }
         if let Some(asked) = self.orientation {
             let mounted = dock
                 .status(self.device_id.as_ref())
@@ -178,17 +163,18 @@ impl Target {
 }
 
 fn set_layout(dock: &Dock, mut arguments: Value) -> Result<Value, String> {
-    let target = Target::take(&mut arguments)?;
+    let target: Target = take(&mut arguments, &TARGET_KEYS)?;
+    let output: Output = take(&mut arguments, &OUTPUT_KEYS)?;
     let layout: Layout = parse(arguments)?;
     target.check(dock)?;
     let frame = dock
-        .set_layout(target.device_id.as_ref(), layout)
+        .set_layout(target.device_id.as_ref(), layout, output)
         .map_err(text)?;
     serialized(&frame)
 }
 
 fn set_image(dock: &Dock, mut arguments: Value) -> Result<Value, String> {
-    let target = Target::take(&mut arguments)?;
+    let target: Target = take(&mut arguments, &TARGET_KEYS)?;
     let request: ImageRequest = parse(arguments)?;
     target.check(dock)?;
     let frame = dock
@@ -278,6 +264,19 @@ fn list_devices(dock: &Dock, arguments: Value) -> Result<Value, String> {
         })
         .collect();
     Ok(json!({ "devices": listed }))
+}
+
+/// Splits the named fields out of a tool's arguments and parses them.
+fn take<T: DeserializeOwned>(arguments: &mut Value, keys: &[&str]) -> Result<T, String> {
+    let mut own = Map::new();
+    if let Some(fields) = arguments.as_object_mut() {
+        for &key in keys {
+            if let Some(value) = fields.remove(key) {
+                own.insert(key.to_owned(), value);
+            }
+        }
+    }
+    parse(Value::Object(own))
 }
 
 fn parse<T: DeserializeOwned>(arguments: Value) -> Result<T, String> {

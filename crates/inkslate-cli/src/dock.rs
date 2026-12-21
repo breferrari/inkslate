@@ -19,7 +19,7 @@ const SHORT_HASH: usize = 12;
 pub(crate) fn set_layout(args: &SetLayoutArgs, out: &mut impl Write) -> Result<()> {
     let layout = read_layout(args.layout.name(), &args.payload)?;
     let dock = open()?;
-    let meta = dock.set_layout(args.device.as_ref(), layout)?;
+    let meta = dock.set_layout(args.device.as_ref(), layout, (&args.output).into())?;
     report(&meta, out)
 }
 
@@ -35,8 +35,14 @@ pub(crate) fn set_image(args: &SetImageArgs, out: &mut impl Write) -> Result<()>
         title: args.title.clone(),
         caption: args.caption.clone(),
         show_stamp: args.stamp,
+        output: (&args.output).into(),
     };
     let meta = open()?.set_image(args.device.as_ref(), &request)?;
+    report(&meta, out)
+}
+
+pub(crate) fn set_chart(device: Option<&DeviceId>, out: &mut impl Write) -> Result<()> {
+    let meta = open()?.set_chart(device)?;
     report(&meta, out)
 }
 

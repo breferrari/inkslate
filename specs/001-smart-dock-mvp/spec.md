@@ -280,13 +280,14 @@ Input:
     "layout": { "type": "string", "enum": ["command", "focus", "agent_feed", "media"] },
     "orientation": { "type": "string", "enum": ["portrait", "landscape-cw", "landscape-ccw"] },
     "mode": { "type": "string", "enum": ["gray4", "mono1"], "default": "gray4" },
+    "dither": { "type": "string", "enum": ["ordered", "floyd_steinberg"], "default": "ordered" },
     "payload": { "type": "object" }
   },
   "required": ["layout", "payload"]
 }
 ```
 
-`payload` MUST match the schema for `layout`. Output: the shared render result.
+`payload` MUST match the schema for `layout`. `mode` `mono1` gives a 1-bit BMP: dark gray and light gray rules become ink, and a light gray fill becomes an outline. `dither` applies to image areas only. `orientation` MUST match the orientation the reader is registered with; it is changed on the operator CLI. Output: the shared render result.
 
 ### `dock_set_image`
 
@@ -302,6 +303,7 @@ Input:
     "media_type": { "type": "string", "enum": ["image/png", "image/jpeg", "image/bmp", "image/webp"] },
     "orientation": { "type": "string", "enum": ["portrait", "landscape-cw", "landscape-ccw"] },
     "mode": { "type": "string", "enum": ["gray4", "mono1"], "default": "gray4" },
+    "dither": { "type": "string", "enum": ["ordered", "floyd_steinberg"], "default": "ordered" },
     "fit": { "type": "string", "enum": ["contain", "cover"], "default": "cover" },
     "presentation": { "type": "string", "enum": ["gallery", "framed", "captioned"], "default": "gallery" },
     "title": { "type": "string" },

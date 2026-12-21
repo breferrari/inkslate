@@ -230,7 +230,7 @@ These are composition guides for host-rendered frames. Phase 0–1 do not load L
 
 1. Ship Phase 0–1 on stock CrossPoint Reader (latest stable release forward) + SD plugin + host BMP for every CrossPoint board.
 2. Drive raster size from `DeviceProfile`. Dither with `Device.gray_levels` or the perceptual table keyed by `profile_id` and `panel_variant`, then encode a native-palette 2-bit BMP.
-3. Use the SDK palette table for the probed controller. Store a per-unit override only after a gray-chart measurement with `gray_levels.py`. Rotate 90° only when `Device.orientation` differs from `sleep_screen_size`.
+3. Use the SDK palette table for the probed controller. Store a per-unit override only after a gray-chart measurement: `inkslate set-chart` renders the four bands, and `gray_levels.py` or a photo gives the levels for `inkslate device set-gray-levels`. Rotate 90° only when `Device.orientation` differs from `sleep_screen_size`.
 4. Keep the pull endpoint read-only, scoped to one device’s latest frame, and revocable per device. Keep secrets off the frame. See [the TLS trade-off](decisions.md#tls-trade-off).
 5. Prefer a `dessen` `/plugins/` app for the Phase 2 live dock. Confirm timer-wake, stay-awake or periodic wake while docked, and 4-level grayscale drawing before depending on them.
 6. Do not maintain a CrossPoint firmware fork for Phases 0–1. A Phase 2 fork fallback requires an ADR.

@@ -5,8 +5,8 @@ use inkslate_core::{
     PullOutcome, PullRecord,
 };
 use inkslate_render::{
-    Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Picture, Presentation,
-    Renderer, Target,
+    Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Mode, Output, Picture,
+    Presentation, Renderer, Target,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -17,7 +17,7 @@ pub use playlist::{
     EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
 };
 
-const GRAY4: &str = "gray4";
+const CHART: &str = "chart";
 pub(crate) const IMAGE: &str = "image";
 
 /// The dock's operations, shared by the CLI and the listeners.
@@ -47,6 +47,8 @@ pub struct ImageRequest {
     pub caption: Option<String>,
     /// Whether to draw the payload-age stamp.
     pub show_stamp: bool,
+    /// The gray depth and dithering of the frame.
+    pub output: Output,
 }
 
 /// An image request as callers write it.
@@ -64,6 +66,10 @@ struct ImageFields {
     caption: Option<String>,
     #[serde(default)]
     show_stamp: bool,
+    #[serde(default)]
+    mode: Mode,
+    #[serde(default)]
+    dither: Dither,
 }
 
 const MEDIA_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/bmp", "image/webp"];
@@ -100,6 +106,10 @@ impl TryFrom<ImageFields> for ImageRequest {
             title: fields.title,
             caption: fields.caption,
             show_stamp: fields.show_stamp,
+            output: Output {
+                mode: fields.mode,
+                dither: fields.dither,
+            },
         })
     }
 }
@@ -169,11 +179,16 @@ impl Dock {
     ///
     /// [`crate::Error::Core`] for an unknown device or a storage failure, and
     /// [`crate::Error::Render`] for content the layout rejects.
-    pub fn set_layout(&self, device: Option<&DeviceId>, layout: Layout) -> Result<FrameMeta> {
+    pub fn set_layout(
+        &self,
+        device: Option<&DeviceId>,
+        layout: Layout,
+        output: Output,
+    ) -> Result<FrameMeta> {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let now = clock::now();
-        let frame = self.render_layout(device, &layout, &now.stamp)?;
+        let frame = self.render_layout(device, &layout, &now.stamp, output)?;
         self.publish(device, &frame, layout.name(), &now.utc, true)
     }
 
@@ -197,7 +212,26 @@ impl Dock {
         self.publish(device, &frame, IMAGE, &now.utc, request.show_stamp)
     }
 
-    fn render_layout(&self, device: &Device, layout: &Layout, stamp: &str) -> Result<Frame> {
+    /// Stores the gray calibration chart as a reader's frame, or the
+    /// primary's when none is named.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Core`] for an unknown device or a storage failure.
+    pub fn set_chart(&self, device: Option<&DeviceId>) -> Result<FrameMeta> {
+        let devices = self.devices()?;
+        let device = devices.resolve(device)?;
+        let frame = self.renderer.chart(&self.target(device)?)?;
+        self.publish(device, &frame, CHART, &clock::now().utc, false)
+    }
+
+    fn render_layout(
+        &self,
+        device: &Device,
+        layout: &Layout,
+        stamp: &str,
+        output: Output,
+    ) -> Result<Frame> {
         let artwork = match layout {
             Layout::Media(payload) => self.artwork(payload)?,
             _ => None,
@@ -209,7 +243,7 @@ impl Dock {
         };
         Ok(self
             .renderer
-            .render(&content, &self.target(device)?, Dither::Ordered)?)
+            .render(&content, &self.target(device)?, output)?)
     }
 
     fn render_image(&self, device: &Device, request: &ImageRequest, stamp: &str) -> Result<Frame> {
@@ -223,7 +257,7 @@ impl Dock {
         };
         Ok(self
             .renderer
-            .render_image(&content, &self.target(device)?, Dither::Ordered)?)
+            .render_image(&content, &self.target(device)?, request.output)?)
     }
 
     fn artwork(&self, payload: &MediaPayload) -> Result<Option<Picture>> {
@@ -253,7 +287,7 @@ impl Dock {
             profile_id: device.profile_id.clone(),
             layout: layout.to_owned(),
             orientation: device.orientation,
-            mode: GRAY4.to_owned(),
+            mode: frame.mode.as_str().to_owned(),
             panel_variant: device.panel_variant.clone(),
             width: frame.size.width,
             height: frame.size.height,

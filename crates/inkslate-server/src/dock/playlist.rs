@@ -1,5 +1,5 @@
 use inkslate_core::{Device, DeviceId, FrameMeta};
-use inkslate_render::{Fit, Layout, Presentation};
+use inkslate_render::{Fit, Layout, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -103,6 +103,8 @@ struct StoredImage {
     title: Option<String>,
     caption: Option<String>,
     show_stamp: bool,
+    #[serde(default)]
+    output: Output,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -167,7 +169,7 @@ impl Dock {
                     entries.push(Entry::Layout {
                         content: layout.clone(),
                     });
-                    self.render_layout(device, layout, &now.stamp)?
+                    self.render_layout(device, layout, &now.stamp, Output::default())?
                 }
                 EntryRequest::Image(image) => {
                     let file = match &image.source {
@@ -184,6 +186,7 @@ impl Dock {
                         title: image.title.clone(),
                         caption: image.caption.clone(),
                         show_stamp: image.show_stamp,
+                        output: image.output,
                     }));
                     self.render_image(device, image, &now.stamp)?
                 }
@@ -307,7 +310,9 @@ impl Dock {
             )));
         };
         let frame = match entry {
-            Entry::Layout { content } => self.render_layout(device, content, &state.stamp)?,
+            Entry::Layout { content } => {
+                self.render_layout(device, content, &state.stamp, Output::default())?
+            }
             Entry::Image(image) => {
                 let request = self.stored_request(device, image)?;
                 self.render_image(device, &request, &state.stamp)?
@@ -339,6 +344,7 @@ impl Dock {
             title: image.title.clone(),
             caption: image.caption.clone(),
             show_stamp: image.show_stamp,
+            output: image.output,
         })
     }
 

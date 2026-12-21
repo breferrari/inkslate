@@ -2,12 +2,14 @@
 
 use inkslate_core::{EVEN_LEVELS, GrayLevels, Size};
 use inkslate_render::{
-    Canvas, Dither, Error, Fit, ImageContent, Picture, Presentation, Renderer, Rotation, Target,
+    Canvas, Dither, Error, Fit, ImageContent, Mode, Output, Picture, Presentation, Renderer,
+    Rotation, Target, encoded_len_1bit,
 };
 
 const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
 const JPEG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.jpg");
 const BMP: &[u8] = include_bytes!("../../../testdata/bands-480x800.bmp");
+const CHART: &[u8] = include_bytes!("../../../testdata/chart-480x800.bmp");
 
 const PORTRAIT: Size = Size::new(480, 800);
 const PIXEL_OFFSET: usize = 70;
@@ -155,21 +157,64 @@ fn image_is_dithered_to_panel_levels() {
     let content = content(Presentation::Gallery);
 
     let even = renderer
-        .render_image(&content, &target(EVEN_LEVELS), Dither::Ordered)
+        .render_image(&content, &target(EVEN_LEVELS), Output::default())
         .unwrap();
     let counts = histogram(&even.bmp);
     assert!(counts[1] > 40_000 && counts[2] > 40_000, "{counts:?}");
 
     let dark_panel: GrayLevels = [0, 43, 125, 255];
     let uc8279 = renderer
-        .render_image(&content, &target(dark_panel), Dither::Ordered)
+        .render_image(&content, &target(dark_panel), Output::default())
         .unwrap();
     let shifted = histogram(&uc8279.bmp);
     assert!(shifted[3] > counts[3], "more paper to offset darker grays");
     assert_ne!(even.bmp, uc8279.bmp);
 
     let diffused = renderer
-        .render_image(&content, &target(EVEN_LEVELS), Dither::FloydSteinberg)
+        .render_image(
+            &content,
+            &target(EVEN_LEVELS),
+            Output {
+                dither: Dither::FloydSteinberg,
+                ..Output::default()
+            },
+        )
         .unwrap();
     assert_ne!(even.bmp, diffused.bmp);
+}
+
+#[test]
+fn chart_matches_testdata() {
+    let chart = Renderer::new()
+        .unwrap()
+        .chart(&target(EVEN_LEVELS))
+        .unwrap();
+    assert!(
+        chart.bmp == CHART,
+        "testdata/chart-480x800.bmp is out of date"
+    );
+    assert_eq!(histogram(&chart.bmp), [96_000; 4]);
+}
+
+#[test]
+fn mono_image_is_one_bit() {
+    let output = Output {
+        mode: Mode::Mono1,
+        dither: Dither::FloydSteinberg,
+    };
+    let frame = Renderer::new()
+        .unwrap()
+        .render_image(
+            &content(Presentation::Gallery),
+            &target(EVEN_LEVELS),
+            output,
+        )
+        .unwrap();
+    assert_eq!(frame.mode, Mode::Mono1);
+    assert_eq!(frame.bmp.len(), encoded_len_1bit(480, 800));
+    let paper: u32 = frame.bmp[62..].iter().map(|byte| byte.count_ones()).sum();
+    assert!(
+        (100_000..300_000).contains(&paper),
+        "a mix of ink and paper: {paper}"
+    );
 }

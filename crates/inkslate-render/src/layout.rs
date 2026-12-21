@@ -1,4 +1,5 @@
 mod agent_feed;
+mod chart;
 mod command;
 mod focus;
 mod image;
@@ -10,7 +11,7 @@ mod placeholder;
 use inkslate_core::Size;
 use serde::{Deserialize, Serialize};
 
-use crate::{Canvas, Dither, Fonts, Frame, Picture, Result, Target};
+use crate::{Canvas, Fonts, Frame, Output, Picture, Result, Target};
 use painter::Painter;
 
 pub use agent_feed::{AgentFeedPayload, FeedItem, MAX_ITEMS};
@@ -122,10 +123,10 @@ impl Renderer {
         &self,
         content: &ImageContent,
         target: &Target,
-        dither: Dither,
+        output: Output,
     ) -> Result<Frame> {
         let canvas = self.compose_image(content, target.layout_size);
-        Frame::from_canvas(&canvas, target, dither)
+        Frame::from_canvas(&canvas, target, output)
     }
 
     /// The frame served to a reader before any content has been set for it.
@@ -136,7 +137,19 @@ impl Renderer {
     pub fn placeholder(&self, target: &Target) -> Result<Frame> {
         let mut canvas = Canvas::new(target.layout_size);
         placeholder::draw(&mut Painter::new(&mut canvas, &self.fonts));
-        Frame::from_canvas(&canvas, target, Dither::Ordered)
+        Frame::from_canvas(&canvas, target, Output::default())
+    }
+
+    /// The gray calibration chart: the four native levels as bands, drawn
+    /// along the reader's long side as it is mounted.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Encode`] when the frame cannot be written.
+    pub fn chart(&self, target: &Target) -> Result<Frame> {
+        let mut canvas = Canvas::new(target.layout_size);
+        chart::draw(&mut Painter::new(&mut canvas, &self.fonts));
+        Frame::from_canvas(&canvas, target, Output::default())
     }
 
     /// Composes content for a reader and encodes the frame it will pull.
@@ -145,8 +158,8 @@ impl Renderer {
     ///
     /// [`crate::Error::Payload`] for invalid content, and
     /// [`crate::Error::Encode`] when the frame cannot be written.
-    pub fn render(&self, content: &Content, target: &Target, dither: Dither) -> Result<Frame> {
+    pub fn render(&self, content: &Content, target: &Target, output: Output) -> Result<Frame> {
         let canvas = self.compose(content, target.layout_size)?;
-        Frame::from_canvas(&canvas, target, dither)
+        Frame::from_canvas(&canvas, target, output)
     }
 }

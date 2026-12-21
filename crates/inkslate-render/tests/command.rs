@@ -2,7 +2,7 @@
 
 use inkslate_core::{DeviceId, DeviceRegistry, NewDevice, Orientation, ProfileRegistry, Size};
 use inkslate_render::{
-    CommandPayload, Content, Dither, Error, Feed, Layout, Renderer, Target, UpNext, encoded_len,
+    CommandPayload, Content, Error, Feed, Layout, Output, Renderer, Target, UpNext, encoded_len,
 };
 
 const PIXEL_OFFSET: usize = 70;
@@ -76,7 +76,7 @@ fn every_profile_both_orientations() {
         ] {
             let target = target(&profile.id, orientation);
             let frame = renderer
-                .render(&content(payload()), &target, Dither::Ordered)
+                .render(&content(payload()), &target, Output::default())
                 .unwrap();
             let served = profile.sleep_screen_size;
             assert_eq!(frame.size, served, "{}", profile.id);
@@ -211,10 +211,10 @@ fn rendering_is_deterministic() {
     let renderer = Renderer::new().unwrap();
     let target = target("xteink-x4-pro", Orientation::Portrait);
     let first = renderer
-        .render(&content(payload()), &target, Dither::Ordered)
+        .render(&content(payload()), &target, Output::default())
         .unwrap();
     let second = renderer
-        .render(&content(payload()), &target, Dither::Ordered)
+        .render(&content(payload()), &target, Output::default())
         .unwrap();
     assert_eq!(first, second);
 }

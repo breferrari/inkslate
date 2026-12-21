@@ -6,13 +6,14 @@ use std::fmt;
 /// this, in this order.
 pub const NATIVE_PALETTE: [u8; 4] = [0, 85, 170, 255];
 
+/// Gray value of each palette index in a 1-bit frame.
+pub const MONO_PALETTE: [u8; 2] = [0, 255];
+
 /// CrossPoint refuses plugin downloads larger than this.
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 
 const FILE_HEADER_LEN: usize = 14;
 const INFO_HEADER_LEN: usize = 40;
-const PALETTE_LEN: usize = 4 * NATIVE_PALETTE.len();
-const PIXEL_OFFSET: usize = FILE_HEADER_LEN + INFO_HEADER_LEN + PALETTE_LEN;
 const PIXELS_PER_METRE: i32 = 2835;
 
 /// Why a frame could not be encoded.
@@ -71,14 +72,24 @@ impl fmt::Display for BmpError {
 impl std::error::Error for BmpError {}
 
 /// Bytes in one stored row, padded to a multiple of four as BMP requires.
-fn stride(width: u32) -> usize {
-    (width as usize * 2).div_ceil(32) * 4
+fn stride(width: u32, bits: usize) -> usize {
+    (width as usize * bits).div_ceil(32) * 4
 }
 
-/// Size in bytes of the encoded file for a frame of this size.
+fn pixel_offset(colors: usize) -> usize {
+    FILE_HEADER_LEN + INFO_HEADER_LEN + 4 * colors
+}
+
+/// Size in bytes of the 2-bit file for a frame of this size.
 #[must_use]
 pub fn encoded_len(width: u32, height: u32) -> usize {
-    PIXEL_OFFSET + stride(width) * height as usize
+    pixel_offset(NATIVE_PALETTE.len()) + stride(width, 2) * height as usize
+}
+
+/// Size in bytes of the 1-bit file for a frame of this size.
+#[must_use]
+pub fn encoded_len_1bit(width: u32, height: u32) -> usize {
+    pixel_offset(MONO_PALETTE.len()) + stride(width, 1) * height as usize
 }
 
 /// Encodes palette indexes (`0..=3`, row-major, top row first) as a 2-bit BMP.
@@ -88,6 +99,27 @@ pub fn encoded_len(width: u32, height: u32) -> usize {
 /// A [`BmpError`] when the size is not encodable, the buffer does not match
 /// it, a pixel is above 3, or the file would pass [`MAX_FRAME_BYTES`].
 pub fn encode_2bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, BmpError> {
+    encode(width, height, indexes, 2, &NATIVE_PALETTE)
+}
+
+/// Encodes palette indexes (0 for ink, 1 for paper, row-major, top row
+/// first) as a 1-bit BMP.
+///
+/// # Errors
+///
+/// A [`BmpError`] when the size is not encodable, the buffer does not match
+/// it, a pixel is above 1, or the file would pass [`MAX_FRAME_BYTES`].
+pub fn encode_1bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, BmpError> {
+    encode(width, height, indexes, 1, &MONO_PALETTE)
+}
+
+fn encode(
+    width: u32,
+    height: u32,
+    indexes: &[u8],
+    bits: usize,
+    palette: &[u8],
+) -> Result<Vec<u8>, BmpError> {
     if width == 0 || height == 0 || width > i32::MAX as u32 || height > i32::MAX as u32 {
         return Err(BmpError::BadDimensions { width, height });
     }
@@ -100,48 +132,52 @@ pub fn encode_2bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, B
             actual: indexes.len(),
         });
     }
-    let total = encoded_len(width, height);
+    let stride = stride(width, bits);
+    let body_len = stride * height as usize;
+    let offset = pixel_offset(palette.len());
+    let total = offset + body_len;
     if total > MAX_FRAME_BYTES {
         return Err(BmpError::TooLarge { bytes: total });
     }
-    if let Some(position) = indexes.iter().position(|&i| i > 3) {
+    if let Some(position) = indexes
+        .iter()
+        .position(|&i| usize::from(i) >= palette.len())
+    {
         return Err(BmpError::IndexOutOfRange {
             position,
             index: indexes[position],
         });
     }
 
-    let stride = stride(width);
-    let body_len = stride * height as usize;
     let mut out = Vec::with_capacity(total);
 
     out.extend_from_slice(b"BM");
     out.extend_from_slice(&(total as u32).to_le_bytes());
     out.extend_from_slice(&[0; 4]);
-    out.extend_from_slice(&(PIXEL_OFFSET as u32).to_le_bytes());
+    out.extend_from_slice(&(offset as u32).to_le_bytes());
 
     out.extend_from_slice(&(INFO_HEADER_LEN as u32).to_le_bytes());
     out.extend_from_slice(&(width as i32).to_le_bytes());
     out.extend_from_slice(&(height as i32).to_le_bytes()); // positive: bottom row first
     out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&(bits as u16).to_le_bytes());
     out.extend_from_slice(&0u32.to_le_bytes());
     out.extend_from_slice(&(body_len as u32).to_le_bytes());
     out.extend_from_slice(&PIXELS_PER_METRE.to_le_bytes());
     out.extend_from_slice(&PIXELS_PER_METRE.to_le_bytes());
-    out.extend_from_slice(&(NATIVE_PALETTE.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(NATIVE_PALETTE.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(palette.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(palette.len() as u32).to_le_bytes());
 
-    for gray in NATIVE_PALETTE {
+    for &gray in palette {
         out.extend_from_slice(&[gray, gray, gray, 0]);
     }
 
-    let width = width as usize;
-    for row in indexes.chunks_exact(width).rev() {
+    let per_byte = 8 / bits;
+    for row in indexes.chunks_exact(width as usize).rev() {
         let start = out.len();
         out.resize(start + stride, 0);
         for (x, &index) in row.iter().enumerate() {
-            out[start + x / 4] |= index << (6 - 2 * (x % 4));
+            out[start + x / per_byte] |= index << (8 - bits - bits * (x % per_byte));
         }
     }
 
@@ -225,6 +261,26 @@ mod tests {
                 actual: 7
             })
         );
+    }
+
+    #[test]
+    fn one_bit() {
+        let bmp = encode_1bit(10, 2, &[[0u8; 10], [1u8; 10]].concat()).unwrap();
+        assert_eq!(bmp.len(), encoded_len_1bit(10, 2));
+        assert_eq!(u32_at(&bmp, 10), 62);
+        assert_eq!(u16_at(&bmp, 28), 1);
+        assert_eq!(u32_at(&bmp, 46), 2);
+        assert_eq!(&bmp[54..62], &[0, 0, 0, 0, 255, 255, 255, 0]);
+        assert_eq!(
+            &bmp[62..66],
+            &[0xFF, 0b1100_0000, 0, 0],
+            "bottom row is paper"
+        );
+        assert_eq!(&bmp[66..70], &[0, 0, 0, 0]);
+        assert!(matches!(
+            encode_1bit(1, 1, &[2]),
+            Err(BmpError::IndexOutOfRange { .. })
+        ));
     }
 
     #[test]

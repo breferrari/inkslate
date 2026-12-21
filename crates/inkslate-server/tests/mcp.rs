@@ -438,10 +438,35 @@ async fn set_layout_and_status() {
 }
 
 #[tokio::test]
-async fn tool_errors_are_results() {
+async fn mode_and_dither() {
     let host = Host::new();
     let mut mono = focus();
     mono["mode"] = "mono1".into();
+    let frame = host.tool_ok("dock_set_layout", mono).await;
+    assert_eq!(frame["mode"], "mono1");
+    let stored = fs::read(host.data.frame_file(&DeviceId::new("desk").unwrap())).unwrap();
+    assert_eq!(stored.len(), 62 + 60 * 800);
+
+    let ordered = host
+        .tool_ok("dock_set_image", json!({ "file_path": "art.png" }))
+        .await;
+    let diffused = host
+        .tool_ok(
+            "dock_set_image",
+            json!({ "file_path": "art.png", "dither": "floyd_steinberg" }),
+        )
+        .await;
+    assert_eq!(diffused["mode"], "gray4");
+    assert_ne!(ordered["hash"], diffused["hash"]);
+}
+
+#[tokio::test]
+async fn tool_errors_are_results() {
+    let host = Host::new();
+    let mut mode = focus();
+    mode["mode"] = "gray16".into();
+    let mut dither = focus();
+    dither["dither"] = "noise".into();
     let mut turned = focus();
     turned["orientation"] = "landscape-cw".into();
     let cases = [
@@ -457,7 +482,8 @@ async fn tool_errors_are_results() {
             "dock_set_layout",
             json!({ "device_id": "nope", "layout": "focus", "payload": { "session": "s", "target": "t" } }),
         ),
-        ("dock_set_layout", mono),
+        ("dock_set_layout", mode),
+        ("dock_set_layout", dither),
         ("dock_set_layout", turned),
         ("dock_set_image", json!({})),
         ("dock_set_image", json!({ "file_path": "../devices.json" })),

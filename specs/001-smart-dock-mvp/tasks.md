@@ -63,11 +63,11 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T013 Implement raster/decode to the active profile width and height
 - [x] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
 - [x] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
-- [ ] T016 Implement optional `mono1` fast mode
+- [x] T016 Implement optional `mono1` fast mode. `--mode mono1` on the CLI and `mode` in MCP give a 1-bit BMP. Dark gray and light gray rules become ink, and a light gray fill becomes an outline. Not yet shown on a reader
 - [x] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
 - [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp) **Status:** the frame and its metadata are each written atomically, one after the other. Playlist fields are not recorded yet.
 - [x] T019 [P] Add unit tests for two profile sizes, palette mapping, unknown profile rejection, and the 1 MB cap
-- [ ] T020 Render a calibration chart BMP for the reference profile and keep it as testdata
+- [x] T020 Render a calibration chart BMP for the reference profile and keep it as testdata. `inkslate set-chart` renders it for any registered reader; `testdata/chart-480x800.bmp` is the reference copy
 
 **Checkpoint:** Each registered device’s frame path matches that device’s profile size. Golden tests pass for at least two resolutions.
 
@@ -80,7 +80,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist. Compare tokens in constant time. Answer an unknown `device_id` with the same `401` as a bad token, answer every other path with `404`, bind to localhost only, and rate-limit requests per client address
 - [x] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
 - [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443 **Status:** `inkslate serve` binds to localhost only. Publishing with Funnel is an operator step.
-- [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
+- [x] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
 - [x] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin **Result (2026-12-21, X4 Pro, UC8279):** the reader pulled the Command frame rendered by the Rust host through Funnel and showed it on that sleep. `/sleep.bmp` on the card was byte-identical to the host's stored frame.
 - [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep **Status:** the T025 pull was most likely on home Wi-Fi; the network was not checked at the time.
 - [ ] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds
@@ -117,17 +117,17 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 - [x] T038 Implement snapshot `Command` layout using profile width/height and Lyra-like spacing scaled to the panel. Show the freshness stamp `MMM DD · HH:MM` once. Do not draw a live clock or a second last-rendered time
 - [x] T039 Implement snapshot `Focus` layout: focus target, session summary, and the freshness stamp `MMM DD · HH:MM`. Do not draw a live Pomodoro countdown
-- [ ] T039a Stamp Phase 0–1 widget and status frames with `MMM DD · HH:MM` from `data_updated_at` in the host timezone. A playlist re-render must keep that stamp. Omit the stamp for `dock_set_image` when `show_stamp` is false or omitted
+- [x] T039a Stamp Phase 0–1 widget and status frames with `MMM DD · HH:MM` from `data_updated_at` in the host timezone. A playlist re-render must keep that stamp. Omit the stamp for `dock_set_image` when `show_stamp` is false or omitted
 - [x] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
-- [ ] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image **Status:** built in the renderer and as `inkslate set-image`. The MCP tool is not built.
+- [x] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image
 - [x] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
 - [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md` **Status:** all five are rendered at every profile size in tests. The check against the composition rules was by eye at 480×800 and 800×480 only.
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
-- [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability
-- [ ] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`
+- [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability **Status:** rendered at 480×800 and readable in a preview. Not yet shown on a reader.
+- [x] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`. Ordered dithering stays the default because its pattern is stable from frame to frame; `--dither floyd-steinberg` on the CLI and `dither` in MCP select error diffusion
 - [ ] T046 Sleep-test each layout on the reference device at least once in the dock orientation from M0 **Status:** Command and a captioned image have been shown on the X4 Pro in portrait. Focus, Agent Feed, and Now Playing have not.
 - [ ] T047 On UC8279-class panels, check ghosting after successive sleep frames and note refresh guidance
-- [ ] T048 Update README setup steps with the verified plugin install and Tailscale commands
+- [x] T048 Update README setup steps with the verified plugin install and Tailscale commands. The steps are in `plugins/inkslate/README.md`, linked from the README
 
 **Checkpoint:** Phase 1 exit criteria in `ROADMAP.md` are met. MVP is complete.
 

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use inkslate_core::{DeviceId, GrayLevels, Orientation};
-use inkslate_render::{Fit, Presentation};
+use inkslate_render::{Dither, Fit, Mode, Output, Presentation};
 
 /// Smart-dock display host for CrossPoint Reader devices.
 #[derive(Debug, Parser)]
@@ -21,6 +21,12 @@ pub(crate) enum Command {
     SetLayout(SetLayoutArgs),
     /// Show an image on a reader after its next pull.
     SetImage(SetImageArgs),
+    /// Show the gray calibration chart on a reader after its next pull.
+    SetChart {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
     /// Rotate a reader through several layouts and images.
     #[command(subcommand)]
     Playlist(PlaylistCommand),
@@ -85,9 +91,52 @@ pub(crate) struct SetImageArgs {
     /// Draw the date and time the image was set.
     #[arg(long)]
     pub(crate) stamp: bool,
+    #[command(flatten)]
+    pub(crate) output: OutputArgs,
     /// The reader to render for. Defaults to the primary.
     #[arg(long, value_name = "ID")]
     pub(crate) device: Option<DeviceId>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct OutputArgs {
+    /// The gray depth of the frame.
+    #[arg(long, value_enum, default_value_t = ModeArg::Gray4)]
+    pub(crate) mode: ModeArg,
+    /// How image areas are dithered.
+    #[arg(long, value_enum, default_value_t = DitherArg::Ordered)]
+    pub(crate) dither: DitherArg,
+}
+
+impl From<&OutputArgs> for Output {
+    fn from(args: &OutputArgs) -> Self {
+        Self {
+            mode: match args.mode {
+                ModeArg::Gray4 => Mode::Gray4,
+                ModeArg::Mono1 => Mode::Mono1,
+            },
+            dither: match args.dither {
+                DitherArg::Ordered => Dither::Ordered,
+                DitherArg::FloydSteinberg => Dither::FloydSteinberg,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum ModeArg {
+    /// Four gray levels.
+    Gray4,
+    /// Ink and paper only, for text-heavy layouts.
+    Mono1,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum DitherArg {
+    /// A fixed pattern, stable from frame to frame.
+    Ordered,
+    /// Error diffusion, smoother on photographs.
+    FloydSteinberg,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -135,6 +184,8 @@ pub(crate) struct SetLayoutArgs {
     /// A JSON file with the layout's payload, or - for standard input.
     #[arg(long, value_name = "FILE")]
     pub(crate) payload: PathBuf,
+    #[command(flatten)]
+    pub(crate) output: OutputArgs,
     /// The reader to render for. Defaults to the primary.
     #[arg(long, value_name = "ID")]
     pub(crate) device: Option<DeviceId>,

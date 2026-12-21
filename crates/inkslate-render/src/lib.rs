@@ -15,7 +15,10 @@ mod layout;
 mod picture;
 mod quantize;
 
-pub use bmp::{BmpError, MAX_FRAME_BYTES, NATIVE_PALETTE, encode_2bit, encoded_len};
+pub use bmp::{
+    BmpError, MAX_FRAME_BYTES, MONO_PALETTE, NATIVE_PALETTE, encode_1bit, encode_2bit, encoded_len,
+    encoded_len_1bit,
+};
 pub use canvas::{Canvas, Rect, Tone};
 pub use error::{Error, Result};
 pub use font::{Align, Fonts, TextStyle, Weight};
@@ -25,4 +28,4 @@ pub use layout::{
     MAX_FEEDS, MAX_ITEMS, MAX_SESSIONS, MediaPayload, Presentation, Renderer, Sessions, UpNext,
 };
 pub use picture::{Fit, MAX_PICTURE_SIDE, Picture};
-pub use quantize::Dither;
+pub use quantize::{Dither, Mode, Output};

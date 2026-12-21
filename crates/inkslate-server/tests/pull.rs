@@ -7,7 +7,7 @@ use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
 use http_body_util::BodyExt;
 use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry, PullOutcome};
-use inkslate_render::{CommandPayload, Layout, UpNext};
+use inkslate_render::{CommandPayload, Layout, Output, UpNext};
 use inkslate_server::{Dock, PullConfig, pull_router};
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -65,7 +65,7 @@ impl Host {
             feeds: Vec::new(),
         };
         self.dock
-            .set_layout(None, Layout::Command(payload))
+            .set_layout(None, Layout::Command(payload), Output::default())
             .unwrap();
     }
 }

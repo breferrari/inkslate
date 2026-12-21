@@ -10,8 +10,8 @@ use std::path::PathBuf;
 
 use inkslate_core::{EVEN_LEVELS, Size};
 use inkslate_render::{
-    AgentFeedPayload, CommandPayload, Content, Dither, Feed, FeedItem, FocusPayload, Layout,
-    MediaPayload, Renderer, Rotation, Sessions, Target, UpNext,
+    AgentFeedPayload, CommandPayload, Content, Feed, FeedItem, FocusPayload, Layout, MediaPayload,
+    Output, Renderer, Rotation, Sessions, Target, UpNext,
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -41,7 +41,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 rotation: Rotation::None,
                 levels: EVEN_LEVELS,
             };
-            let frame = renderer.render(&content, &target, Dither::Ordered)?;
+            let frame = renderer.render(&content, &target, Output::default())?;
             let name = format!(
                 "{}-{}x{}.bmp",
                 content.layout.name(),
