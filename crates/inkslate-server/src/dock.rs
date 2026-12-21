@@ -1,3 +1,5 @@
+mod playlist;
+
 use inkslate_core::{
     DataDir, Device, DeviceId, DeviceRegistry, FrameMeta, Orientation, ProfileRegistry,
     PullOutcome, PullRecord,
@@ -6,13 +8,17 @@ use inkslate_render::{
     Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Picture, Presentation,
     Renderer, Target,
 };
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::clock::Moment;
 use crate::{Error, ImageSource, Result, clock};
 
+pub use playlist::{
+    EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
+};
+
 const GRAY4: &str = "gray4";
-const IMAGE: &str = "image";
+pub(crate) const IMAGE: &str = "image";
 
 /// The dock's operations, shared by the CLI and the listeners.
 ///
@@ -26,7 +32,8 @@ pub struct Dock {
 }
 
 /// An image to show, and how.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "ImageFields")]
 pub struct ImageRequest {
     /// Where the image comes from.
     pub source: ImageSource,
@@ -40,6 +47,61 @@ pub struct ImageRequest {
     pub caption: Option<String>,
     /// Whether to draw the payload-age stamp.
     pub show_stamp: bool,
+}
+
+/// An image request as callers write it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ImageFields {
+    file_path: Option<String>,
+    image_base64: Option<String>,
+    media_type: Option<String>,
+    #[serde(default)]
+    fit: Fit,
+    #[serde(default)]
+    presentation: Presentation,
+    title: Option<String>,
+    caption: Option<String>,
+    #[serde(default)]
+    show_stamp: bool,
+}
+
+const MEDIA_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/bmp", "image/webp"];
+
+impl TryFrom<ImageFields> for ImageRequest {
+    type Error = Error;
+
+    fn try_from(fields: ImageFields) -> Result<Self> {
+        let source = match (fields.file_path, fields.image_base64) {
+            (Some(path), None) => ImageSource::MediaFile(path),
+            (None, Some(text)) => {
+                let known = fields
+                    .media_type
+                    .as_deref()
+                    .is_some_and(|media_type| MEDIA_TYPES.contains(&media_type));
+                if !known {
+                    return Err(Error::Image(format!(
+                        "image_base64 needs media_type, one of {}",
+                        MEDIA_TYPES.join(", ")
+                    )));
+                }
+                ImageSource::from_base64(&text)?
+            }
+            _ => {
+                return Err(Error::Image(
+                    "give exactly one of file_path or image_base64".into(),
+                ));
+            }
+        };
+        Ok(Self {
+            source,
+            fit: fields.fit,
+            presentation: fields.presentation,
+            title: fields.title,
+            caption: fields.caption,
+            show_stamp: fields.show_stamp,
+        })
+    }
 }
 
 /// What a reader will show after its next sleep, and when it last pulled.
@@ -59,6 +121,8 @@ pub struct Status {
     pub frame: Option<FrameMeta>,
     /// Its most recent authenticated pull.
     pub last_pull: Option<PullRecord>,
+    /// Its playlist, when one is set.
+    pub playlist: Option<Playlist>,
 }
 
 /// A frame as the pull listener serves it.
@@ -108,20 +172,9 @@ impl Dock {
     pub fn set_layout(&self, device: Option<&DeviceId>, layout: Layout) -> Result<FrameMeta> {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
-        let artwork = match &layout {
-            Layout::Media(payload) => self.artwork(payload)?,
-            _ => None,
-        };
         let now = clock::now();
-        let content = Content {
-            layout,
-            stamp: Some(now.stamp.clone()),
-            artwork,
-        };
-        let frame = self
-            .renderer
-            .render(&content, &self.target(device)?, Dither::Ordered)?;
-        self.publish(device, &frame, content.layout.name(), now, true)
+        let frame = self.render_layout(device, &layout, &now.stamp)?;
+        self.publish(device, &frame, layout.name(), &now.utc, true)
     }
 
     /// Renders a caller's image for a reader, or for the primary when none is
@@ -140,18 +193,37 @@ impl Dock {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
         let now = clock::now();
+        let frame = self.render_image(device, request, &now.stamp)?;
+        self.publish(device, &frame, IMAGE, &now.utc, request.show_stamp)
+    }
+
+    fn render_layout(&self, device: &Device, layout: &Layout, stamp: &str) -> Result<Frame> {
+        let artwork = match layout {
+            Layout::Media(payload) => self.artwork(payload)?,
+            _ => None,
+        };
+        let content = Content {
+            layout: layout.clone(),
+            stamp: Some(stamp.to_owned()),
+            artwork,
+        };
+        Ok(self
+            .renderer
+            .render(&content, &self.target(device)?, Dither::Ordered)?)
+    }
+
+    fn render_image(&self, device: &Device, request: &ImageRequest, stamp: &str) -> Result<Frame> {
         let content = ImageContent {
             picture: request.source.load(&self.data)?,
             fit: request.fit,
             presentation: request.presentation,
             title: request.title.clone(),
             caption: request.caption.clone(),
-            stamp: request.show_stamp.then(|| now.stamp.clone()),
+            stamp: request.show_stamp.then(|| stamp.to_owned()),
         };
-        let frame = self
+        Ok(self
             .renderer
-            .render_image(&content, &self.target(device)?, Dither::Ordered)?;
-        self.publish(device, &frame, IMAGE, now, request.show_stamp)
+            .render_image(&content, &self.target(device)?, Dither::Ordered)?)
     }
 
     fn artwork(&self, payload: &MediaPayload) -> Result<Option<Picture>> {
@@ -173,7 +245,7 @@ impl Dock {
         device: &Device,
         frame: &Frame,
         layout: &str,
-        now: Moment,
+        data_updated_at: &str,
         show_stamp: bool,
     ) -> Result<FrameMeta> {
         let meta = FrameMeta {
@@ -186,8 +258,8 @@ impl Dock {
             width: frame.size.width,
             height: frame.size.height,
             hash: sha256_hex(&frame.bmp),
-            rendered_at: now.utc.clone(),
-            data_updated_at: now.utc,
+            rendered_at: clock::now().utc,
+            data_updated_at: data_updated_at.to_owned(),
             show_stamp,
         };
         self.data.write_frame(&device.id, &frame.bmp)?;
@@ -212,6 +284,7 @@ impl Dock {
             is_primary: device.is_primary,
             frame: self.data.read_frame_meta(&device.id)?,
             last_pull: self.data.read_pull(&device.id)?,
+            playlist: self.playlist_of(device)?,
         })
     }
 

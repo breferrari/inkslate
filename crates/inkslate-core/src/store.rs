@@ -105,6 +105,45 @@ impl DataDir {
         read_json(&self.frame_meta_file(id))
     }
 
+    /// Stores a named file in a reader's slot, replacing it in one step.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when `name` is not a plain file name or the file
+    /// cannot be written.
+    pub fn write_slot_file(&self, id: &DeviceId, name: &str, bytes: &[u8]) -> Result<()> {
+        atomic::write(&self.slot_file(id, name)?, bytes, Access::Default)
+    }
+
+    /// A named file from a reader's slot, or `None` when it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when `name` is not a plain file name or the file
+    /// exists but cannot be read.
+    pub fn read_slot_file(&self, id: &DeviceId, name: &str) -> Result<Option<Vec<u8>>> {
+        let path = self.slot_file(id, name)?;
+        match fs::read(&path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Error::io(path, e)),
+        }
+    }
+
+    /// Deletes a named file from a reader's slot. A missing file is not an error.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when `name` is not a plain file name or the file
+    /// exists but cannot be removed.
+    pub fn remove_slot_file(&self, id: &DeviceId, name: &str) -> Result<()> {
+        let path = self.slot_file(id, name)?;
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != ErrorKind::NotFound => Err(Error::io(path, e)),
+            _ => Ok(()),
+        }
+    }
+
     /// Stores a reader's most recent pull.
     ///
     /// # Errors
@@ -136,6 +175,20 @@ impl DataDir {
         match fs::remove_dir_all(&slot) {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(Error::io(slot, e)),
             _ => Ok(()),
+        }
+    }
+
+    fn slot_file(&self, id: &DeviceId, name: &str) -> Result<PathBuf> {
+        let plain = !name.is_empty()
+            && !name.starts_with('.')
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.');
+        if plain {
+            Ok(self.frame_slot(id).join(name))
+        } else {
+            let source = std::io::Error::new(ErrorKind::InvalidInput, "not a plain file name");
+            Err(Error::io(self.frame_slot(id).join(name), source))
         }
     }
 
@@ -283,6 +336,36 @@ mod tests {
 
         data.remove_frame_slot(&id("desk")).unwrap();
         assert_eq!(data.read_pull(&id("desk")).unwrap(), None);
+    }
+
+    #[test]
+    fn slot_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = DataDir::at(temp.path());
+        assert_eq!(
+            data.read_slot_file(&id("desk"), "playlist.json").unwrap(),
+            None
+        );
+
+        data.write_slot_file(&id("desk"), "playlist.json", b"{}")
+            .unwrap();
+        let read = data.read_slot_file(&id("desk"), "playlist.json").unwrap();
+        assert_eq!(read.as_deref(), Some(&b"{}"[..]));
+
+        data.remove_slot_file(&id("desk"), "playlist.json").unwrap();
+        data.remove_slot_file(&id("desk"), "playlist.json").unwrap();
+        assert_eq!(
+            data.read_slot_file(&id("desk"), "playlist.json").unwrap(),
+            None
+        );
+
+        for name in ["", "..", "../devices.json", "a/b", "a\\b", ".hidden", "UP"] {
+            assert!(
+                data.write_slot_file(&id("desk"), name, b"x").is_err(),
+                "{name}"
+            );
+            assert!(data.read_slot_file(&id("desk"), name).is_err(), "{name}");
+        }
     }
 
     #[test]

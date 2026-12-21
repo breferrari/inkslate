@@ -493,6 +493,7 @@ dependencies = [
  "inkslate-core",
  "inkslate-render",
  "inkslate-server",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -529,6 +530,7 @@ dependencies = [
  "inkslate-core",
  "inkslate-render",
  "jiff",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",

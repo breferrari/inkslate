@@ -5,9 +5,11 @@ use std::sync::Arc;
 
 use inkslate_core::{DataDir, DeviceId, FrameMeta, PullOutcome};
 use inkslate_render::Layout;
-use inkslate_server::{Dock, ImageRequest, ImageSource, PullConfig, serve_frames};
+use inkslate_server::{
+    Dock, ImageRequest, ImageSource, Playlist, PlaylistRequest, PullConfig, serve_frames,
+};
 
-use crate::cli::{ServeArgs, SetImageArgs, SetLayoutArgs};
+use crate::cli::{PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs};
 use crate::{Error, Result};
 
 const STDIN: &str = "-";
@@ -35,6 +37,51 @@ pub(crate) fn set_image(args: &SetImageArgs, out: &mut impl Write) -> Result<()>
     };
     let meta = open()?.set_image(args.device.as_ref(), &request)?;
     report(&meta, out)
+}
+
+pub(crate) fn playlist(command: &PlaylistCommand, out: &mut impl Write) -> Result<()> {
+    let dock = open()?;
+    match command {
+        PlaylistCommand::Set { file, device } => {
+            let request: PlaylistRequest = read_json(file)?;
+            show_playlist(&dock.set_playlist(device.as_ref(), &request)?, out)
+        }
+        PlaylistCommand::Show { device } => match dock.playlist(device.as_ref())? {
+            Some(playlist) => show_playlist(&playlist, out),
+            None => Ok(writeln!(out, "No playlist is set.")?),
+        },
+        PlaylistCommand::Advance { device } => {
+            show_playlist(&dock.advance_playlist(device.as_ref())?, out)
+        }
+        PlaylistCommand::Clear { device } => {
+            let message = if dock.clear_playlist(device.as_ref())? {
+                "Playlist removed. The reader keeps its current frame."
+            } else {
+                "No playlist is set."
+            };
+            Ok(writeln!(out, "{message}")?)
+        }
+    }
+}
+
+fn show_playlist(playlist: &Playlist, out: &mut impl Write) -> Result<()> {
+    writeln!(
+        out,
+        "Playlist for {}: {} entries, {} seconds each.",
+        playlist.device_id,
+        playlist.entries.len(),
+        playlist.interval_seconds,
+    )?;
+    for (index, name) in playlist.entries.iter().enumerate() {
+        let mark = if index == playlist.index { ">" } else { " " };
+        writeln!(out, "{mark} {}. {name}", index + 1)?;
+    }
+    writeln!(
+        out,
+        "Next change: {}, while inkslate serve is running.",
+        playlist.next_at
+    )?;
+    Ok(())
 }
 
 pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<()> {
@@ -72,6 +119,15 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
             }
         }
         None => writeln!(out, "Last pull: never")?,
+    }
+    if let Some(playlist) = &status.playlist {
+        writeln!(
+            out,
+            "Playlist: entry {} of {}, next change {}",
+            playlist.index + 1,
+            playlist.entries.len(),
+            playlist.next_at,
+        )?;
     }
     Ok(())
 }
@@ -113,21 +169,27 @@ fn open() -> Result<Dock> {
     Ok(Dock::open(DataDir::from_env()?)?)
 }
 
-fn read_layout(name: &str, payload: &Path) -> Result<Layout> {
+fn read_layout(name: &str, file: &Path) -> Result<Layout> {
+    let payload: serde_json::Value = read_json(file)?;
+    serde_json::from_value(serde_json::json!({ "layout": name, "payload": payload })).map_err(|e| {
+        Error::Payload {
+            path: file.display().to_string(),
+            reason: e.to_string(),
+        }
+    })
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(file: &Path) -> Result<T> {
     let invalid = |reason: String| Error::Payload {
-        path: payload.display().to_string(),
+        path: file.display().to_string(),
         reason,
     };
-    let text = if payload.as_os_str() == STDIN {
+    let text = if file.as_os_str() == STDIN {
         let mut text = String::new();
         std::io::stdin().read_to_string(&mut text).map(|_| text)
     } else {
-        fs::read_to_string(payload)
+        fs::read_to_string(file)
     }
     .map_err(|e| invalid(e.to_string()))?;
-
-    let payload: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
-    serde_json::from_value(serde_json::json!({ "layout": name, "payload": payload }))
-        .map_err(|e| invalid(e.to_string()))
+    serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))
 }

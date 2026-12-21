@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
-> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host registers readers, renders all five layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame to the reader behind a bearer token. An X4 Pro has pulled and shown a host-rendered frame. Playlists and MCP control come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
+> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host registers readers, renders all five layouts as 2-bit BMPs at any profile size, dithers images for the panel, and serves the frame to the reader behind a bearer token. Playlists rotate frames on a timer. An X4 Pro has pulled and shown host-rendered frames. MCP control comes next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
 
 ## Preview
 
@@ -84,6 +84,7 @@ inkslate device add desk --profile xteink-x4-pro   # prints the pull token once
 inkslate set-layout command --payload command.json # or focus, agent_feed, media
 inkslate set-image art.png --presentation captioned # PNG, JPEG, BMP, or WebP
 inkslate serve                                     # frame listener on 127.0.0.1:8788
+inkslate playlist set rotation.json                # rotate layouts and images on a timer
 inkslate status                                    # what shows next, and the last pull
 ```
 

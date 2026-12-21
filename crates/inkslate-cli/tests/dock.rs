@@ -279,6 +279,48 @@ fn status_follows_the_frame() {
 }
 
 #[test]
+fn playlist_commands() {
+    let (sandbox, _) = Sandbox::with_desk();
+    let ok = |args: &[&str]| {
+        let output = sandbox.run(args);
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    assert!(ok(&["playlist", "show"]).contains("No playlist is set."));
+    assert!(!sandbox.run(&["playlist", "advance"]).status.success());
+
+    let file = sandbox.payload_file(
+        r#"{ "interval_seconds": 300, "entries": [
+            { "layout": "focus", "payload": { "session": "Deep work", "target": "Ship it" } },
+            { "layout": "command", "payload": { "feeds": [] } }
+        ] }"#,
+    );
+    let set = ok(&["playlist", "set", file.to_str().unwrap()]);
+    assert!(set.contains("2 entries, 300 seconds each"), "{set}");
+    assert!(
+        set.contains("> 1. focus") && set.contains("  2. command"),
+        "{set}"
+    );
+
+    let advanced = ok(&["playlist", "advance"]);
+    assert!(advanced.contains("> 2. command"), "{advanced}");
+    let status = ok(&["status"]);
+    assert!(status.contains("Next sleep shows: command"), "{status}");
+    assert!(status.contains("Playlist: entry 2 of 2"), "{status}");
+
+    assert!(ok(&["playlist", "clear"]).contains("Playlist removed"));
+    assert!(!ok(&["status"]).contains("Playlist:"));
+
+    let bad = sandbox.payload_file(r#"{ "interval_seconds": 5, "entries": [] }"#);
+    assert!(
+        !sandbox
+            .run(&["playlist", "set", bad.to_str().unwrap()])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn serve_reports_taken_port() {
     let (sandbox, _) = Sandbox::with_desk();
     let holder = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();

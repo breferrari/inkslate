@@ -21,6 +21,9 @@ pub(crate) enum Command {
     SetLayout(SetLayoutArgs),
     /// Show an image on a reader after its next pull.
     SetImage(SetImageArgs),
+    /// Rotate a reader through several layouts and images.
+    #[command(subcommand)]
+    Playlist(PlaylistCommand),
     /// Show what a reader will display next and when it last pulled.
     Status {
         /// The reader to report on. Defaults to the primary.
@@ -29,6 +32,37 @@ pub(crate) enum Command {
     },
     /// Run the frame pull listener on localhost.
     Serve(ServeArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum PlaylistCommand {
+    /// Replace a reader's playlist and show its first entry.
+    Set {
+        /// A JSON file with the interval and the entries, or - for standard input.
+        #[arg(value_name = "FILE")]
+        file: PathBuf,
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Show a reader's playlist and where it stands.
+    Show {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Move to the next entry now.
+    Advance {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Remove a reader's playlist. The frame it last showed stays.
+    Clear {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
 }
 
 #[derive(Debug, Args)]

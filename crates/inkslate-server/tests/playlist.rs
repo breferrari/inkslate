@@ -1,0 +1,224 @@
+//! Playlists: setting, advancing, the scheduler tick, and what a pull leaves alone.
+
+use std::fs;
+
+use inkslate_core::{DataDir, DeviceId, DeviceRegistry, NewDevice, ProfileRegistry};
+use inkslate_server::{Dock, Error, MAX_ENTRIES, PlaylistRequest};
+use tempfile::TempDir;
+
+const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
+const PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAEUlEQVR4nGOMYoAAJihNJgMAG34Aao1e6aYAAAAASUVORK5CYII=";
+
+struct Host {
+    _temp: TempDir,
+    data: DataDir,
+    dock: Dock,
+}
+
+impl Host {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let data = DataDir::at(temp.path());
+        let profiles = ProfileRegistry::builtin().unwrap();
+        let mut devices = DeviceRegistry::default();
+        for name in ["desk", "shelf"] {
+            let new = NewDevice::new(DeviceId::new(name).unwrap(), "xteink-x4-pro");
+            devices.add(new, &profiles).unwrap();
+        }
+        devices.save(&data.devices_file()).unwrap();
+        fs::create_dir_all(data.media_dir()).unwrap();
+        fs::write(data.media_dir().join("art.png"), PNG).unwrap();
+        Self {
+            dock: Dock::open(data.clone()).unwrap(),
+            _temp: temp,
+            data,
+        }
+    }
+
+    fn slot(&self, name: &str) -> std::path::PathBuf {
+        self.data.root().join("frames").join("desk").join(name)
+    }
+
+    fn make_due(&self) {
+        let path = self.slot("playlist.json");
+        let mut state: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        state["next_at"] = "2020-01-01T00:00:00Z".into();
+        fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
+    }
+
+    fn layout(&self) -> String {
+        self.dock.status(None).unwrap().frame.unwrap().layout
+    }
+}
+
+fn request(json: &str) -> PlaylistRequest {
+    serde_json::from_str(json).unwrap()
+}
+
+fn three_entries() -> PlaylistRequest {
+    request(&format!(
+        r#"{{
+            "interval_seconds": 600,
+            "entries": [
+                {{ "layout": "focus", "payload": {{ "session": "Deep work", "target": "Write tests" }} }},
+                {{ "layout": "image", "file_path": "art.png", "presentation": "captioned", "title": "Art" }},
+                {{ "layout": "image", "image_base64": "{PNG_BASE64}", "media_type": "image/png", "show_stamp": true }}
+            ]
+        }}"#
+    ))
+}
+
+#[test]
+fn set_shows_the_first_entry() {
+    let host = Host::new();
+    let playlist = host.dock.set_playlist(None, &three_entries()).unwrap();
+
+    assert_eq!(playlist.index, 0);
+    assert_eq!(playlist.entries, ["focus", "image", "image"]);
+    assert_eq!(playlist.interval_seconds, 600);
+    assert_eq!(playlist.frame.unwrap().layout, "focus");
+    assert!(host.slot("playlist-2.img").exists(), "inline image is kept");
+    assert_eq!(host.dock.playlist(None).unwrap().unwrap().index, 0);
+}
+
+#[test]
+fn advance_wraps_around() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+
+    let second = host.dock.advance_playlist(None).unwrap();
+    assert_eq!((second.index, host.layout().as_str()), (1, "image"));
+    let third = host.dock.advance_playlist(None).unwrap();
+    assert_eq!(third.index, 2);
+    assert!(third.frame.unwrap().show_stamp);
+    let first = host.dock.advance_playlist(None).unwrap();
+    assert_eq!((first.index, host.layout().as_str()), (0, "focus"));
+}
+
+#[test]
+fn stamp_stays_at_the_set_time() {
+    let host = Host::new();
+    let set = host.dock.set_playlist(None, &three_entries()).unwrap();
+    let set_at = set.frame.unwrap().data_updated_at;
+
+    host.dock.advance_playlist(None).unwrap();
+    host.dock.advance_playlist(None).unwrap();
+    let back = host.dock.advance_playlist(None).unwrap().frame.unwrap();
+    assert_eq!(back.data_updated_at, set_at);
+}
+
+#[test]
+fn tick_moves_only_what_is_due() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    assert!(host.dock.tick().unwrap().is_empty(), "not due yet");
+
+    host.make_due();
+    let ticks = host.dock.tick().unwrap();
+    assert_eq!(ticks.len(), 1);
+    assert_eq!(ticks[0].device_id.as_str(), "desk");
+    assert_eq!(ticks[0].outcome.as_ref().unwrap().layout, "image");
+    assert_eq!(host.dock.playlist(None).unwrap().unwrap().index, 1);
+
+    assert!(
+        host.dock.tick().unwrap().is_empty(),
+        "moved once, not again"
+    );
+}
+
+#[test]
+fn broken_entry_does_not_stall() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    fs::remove_file(host.data.media_dir().join("art.png")).unwrap();
+
+    let error = host.dock.advance_playlist(None).unwrap_err();
+    assert!(matches!(error, Error::Image(_)));
+    assert_eq!(host.layout(), "focus", "the last good frame stays");
+
+    let next = host.dock.advance_playlist(None).unwrap();
+    assert_eq!(next.index, 2);
+}
+
+#[test]
+fn bad_requests_change_nothing() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+
+    let focus = r#"{ "layout": "focus", "payload": { "session": "s", "target": "t" } }"#;
+    let too_many = vec![focus; MAX_ENTRIES + 1].join(",");
+    let cases = [
+        format!(r#"{{ "interval_seconds": 59, "entries": [{focus}] }}"#),
+        r#"{ "interval_seconds": 600, "entries": [] }"#.to_owned(),
+        format!(r#"{{ "interval_seconds": 600, "entries": [{too_many}] }}"#),
+        format!(
+            r#"{{ "interval_seconds": 600, "entries": [{focus},
+                {{ "layout": "image", "file_path": "../devices.json" }}] }}"#
+        ),
+    ];
+    for json in cases {
+        assert!(
+            host.dock.set_playlist(None, &request(&json)).is_err(),
+            "{json}"
+        );
+    }
+    let kept = host.dock.playlist(None).unwrap().unwrap();
+    assert_eq!(kept.entries, ["focus", "image", "image"]);
+}
+
+#[test]
+fn malformed_entries_do_not_parse() {
+    let cases = [
+        r#"{ "layout": "nope", "payload": {} }"#,
+        r#"{ "layout": "image" }"#,
+        r#"{ "layout": "image", "file_path": "a.png", "image_base64": "aGk=", "media_type": "image/png" }"#,
+        r#"{ "layout": "image", "image_base64": "aGk=" }"#,
+        r#"{ "layout": "image", "image_base64": "aGk=", "media_type": "image/gif" }"#,
+        r#"{ "layout": "image", "file_path": "a.png", "url": "https://example.com/a.png" }"#,
+    ];
+    for entry in cases {
+        let json = format!(r#"{{ "interval_seconds": 600, "entries": [{entry}] }}"#);
+        assert!(
+            serde_json::from_str::<PlaylistRequest>(&json).is_err(),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
+fn clear_keeps_the_frame() {
+    let host = Host::new();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+
+    assert!(host.dock.clear_playlist(None).unwrap());
+    assert!(!host.dock.clear_playlist(None).unwrap());
+    assert!(host.dock.playlist(None).unwrap().is_none());
+    assert!(!host.slot("playlist-2.img").exists());
+    assert_eq!(host.layout(), "focus");
+    assert!(matches!(
+        host.dock.advance_playlist(None).unwrap_err(),
+        Error::Playlist(_)
+    ));
+}
+
+#[test]
+fn playlists_are_per_device() {
+    let host = Host::new();
+    let shelf = DeviceId::new("shelf").unwrap();
+    host.dock
+        .set_playlist(Some(&shelf), &three_entries())
+        .unwrap();
+
+    assert!(host.dock.playlist(None).unwrap().is_none());
+    assert_eq!(
+        host.dock
+            .status(Some(&shelf))
+            .unwrap()
+            .playlist
+            .unwrap()
+            .index,
+        0
+    );
+    assert!(host.dock.status(None).unwrap().frame.is_none());
+}

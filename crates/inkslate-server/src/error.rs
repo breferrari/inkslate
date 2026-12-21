@@ -13,6 +13,8 @@ pub enum Error {
     Render(inkslate_render::Error),
     /// A caller's image could not be found, read, or accepted.
     Image(String),
+    /// A playlist request is invalid, or there is no playlist to act on.
+    Playlist(String),
     /// A listener could not take its address.
     Bind {
         /// The address asked for.
@@ -30,6 +32,7 @@ impl fmt::Display for Error {
             Self::Core(e) => e.fmt(f),
             Self::Render(e) => e.fmt(f),
             Self::Image(reason) => write!(f, "cannot use the image: {reason}"),
+            Self::Playlist(reason) => write!(f, "playlist: {reason}"),
             Self::Bind { address, source } => write!(f, "cannot listen on {address}: {source}"),
             Self::Serve(e) => write!(f, "the listener stopped: {e}"),
         }
@@ -41,7 +44,7 @@ impl std::error::Error for Error {
         match self {
             Self::Core(e) => Some(e),
             Self::Render(e) => Some(e),
-            Self::Image(_) => None,
+            Self::Image(_) | Self::Playlist(_) => None,
             Self::Bind { source, .. } | Self::Serve(source) => Some(source),
         }
     }

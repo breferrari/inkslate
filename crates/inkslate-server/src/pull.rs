@@ -2,7 +2,7 @@ mod limit;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::body::Body;
@@ -20,6 +20,9 @@ use limit::RateLimiter;
 
 const FORWARDED_FOR: &str = "x-forwarded-for";
 const BEARER: &str = "bearer ";
+
+/// How often the scheduler looks for playlists that are due.
+const TICK: Duration = Duration::from_secs(15);
 
 /// Settings for the frame pull listener.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,14 +81,43 @@ pub fn serve_frames(dock: Arc<Dock>, config: PullConfig) -> Result<()> {
         let listener = TcpListener::bind(address)
             .await
             .map_err(|source| Error::Bind { address, source })?;
+        let scheduler = tokio::spawn(run_playlists(Arc::clone(&dock)));
         let app = pull_router(dock, config).into_make_service_with_connect_info::<SocketAddr>();
-        axum::serve(listener, app)
+        let served = axum::serve(listener, app)
             .with_graceful_shutdown(async {
                 let _ = tokio::signal::ctrl_c().await;
             })
             .await
-            .map_err(Error::Serve)
+            .map_err(Error::Serve);
+        scheduler.abort();
+        served
     })
+}
+
+/// Moves due playlists on, and writes one log line for each that moved.
+async fn run_playlists(dock: Arc<Dock>) {
+    let mut timer = tokio::time::interval(TICK);
+    loop {
+        timer.tick().await;
+        let dock = Arc::clone(&dock);
+        let ticks = tokio::task::spawn_blocking(move || dock.tick()).await;
+        let time = clock::log_time();
+        match ticks {
+            Ok(Ok(ticks)) => {
+                for tick in ticks {
+                    match tick.outcome {
+                        Ok(frame) => println!(
+                            "{time}  playlist  {} now shows {}",
+                            tick.device_id, frame.layout
+                        ),
+                        Err(e) => println!("{time}  playlist  {} failed: {e}", tick.device_id),
+                    }
+                }
+            }
+            Ok(Err(e)) => println!("{time}  playlist  failed: {e}"),
+            Err(e) => println!("{time}  playlist  failed: {e}"),
+        }
+    }
 }
 
 /// Applies the rate limit and writes one log line per request.
