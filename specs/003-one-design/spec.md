@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-one-design`  
 **Created**: 2026-12-21  
-**Status**: Draft. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. Three checks on a reader come before the plan (see [Before the plan](#before-the-plan)). There is no `plan.md` or `tasks.md` yet, and nothing here is built.  
+**Status**: Draft. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. Two of three checks are answered from the firmware's source and one waits for a reader (see [Before the plan](#before-the-plan)). There is no `plan.md` or `tasks.md` yet, and nothing here is built.  
 **Input**: The described screens of [`002-live-dock`](../002-live-dock/spec.md) drew correctly on a reader and looked nothing like the frame layouts of [`001-smart-dock-mvp`](../001-smart-dock-mvp/spec.md). The owner wants one look for the dock, awake and asleep.
 
 ## Why this spec?
@@ -74,7 +74,7 @@ The owner taps the app to refresh. Something visible changes every time, whether
 - A title, a task, or a message longer than its space wraps to its limit of lines and is cut. It never runs under another element.
 - A feed with one item shows the card and no rows. A feed with none says so in the card.
 - A `command` payload with no next event shows the feeds from the top.
-- A reader whose firmware draws the title face at body size, and one that draws it large, both show a readable screen.
+- The title face is the body face on a reader. No screen relies on a larger one.
 - A reader in dark mode shows the interface inverted. Pictures are not inverted.
 
 ## Requirements
@@ -143,13 +143,19 @@ Out of scope altogether:
 
 ## Before the plan
 
-Three things are checked on a reader before the host's layouts are redrawn to match the app. Each could change the design.
+Three things could change the design, so they are settled before the host's layouts are redrawn to match the app. Two are answered from the firmware's source: CrossPoint Reader, branch `feat/dessen-apps`, commit `6560ee1` of 2026-12-20. The reader's own build may differ from that commit.
 
-| Check | Why it matters | State |
+| Check | Answer | From |
 | --- | --- | --- |
-| The title face on an X4 Pro | The test runner draws it large and the reader drew it at body size. The design must hold either way, and the host's still must match what the reader really shows | Open. Ask the runtime's maintainer whether it is a bug or a setting |
-| Ghosting after a redraw | Redraws left traces on 2026-12-21. The runtime's one refresh call takes no mode, so the app cannot ask for a full refresh | Open. Ask the maintainer whether the firmware does a full refresh by itself, and how often |
-| The sleep pull on the firmware that runs the app | It was last tested on stock firmware. If it does not work, a reader with the app has no sleep face | Open. Sleep the reader with the host up and look |
+| The title face on an X4 Pro | It is the body face, on purpose. The firmware binds an app's title slot to the same 12-point interface font as its body slot, so that titles cover the scripts the interface font covers. The test runner's large title is the runner's, not the reader's. The design must not rely on a larger title | `src/components/UiScale.h`, `uiScaleSpec` |
+| Ghosting after a redraw | Every frame an app draws is shown with the fast refresh, and the firmware keeps no count toward a full one. An app cannot ask for a full refresh: its one refresh call takes no mode. On a touch reader the owner can clear the panel with the refresh tile in the control panel, and sleeping the reader redraws it in full | `src/activities/plugins/DessenAppActivity.cpp`, `showFrame`; `lib/GfxRenderer/GfxRenderer.h` |
+| The sleep pull on the firmware that runs the app | The source keeps it: the same branch delivers `sleep.enter` to SD plugins that subscribe to it. Not yet seen on a reader. Sleep the reader with the host up and look | `src/util/PluginEvents.cpp`, `src/main.cpp` |
+
+What follows for the design:
+
+- **One type size for words.** Hierarchy comes from the band, the digits, bold, and the card, as the design already does. The simulator's large title setting shows the test runner, not a reader.
+- **Change as few pixels as a refresh allows.** A refresh that finds nothing new redraws only the corner (FR-008). The design keeps large ink areas in the same place from screen to screen, so a fast refresh leaves less behind.
+- **A full refresh is the owner's or the runtime's to give.** Asking the maintainer for a refresh mode in the app's call is worth doing. The design does not wait for it.
 
 ## Measured in a throwaway build (2026-12-21)
 
@@ -184,6 +190,6 @@ What it shows:
 | I. E-ink physics | Still, high-contrast screens. No animation and no live clock. Interface elements stay in native levels: ink and paper are two of the four. Pictures are still dithered. The sleep frame keeps its stamp, now in the band. |
 | II. Thin device, smart host | The host still decides every screen and renders every picture and every sleep frame. The app lays out what the host describes. |
 | III. Remote-first networking | No new route. The description and the frame stay read-only under the device's pull token. |
-| IV. Upstream CrossPoint hygiene | The app stays a `/plugins/` app on the upstream runtime. The three checks under Before the plan are made on a reader before they are relied on. |
+| IV. Upstream CrossPoint hygiene | The app stays a `/plugins/` app on the upstream runtime. The firmware facts under Before the plan are read from its source, and the sleep pull is checked on a reader before it is relied on. |
 | V. Spec-driven development | This spec comes before `plan.md` and `tasks.md`. The open questions are listed for the plan. |
 | VI. Device profiles and registered devices | Every screen reflows from the profile's size and inputs. The sleep path stays on every device. |
