@@ -26,6 +26,8 @@ pub enum Error {
         /// Pixels supplied.
         actual: usize,
     },
+    /// Image bytes could not be decoded.
+    Decode(String),
     /// Content breaks a limit of its layout.
     Payload(String),
     /// The frame could not be encoded.
@@ -45,6 +47,7 @@ impl fmt::Display for Error {
                     "image has {actual} pixels, but its area holds {expected}"
                 )
             }
+            Self::Decode(reason) => write!(f, "cannot read the image: {reason}"),
             Self::Payload(reason) => write!(f, "invalid payload: {reason}"),
             Self::Encode(e) => e.fmt(f),
         }

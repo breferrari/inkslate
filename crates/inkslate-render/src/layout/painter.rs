@@ -1,4 +1,4 @@
-use crate::{Align, Canvas, Fonts, Rect, TextStyle, Tone, Weight};
+use crate::{Align, Canvas, Fit, Fonts, Picture, Rect, TextStyle, Tone, Weight};
 
 /// The short side, in pixels, that the type scale is specified against.
 const REFERENCE_SHORT_SIDE: f32 = 480.0;
@@ -48,6 +48,12 @@ impl<'a> Painter<'a> {
 
     pub(crate) fn outline(&mut self, area: Rect, thickness: i32, tone: Tone) {
         self.canvas.outline(area, thickness, tone);
+    }
+
+    /// Draws a picture scaled into `area`, to be dithered.
+    pub(crate) fn picture(&mut self, picture: &Picture, area: Rect, fit: Fit) {
+        let (placed, gray) = picture.placed(area, fit);
+        let _ = self.canvas.image(placed, &gray);
     }
 
     pub(crate) fn fill(&mut self, area: Rect, tone: Tone) {

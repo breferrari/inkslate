@@ -1,10 +1,15 @@
 use inkslate_core::{DataDir, Device, DeviceId, DeviceRegistry, FrameMeta, ProfileRegistry};
-use inkslate_render::{Content, Dither, Layout, Renderer, Target};
+use inkslate_render::{
+    Content, Dither, Fit, Frame, ImageContent, Layout, MediaPayload, Picture, Presentation,
+    Renderer, Target,
+};
 use sha2::{Digest, Sha256};
 
-use crate::{Result, clock};
+use crate::clock::Moment;
+use crate::{Error, ImageSource, Result, clock};
 
 const GRAY4: &str = "gray4";
+const IMAGE: &str = "image";
 
 /// The dock's operations, shared by the CLI and the listeners.
 ///
@@ -15,6 +20,23 @@ pub struct Dock {
     data: DataDir,
     profiles: ProfileRegistry,
     renderer: Renderer,
+}
+
+/// An image to show, and how.
+#[derive(Debug, Clone)]
+pub struct ImageRequest {
+    /// Where the image comes from.
+    pub source: ImageSource,
+    /// How it fills its area.
+    pub fit: Fit,
+    /// How the frame is dressed.
+    pub presentation: Presentation,
+    /// A short name, drawn when captioned.
+    pub title: Option<String>,
+    /// A one-line credit, drawn when captioned.
+    pub caption: Option<String>,
+    /// Whether to draw the payload-age stamp.
+    pub show_stamp: bool,
 }
 
 /// A frame as the pull listener serves it.
@@ -64,19 +86,78 @@ impl Dock {
     pub fn set_layout(&self, device: Option<&DeviceId>, layout: Layout) -> Result<FrameMeta> {
         let devices = self.devices()?;
         let device = devices.resolve(device)?;
+        let artwork = match &layout {
+            Layout::Media(payload) => self.artwork(payload)?,
+            _ => None,
+        };
         let now = clock::now();
         let content = Content {
             layout,
-            stamp: Some(now.stamp),
+            stamp: Some(now.stamp.clone()),
+            artwork,
         };
         let frame = self
             .renderer
             .render(&content, &self.target(device)?, Dither::Ordered)?;
+        self.publish(device, &frame, content.layout.name(), now, true)
+    }
 
+    /// Renders a caller's image for a reader, or for the primary when none is
+    /// named, and stores the frame for its next pull.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Image`] when the image cannot be found or is too
+    /// large, [`crate::Error::Render`] when it cannot be decoded, and
+    /// [`crate::Error::Core`] for an unknown device or a storage failure.
+    pub fn set_image(
+        &self,
+        device: Option<&DeviceId>,
+        request: &ImageRequest,
+    ) -> Result<FrameMeta> {
+        let devices = self.devices()?;
+        let device = devices.resolve(device)?;
+        let now = clock::now();
+        let content = ImageContent {
+            picture: request.source.load(&self.data)?,
+            fit: request.fit,
+            presentation: request.presentation,
+            title: request.title.clone(),
+            caption: request.caption.clone(),
+            stamp: request.show_stamp.then(|| now.stamp.clone()),
+        };
+        let frame = self
+            .renderer
+            .render_image(&content, &self.target(device)?, Dither::Ordered)?;
+        self.publish(device, &frame, IMAGE, now, request.show_stamp)
+    }
+
+    fn artwork(&self, payload: &MediaPayload) -> Result<Option<Picture>> {
+        let source = match (&payload.artwork_path, &payload.artwork_base64) {
+            (None, None) => return Ok(None),
+            (Some(path), None) => ImageSource::MediaFile(path.clone()),
+            (None, Some(text)) => ImageSource::from_base64(text)?,
+            (Some(_), Some(_)) => {
+                return Err(Error::Image(
+                    "give artwork_path or artwork_base64, not both".into(),
+                ));
+            }
+        };
+        source.load(&self.data).map(Some)
+    }
+
+    fn publish(
+        &self,
+        device: &Device,
+        frame: &Frame,
+        layout: &str,
+        now: Moment,
+        show_stamp: bool,
+    ) -> Result<FrameMeta> {
         let meta = FrameMeta {
             device_id: device.id.clone(),
             profile_id: device.profile_id.clone(),
-            layout: content.layout.name().to_owned(),
+            layout: layout.to_owned(),
             orientation: device.orientation,
             mode: GRAY4.to_owned(),
             panel_variant: device.panel_variant.clone(),
@@ -85,7 +166,7 @@ impl Dock {
             hash: sha256_hex(&frame.bmp),
             rendered_at: now.utc.clone(),
             data_updated_at: now.utc,
-            show_stamp: true,
+            show_stamp,
         };
         self.data.write_frame(&device.id, &frame.bmp)?;
         self.data.write_frame_meta(&meta)?;

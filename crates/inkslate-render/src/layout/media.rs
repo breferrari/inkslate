@@ -1,12 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 use super::painter::Painter;
-use crate::{Align, Error, Rect, Result, Tone, Weight};
+use crate::{Align, Fit, Picture, Rect, Tone, Weight};
 
 /// Content of the Now Playing layout: the last played track.
 ///
 /// A sleep snapshot cannot show playback moving, so the progress fields are
-/// accepted and not drawn.
+/// accepted and not drawn. The artwork fields say where the host finds the
+/// image; the renderer draws the decoded [`crate::Content::artwork`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MediaPayload {
@@ -21,10 +22,10 @@ pub struct MediaPayload {
     /// Where it played, such as `Apple Music`.
     #[serde(default)]
     pub source: String,
-    /// Album artwork as base64. Not supported yet.
+    /// Album artwork as base64.
     #[serde(default)]
     pub artwork_base64: Option<String>,
-    /// Album artwork as a path in the media directory. Not supported yet.
+    /// Album artwork as a path inside the host's media directory.
     #[serde(default)]
     pub artwork_path: Option<String>,
     /// Seconds played.
@@ -38,38 +39,76 @@ pub struct MediaPayload {
     pub is_playing: Option<bool>,
 }
 
-impl MediaPayload {
-    /// Checks the payload against what the layout can draw.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Payload`] when artwork is supplied, until images are supported.
-    pub fn validate(&self) -> Result<()> {
-        if self.artwork_base64.is_some() || self.artwork_path.is_some() {
-            return Err(Error::Payload(
-                "media artwork is not supported yet; send the payload without it".into(),
-            ));
+/// Where the text block goes and how it is aligned.
+struct Block {
+    x: i32,
+    top: i32,
+    room: i32,
+    align: Align,
+}
+
+pub(super) fn draw(
+    painter: &mut Painter<'_>,
+    payload: &MediaPayload,
+    artwork: Option<&Picture>,
+    stamp: Option<&str>,
+) {
+    let top = painter.status_bar("LAST PLAYED");
+    let pad = painter.px(24.0);
+    let bottom = painter.height() - painter.px(56.0);
+    let area = Rect::new(pad, top, painter.width() - pad * 2, bottom - top);
+    let text_height = painter.px(30.0 + 30.0 + 126.0);
+    let centre = painter.width() / 2;
+
+    let block = match artwork {
+        None => Block {
+            x: centre,
+            top: area.y + (area.height - text_height) / 2,
+            room: area.width,
+            align: Align::Center,
+        },
+        Some(picture) if painter.is_landscape() => {
+            let side = area.height - pad * 2;
+            let art = Rect::new(pad, area.y + pad, side, side);
+            painter.picture(picture, art, Fit::Cover);
+            let x = art.x + side + painter.px(32.0);
+            Block {
+                x,
+                top: area.y + (area.height - text_height) / 2,
+                room: painter.width() - pad - x,
+                align: Align::Left,
+            }
         }
-        Ok(())
+        Some(picture) => {
+            let gap = painter.px(20.0);
+            let side = area
+                .width
+                .min(area.height - text_height - gap - painter.px(12.0));
+            let start = area.y + (area.height - side - gap - text_height) / 2;
+            let art = Rect::new(centre - side / 2, start, side, side);
+            painter.picture(picture, art, Fit::Cover);
+            Block {
+                x: centre,
+                top: start + side + gap,
+                room: area.width,
+                align: Align::Center,
+            }
+        }
+    };
+    text_block(painter, payload, &block);
+
+    if let Some(stamp) = stamp {
+        painter.stamp(stamp, pad);
     }
 }
 
-pub(super) fn draw(painter: &mut Painter<'_>, payload: &MediaPayload, stamp: Option<&str>) {
-    let top = painter.status_bar("LAST PLAYED");
-    let pad = painter.px(24.0);
-    let room = painter.width() - pad * 2;
-    let centre = painter.width() / 2;
-
+fn text_block(painter: &mut Painter<'_>, payload: &MediaPayload, block: &Block) {
     let badge_height = painter.px(30.0);
-    let block = badge_height + painter.px(30.0) + painter.px(126.0);
-    let bottom = painter.height() - painter.px(56.0);
-    let start = top + (bottom - top - block) / 2;
-
-    source_badge(painter, &payload.source, centre, start, badge_height);
-    let text_top = start + badge_height + painter.px(30.0);
+    source_badge(painter, &payload.source, block, badge_height);
+    let text_top = block.top + badge_height + painter.px(30.0);
 
     let title = painter.style(Weight::Bold, 40.0, Tone::Ink);
-    let title = painter.fit(&payload.title, title, room);
+    let title = painter.fit(&payload.title, title, block.room);
     let lines = [
         (&payload.title, title, 50.0),
         (
@@ -84,27 +123,25 @@ pub(super) fn draw(painter: &mut Painter<'_>, payload: &MediaPayload, stamp: Opt
         ),
     ];
     for (text, style, offset) in lines {
-        let line = painter.clip(text, style, room);
-        painter.text_aligned(
-            &line,
-            centre,
-            text_top + painter.px(offset),
-            style,
-            Align::Center,
-        );
-    }
-    if let Some(stamp) = stamp {
-        painter.stamp(stamp, pad);
+        let line = painter.clip(text, style, block.room);
+        let baseline = text_top + painter.px(offset);
+        painter.text_aligned(&line, block.x, baseline, style, block.align);
     }
 }
 
-fn source_badge(painter: &mut Painter<'_>, source: &str, centre: i32, top: i32, height: i32) {
+fn source_badge(painter: &mut Painter<'_>, source: &str, block: &Block, height: i32) {
     if source.is_empty() {
         return;
     }
-    let label = source.to_uppercase();
     let style = painter.style(Weight::Bold, 16.0, Tone::Paper);
-    let width = painter.text_width(&label, style) + painter.px(20.0);
-    painter.fill(Rect::new(centre - width / 2, top, width, height), Tone::Ink);
-    painter.text_aligned(&label, centre, top + painter.px(21.0), style, Align::Center);
+    let inset = painter.px(10.0);
+    let label = painter.clip(&source.to_uppercase(), style, block.room - inset * 2);
+    let width = painter.text_width(&label, style) + inset * 2;
+    let left = match block.align {
+        Align::Center => block.x - width / 2,
+        _ => block.x,
+    };
+    painter.fill(Rect::new(left, block.top, width, height), Tone::Ink);
+    let baseline = block.top + painter.px(21.0);
+    painter.text_aligned(&label, left + width / 2, baseline, style, Align::Center);
 }

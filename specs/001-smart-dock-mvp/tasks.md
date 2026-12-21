@@ -60,7 +60,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Produce a valid profile-sized BMP on the host without involving the device.
 
-- [ ] T013 Implement raster/decode to the active profile width and height **Status:** layouts rasterize at the profile size. Image decoding is not built yet.
+- [x] T013 Implement raster/decode to the active profile width and height
 - [x] T014 Dither using `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Encode a 2-bit BMP with native palette `0/85/170/255`. Do not write driver levels into the BMP palette
 - [x] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
 - [ ] T016 Implement optional `mono1` fast mode
@@ -98,9 +98,9 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Private control plane for operators and agents, scoped by registered device. Device and token management stay on the CLI.
 
-- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout` is built for `command`, `focus`, `agent_feed`, and `media`. The other commands are not.
+- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout` and `set-image` are built. `playlist`, `status`, and `list-devices` are not.
 - [ ] T033 Implement MCP streamable HTTP server with tools `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, using the schemas in `spec.md`. Do not expose device or token mutation tools
-- [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon
+- [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon **Status:** the 10 MB cap and the media-directory check for `file_path` and `artwork_path` are built in the dock. Payloads are not persisted yet.
 - [ ] T033b Implement the host-side playlist scheduler tick. On the configured interval, render the next entry into that device’s frame slot. Reader frame GET does not advance the playlist
 - [ ] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443
 - [ ] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET
@@ -119,9 +119,9 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T039 Implement snapshot `Focus` layout: focus target, session summary, and the freshness stamp `MMM DD · HH:MM`. Do not draw a live Pomodoro countdown
 - [ ] T039a Stamp Phase 0–1 widget and status frames with `MMM DD · HH:MM` from `data_updated_at` in the host timezone. A playlist re-render must keep that stamp. Omit the stamp for `dock_set_image` when `show_stamp` is false or omitted
 - [x] T040 Implement `Agent Feed` layout (short event list, large type, bounded item count) with the freshness stamp
-- [ ] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image
-- [ ] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter` **Status:** the card is built without artwork. A payload that carries artwork is rejected until image decoding lands.
-- [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md` **Status:** Command, Focus, Agent Feed, and Now Playing are rendered at every profile size in tests. AI Art is not built.
+- [ ] T041 Implement `AI Art` through one `dock_set_image` call, including `presentation`, optional `title` and `caption`, and `show_stamp`. Gallery presentation has no caption and no stamp. The daemon does not generate or fetch the image **Status:** built in the renderer and as `inkslate set-image`. The MCP tool is not built.
+- [x] T041a Implement snapshot `Now Playing` (`media`) as a `LAST PLAYED` card: dithered artwork, title, artist, album, source badge, and the payload-age stamp. Do not draw a progress bar or a playing badge. The host renders on track change; the reader shows that frame on the next `sleep.enter`
+- [ ] T042 Render all five layouts in portrait and landscape for 480×800, 528×792 (`xteink-x3`), and 552×768 (`eego-a4`). Check each against the composition rules in `docs/ui-ux-mockup.md` **Status:** all five are rendered at every profile size in tests. The check against the composition rules was by eye at 480×800 and 800×480 only.
 - [ ] T043 Confirm buttons-only profiles do not require touch targets in layout output
 - [ ] T044 Render `Focus` and `Command` in `mono1` and confirm readability
 - [ ] T045 Apply Floyd–Steinberg to `AI Art` and album art. Draw text, rules, and fills in the native levels without dithering, following the type scale in `docs/ui-ux-mockup.md`

@@ -30,6 +30,7 @@ fn content(payload: CommandPayload) -> Content {
     Content {
         layout: Layout::Command(payload),
         stamp: Some("Dec 20 · 14:32".into()),
+        artwork: None,
     }
 }
 

@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 fontdue.workspace = true
+image.workspace = true
 inkslate-core.workspace = true
 serde.workspace = true
 

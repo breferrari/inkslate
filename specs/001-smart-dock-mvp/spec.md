@@ -315,7 +315,7 @@ Input:
 }
 ```
 
-The caller supplies exactly one of `file_path` or `image_base64`. `file_path` MUST canonicalize inside one configured host media directory. The host MUST reject `..` traversal and any symlink that escapes that root. Inline bytes require `media_type` and MUST be rejected above 10 MB decoded. The daemon does not download a remote URL. Presentation, caption, title, and stamp are part of this one call. Output: the shared render result, with `layout` set to `image`.
+The caller supplies exactly one of `file_path` or `image_base64`. `file_path` MUST canonicalize inside one configured host media directory. The host MUST reject `..` traversal and any symlink that escapes that root. Inline bytes require `media_type` and MUST be rejected above 10 MB decoded. The daemon does not download a remote URL. Presentation, caption, title, and stamp are part of this one call. `gallery` is the image alone, edge to edge. `framed` puts it inside a paper margin and an ink border. `captioned` puts it above a strip that shows `title` and `caption`; the other two presentations ignore those fields. An image wider or taller than 8192 pixels is rejected. The operator CLI command reads the file it is given directly, since the operator already has that access. Output: the shared render result, with `layout` set to `image`.
 
 ### `dock_playlist`
 

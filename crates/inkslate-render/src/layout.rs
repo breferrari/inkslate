@@ -1,6 +1,7 @@
 mod agent_feed;
 mod command;
 mod focus;
+mod image;
 mod media;
 mod painter;
 mod parts;
@@ -9,12 +10,13 @@ mod placeholder;
 use inkslate_core::Size;
 use serde::{Deserialize, Serialize};
 
-use crate::{Canvas, Dither, Fonts, Frame, Result, Target};
+use crate::{Canvas, Dither, Fonts, Frame, Picture, Result, Target};
 use painter::Painter;
 
 pub use agent_feed::{AgentFeedPayload, FeedItem, MAX_ITEMS};
 pub use command::{CommandPayload, Feed, MAX_FEEDS, UpNext};
 pub use focus::{FocusPayload, MAX_SESSIONS, Sessions};
+pub use image::{ImageContent, Presentation};
 pub use media::MediaPayload;
 
 /// A layout and the content it shows.
@@ -48,7 +50,7 @@ impl Layout {
             Self::Command(payload) => payload.validate(),
             Self::Focus(payload) => payload.validate(),
             Self::AgentFeed(payload) => payload.validate(),
-            Self::Media(payload) => payload.validate(),
+            Self::Media(_) => Ok(()),
         }
     }
 }
@@ -60,6 +62,8 @@ pub struct Content {
     pub layout: Layout,
     /// The payload-age stamp, already formatted, or `None` to leave it off.
     pub stamp: Option<String>,
+    /// Decoded album artwork for the Now Playing layout.
+    pub artwork: Option<Picture>,
 }
 
 /// Turns content into frames. Holds the parsed fonts, so make one and reuse it.
@@ -94,9 +98,34 @@ impl Renderer {
             Layout::Command(payload) => command::draw(&mut painter, payload, stamp),
             Layout::Focus(payload) => focus::draw(&mut painter, payload, stamp),
             Layout::AgentFeed(payload) => agent_feed::draw(&mut painter, payload, stamp),
-            Layout::Media(payload) => media::draw(&mut painter, payload, stamp),
+            Layout::Media(payload) => {
+                media::draw(&mut painter, payload, content.artwork.as_ref(), stamp)
+            }
         }
         Ok(canvas)
+    }
+
+    /// Draws an image frame at a layout size, before any reduction to four levels.
+    #[must_use]
+    pub fn compose_image(&self, content: &ImageContent, size: Size) -> Canvas {
+        let mut canvas = Canvas::new(size);
+        image::draw(&mut Painter::new(&mut canvas, &self.fonts), content);
+        canvas
+    }
+
+    /// Composes an image frame for a reader and encodes it.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Encode`] when the frame cannot be written.
+    pub fn render_image(
+        &self,
+        content: &ImageContent,
+        target: &Target,
+        dither: Dither,
+    ) -> Result<Frame> {
+        let canvas = self.compose_image(content, target.layout_size);
+        Frame::from_canvas(&canvas, target, dither)
     }
 
     /// The frame served to a reader before any content has been set for it.

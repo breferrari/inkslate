@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use inkslate_core::{DeviceId, GrayLevels, Orientation};
+use inkslate_render::{Fit, Presentation};
 
 /// Smart-dock display host for CrossPoint Reader devices.
 #[derive(Debug, Parser)]
@@ -18,8 +19,72 @@ pub(crate) enum Command {
     Device(DeviceCommand),
     /// Render a layout for a reader and store it for the next pull.
     SetLayout(SetLayoutArgs),
+    /// Show an image on a reader after its next pull.
+    SetImage(SetImageArgs),
     /// Run the frame pull listener on localhost.
     Serve(ServeArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct SetImageArgs {
+    /// A PNG, JPEG, BMP, or WebP file, at most 10 MB.
+    #[arg(value_name = "FILE")]
+    pub(crate) file: PathBuf,
+    /// How the image fills the screen.
+    #[arg(long, value_enum, default_value_t = FitArg::Cover)]
+    pub(crate) fit: FitArg,
+    /// How the frame is dressed.
+    #[arg(long, value_enum, default_value_t = PresentationArg::Gallery)]
+    pub(crate) presentation: PresentationArg,
+    /// A short name, shown when captioned.
+    #[arg(long)]
+    pub(crate) title: Option<String>,
+    /// A one-line credit, shown when captioned.
+    #[arg(long)]
+    pub(crate) caption: Option<String>,
+    /// Draw the date and time the image was set.
+    #[arg(long)]
+    pub(crate) stamp: bool,
+    /// The reader to render for. Defaults to the primary.
+    #[arg(long, value_name = "ID")]
+    pub(crate) device: Option<DeviceId>,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum FitArg {
+    /// Fill the screen and crop what overflows.
+    Cover,
+    /// Show the whole image with paper around it.
+    Contain,
+}
+
+impl From<FitArg> for Fit {
+    fn from(arg: FitArg) -> Self {
+        match arg {
+            FitArg::Cover => Self::Cover,
+            FitArg::Contain => Self::Contain,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum PresentationArg {
+    /// The image alone, edge to edge.
+    Gallery,
+    /// A paper margin and an ink border.
+    Framed,
+    /// A strip below with the title and caption.
+    Captioned,
+}
+
+impl From<PresentationArg> for Presentation {
+    fn from(arg: PresentationArg) -> Self {
+        match arg {
+            PresentationArg::Gallery => Self::Gallery,
+            PresentationArg::Framed => Self::Framed,
+            PresentationArg::Captioned => Self::Captioned,
+        }
+    }
 }
 
 #[derive(Debug, Args)]

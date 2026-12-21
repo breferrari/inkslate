@@ -3,7 +3,7 @@
 use inkslate_core::{ProfileRegistry, Size};
 use inkslate_render::{
     AgentFeedPayload, Canvas, Content, Error, FeedItem, FocusPayload, Layout, MediaPayload,
-    Renderer, Sessions,
+    Picture, Renderer, Sessions,
 };
 
 const PORTRAIT: Size = Size::new(480, 800);
@@ -54,6 +54,7 @@ fn compose(layout: Layout, size: Size) -> Canvas {
     let content = Content {
         layout,
         stamp: Some("Dec 20 · 14:32".into()),
+        artwork: None,
     };
     Renderer::new().unwrap().compose(&content, size).unwrap()
 }
@@ -211,15 +212,39 @@ fn media_accepts_spec_payload() {
         "progress_sec": 84, "duration_sec": 214, "is_playing": true
     }"#;
     let payload: MediaPayload = serde_json::from_str(json).unwrap();
-    payload.validate().unwrap();
+    compose(Layout::Media(payload), PORTRAIT);
 }
 
 #[test]
-fn media_artwork_rejected() {
-    let mut payload = media();
-    payload.artwork_path = Some("cover.png".into());
-    let error = payload.validate().unwrap_err();
-    assert!(matches!(error, Error::Payload(_)));
+fn media_draws_artwork() {
+    let side = 64;
+    let artwork = Picture::from_gray(Size::new(side, side), vec![120; (side * side) as usize]);
+    let content = Content {
+        layout: Layout::Media(media()),
+        stamp: None,
+        artwork: Some(artwork.unwrap()),
+    };
+    let renderer = Renderer::new().unwrap();
+
+    let portrait = renderer.compose(&content, PORTRAIT).unwrap();
+    let art = count(&portrait, 0..480, 60..740, 120);
+    assert!(art > 300 * 300, "a large square, got {art} pixels");
+    assert_eq!(count(&portrait, 0..24, 60..740, 120), 0, "left margin");
+    assert_eq!(count(&portrait, 456..480, 60..740, 120), 0, "right margin");
+
+    let landscape = renderer.compose(&content, LANDSCAPE).unwrap();
+    assert!(
+        count(&landscape, 0..400, 60..420, 120) > 250 * 250,
+        "art on the left"
+    );
+    assert!(
+        count(&landscape, 400..800, 60..420, 120) < 100,
+        "no art on the right"
+    );
+    assert!(
+        count(&landscape, 400..800, 60..420, 0) > 1000,
+        "text on the right"
+    );
 }
 
 #[test]

@@ -32,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let content = Content {
             layout,
             stamp: Some("Dec 20 · 14:32".into()),
+            artwork: None,
         };
         for size in sizes {
             let target = Target {

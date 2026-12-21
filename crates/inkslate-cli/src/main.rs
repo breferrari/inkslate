@@ -30,6 +30,7 @@ fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
     match cli.command {
         Command::Device(command) => device::run(command, &Host::from_env()?, out),
         Command::SetLayout(args) => dock::set_layout(&args, out),
+        Command::SetImage(args) => dock::set_image(&args, out),
         Command::Serve(args) => dock::serve(&args, out),
     }
 }

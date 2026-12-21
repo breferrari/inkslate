@@ -1,4 +1,5 @@
-//! `inkslate set-layout` and `inkslate serve`, run as the real binary.
+//! `inkslate set-layout`, `inkslate set-image` and `inkslate serve`, run as the
+//! real binary.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -14,6 +15,8 @@ const PAYLOAD: &str = r#"{
     "up_next": { "title": "Release review", "detail": "22:00 · 25 min" },
     "feeds": [{ "name": "ci-runner", "detail": "main green", "badge": "OK" }]
 }"#;
+
+const PNG: &[u8] = include_bytes!("../../../testdata/gradient-96x64.png");
 
 struct Sandbox {
     data: TempDir,
@@ -157,7 +160,7 @@ fn bad_payload_rejected() {
     ] {
         let output = sandbox.set_command(payload);
         assert!(!output.status.success(), "{payload}");
-        assert!(String::from_utf8_lossy(&output.stderr).contains("cannot use payload"));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("cannot use "));
     }
     assert!(!sandbox.frame_slot().exists());
 }
@@ -170,6 +173,51 @@ fn set_layout_needs_a_device() {
     let output = sandbox.set_command(PAYLOAD);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("no device is registered"));
+}
+
+#[test]
+fn set_image_stores_frame() {
+    let (sandbox, _) = Sandbox::with_desk();
+    let image = sandbox.data.path().join("art.png");
+    fs::write(&image, PNG).unwrap();
+
+    let output = sandbox.run(&[
+        "set-image",
+        image.to_str().unwrap(),
+        "--presentation",
+        "captioned",
+        "--title",
+        "Gradient",
+        "--fit",
+        "contain",
+    ]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("Rendered image for desk: 480x800"),
+        "{stdout}"
+    );
+    assert_eq!(
+        fs::read(sandbox.frame_slot().join("frame.bmp"))
+            .unwrap()
+            .len(),
+        96_070
+    );
+}
+
+#[test]
+fn set_image_rejects_bad_files() {
+    let (sandbox, _) = Sandbox::with_desk();
+    let text = sandbox.data.path().join("notes.txt");
+    fs::write(&text, "not an image").unwrap();
+    let missing = sandbox.data.path().join("missing.png");
+
+    for path in [&text, &missing] {
+        let output = sandbox.run(&["set-image", path.to_str().unwrap()]);
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).starts_with("error: cannot "));
+    }
+    assert!(!sandbox.frame_slot().join("frame.bmp").exists());
 }
 
 #[test]

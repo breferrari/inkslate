@@ -15,12 +15,14 @@ license = "GPL-3.0-only"
 repository = "https://github.com/breferrari/inkslate"
 
 [workspace.dependencies]
+image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
 inkslate-core = { path = "crates/inkslate-core" }
 inkslate-render = { path = "crates/inkslate-render" }
 inkslate-server = { path = "crates/inkslate-server" }
 
 
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+base64 = { version = "0.23", default-features = false, features = ["std"] }
 fontdue = "0.9"
 clap = { version = "4", features = ["derive"] }
 http-body-util = "0.1"

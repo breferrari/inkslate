@@ -3,11 +3,11 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
-use inkslate_core::DataDir;
+use inkslate_core::{DataDir, FrameMeta};
 use inkslate_render::Layout;
-use inkslate_server::{Dock, PullConfig, serve_frames};
+use inkslate_server::{Dock, ImageRequest, ImageSource, PullConfig, serve_frames};
 
-use crate::cli::{ServeArgs, SetLayoutArgs};
+use crate::cli::{ServeArgs, SetImageArgs, SetLayoutArgs};
 use crate::{Error, Result};
 
 const STDIN: &str = "-";
@@ -17,6 +17,27 @@ pub(crate) fn set_layout(args: &SetLayoutArgs, out: &mut impl Write) -> Result<(
     let layout = read_layout(args.layout.name(), &args.payload)?;
     let dock = open()?;
     let meta = dock.set_layout(args.device.as_ref(), layout)?;
+    report(&meta, out)
+}
+
+pub(crate) fn set_image(args: &SetImageArgs, out: &mut impl Write) -> Result<()> {
+    let bytes = fs::read(&args.file).map_err(|e| Error::Payload {
+        path: args.file.display().to_string(),
+        reason: e.to_string(),
+    })?;
+    let request = ImageRequest {
+        source: ImageSource::Inline(bytes),
+        fit: args.fit.into(),
+        presentation: args.presentation.into(),
+        title: args.title.clone(),
+        caption: args.caption.clone(),
+        show_stamp: args.stamp,
+    };
+    let meta = open()?.set_image(args.device.as_ref(), &request)?;
+    report(&meta, out)
+}
+
+fn report(meta: &FrameMeta, out: &mut impl Write) -> Result<()> {
     writeln!(
         out,
         "Rendered {} for {}: {}x{}, hash {}.",

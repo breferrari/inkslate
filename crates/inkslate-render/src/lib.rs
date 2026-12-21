@@ -12,6 +12,7 @@ mod error;
 mod font;
 mod frame;
 mod layout;
+mod picture;
 mod quantize;
 
 pub use bmp::{BmpError, MAX_FRAME_BYTES, NATIVE_PALETTE, encode_2bit, encoded_len};
@@ -20,7 +21,8 @@ pub use error::{Error, Result};
 pub use font::{Align, Fonts, TextStyle, Weight};
 pub use frame::{Frame, Rotation, Target};
 pub use layout::{
-    AgentFeedPayload, CommandPayload, Content, Feed, FeedItem, FocusPayload, Layout, MAX_FEEDS,
-    MAX_ITEMS, MAX_SESSIONS, MediaPayload, Renderer, Sessions, UpNext,
+    AgentFeedPayload, CommandPayload, Content, Feed, FeedItem, FocusPayload, ImageContent, Layout,
+    MAX_FEEDS, MAX_ITEMS, MAX_SESSIONS, MediaPayload, Presentation, Renderer, Sessions, UpNext,
 };
+pub use picture::{Fit, MAX_PICTURE_SIDE, Picture};
 pub use quantize::Dither;

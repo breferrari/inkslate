@@ -16,7 +16,7 @@ impl fmt::Display for Error {
             Self::Core(e) => e.fmt(f),
             Self::Server(e) => e.fmt(f),
             Self::Output(e) => write!(f, "cannot write output: {e}"),
-            Self::Payload { path, reason } => write!(f, "cannot use payload {path}: {reason}"),
+            Self::Payload { path, reason } => write!(f, "cannot use {path}: {reason}"),
         }
     }
 }

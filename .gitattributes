@@ -2,3 +2,5 @@
 *.bmp binary
 *.png binary
 *.ttf binary
+*.jpg binary
+*.webp binary
