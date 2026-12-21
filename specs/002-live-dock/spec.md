@@ -171,7 +171,11 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 6. Where does the press counter persist on the reader, and how does the host recover when a reader is reset?
 7. How many deck frames fit in each board’s storage and memory budget?
 8. Does HMAC-SHA256 plus the HTTP client fit the 64 KB app budget on ESP32-C3 boards?
-9. Which MCP tools carry approvals and macropad pages, and do they stay within the constitution’s control-surface rules?
+9. Which MCP tools carry approvals and macropad pages? The MVP fixes the MCP surface at five tools, so adding any is a constitution and `AGENTS.md` change.
+10. One `action_secret` signs both host-to-device frame tags and device-to-host presses. The plan must separate the two uses, for example with derived keys or a distinct label in each signed message, so a tag can never be replayed as a press.
+11. A frame tag has no freshness input, so an old, validly tagged approval page could be replayed. The plan must bind each page to something that expires, such as a page counter or a host nonce echoed in the press.
+12. How does the tag travel? A BMP cannot carry it. It needs a response header or a sidecar file, and the runtime must expose that to the app.
+13. The constitution allows Phase 2 one token-gated action route. The deck, the action map, and the next-state frame also need fetching. The plan must say whether those ride on the existing frame GET or need a constitution amendment.
 
 ## Constitution alignment
 

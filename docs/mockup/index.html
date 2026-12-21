@@ -128,7 +128,7 @@
   <div class="app">
     <aside class="controls">
       <h1>inkslate</h1>
-      <p class="lede">Interactive e-ink simulator. Frames are drawn at panel resolution, then ordered-dithered to the selected palette. This page can preview live layout language, including a clock and a countdown. Phase 0–1 device frames are sleep snapshots stamped MMM DD · HH:MM, with no live seconds and no live countdown. Turn on Phase 1 snapshot to preview that delivery.</p>
+      <p class="lede">Interactive e-ink simulator. Frames are drawn at panel resolution. Interface elements use the four native gray levels; images are ordered-dithered to the selected palette. This page can preview live layout language, including a clock and a countdown. Phase 0–1 device frames are sleep snapshots stamped MMM DD · HH:MM, with no live seconds and no live countdown. Turn on Phase 1 snapshot to preview that delivery.</p>
 
       <fieldset>
         <legend>Device</legend>
@@ -870,7 +870,7 @@
       const innerW = colW - pad * 2;
       text(c, "XCREW ASKS", pad, top + R(42), f(700, 16, s), "left", dark());
       text(c, "Merge PR #142?", pad, top + R(98), fit(c, "Merge PR #142?", innerW, 700, 50, s));
-      text(c, "2-bit BMP fast path", pad, top + R(134), f(500, 22, s), "left", dark());
+      text(c, "Draw sleep images directly", pad, top + R(134), f(500, 22, s), "left", dark());
 
       const rows = [
         ["CI", "18/18 passed"],

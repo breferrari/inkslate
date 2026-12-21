@@ -158,33 +158,12 @@ The pull token maps to one registered `Device`. The host serves that device’s 
 
 **Failure**
 
-- Missing/invalid token: `401`, empty body
+- Missing or invalid token, or an unknown `device_id`: `401`, empty body. The two cases are indistinguishable, so the listener does not reveal which device ids exist
+- More than the configured number of requests per minute from one address: `429`, empty body
 - No frame rendered yet: `200` with a placeholder frame at the device’s sleep-screen size. A non-2xx answer would leave `sleep.enter` queued in the plugin outbox and replay it on later drains
 - Methods other than `GET`/`HEAD`: `405`
 
-Optional status document (still token-gated, still read-only):
-
-```http
-GET /d/{device_id}/status.json
-Authorization: Bearer {pull_token}
-```
-
-```json
-{
-  "device_id": "desk-x4-pro",
-  "profile_id": "xteink-x4-pro",
-  "layout": "focus",
-  "orientation": "portrait",
-  "width": 480,
-  "height": 800,
-  "mode": "gray4",
-  "panel_variant": "ssd1677",
-  "hash": "…",
-  "rendered_at": "2026-12-20T21:00:00Z"
-}
-```
-
-Width and height in status come from the profile and orientation, not from constants. The Phase 0 plugin only needs the BMP URL. Status JSON is for operators and later firmware.
+The public listener serves the frame and nothing else. Device status is available only on the tailnet, through `dock_status` and the CLI.
 
 ### Private host bind
 
@@ -325,7 +304,9 @@ The device picks up a new frame on the next `sleep.enter`. Host writes update th
 - Generate a high-entropy Funnel token per registered device. Store it in host config and that device’s `config.json`.
 - Compare tokens in constant time.
 - Never log the `Authorization` header. Request paths carry no secret.
-- Funnel listener serves only frame GET/HEAD and optional status GET.
+- Funnel listener serves only frame GET/HEAD. It reads no files chosen by the request and answers every other path with `404`.
+- Rate-limit the Funnel listener per client address. Public hostnames are probed by scanners within seconds of going live.
+- Bind the frame listener to localhost only, so Funnel is the sole way in.
 - MCP bind address is localhost; `tailscale serve --https=8443` publishes it to the tailnet. Publish the BMP listener with `tailscale funnel --https=443`. Do not funnel the MCP port.
 - The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](../../docs/decisions.md#tls-trade-off). Keep the endpoint read-only, scoped to one device’s latest frame, and revocable per device.
 - Reject BMP responses that exceed 1 MB at publish time.

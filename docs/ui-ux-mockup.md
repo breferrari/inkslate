@@ -40,6 +40,16 @@ Left to right:
 
 Phase 1 landscape snapshot. The host composes this layout at the landscape size, then rotates it into the portrait sleep BMP.
 
+**Other landscape layouts**
+
+<p>
+<img src="mockup/previews/agent-feed-landscape.png" width="32%" alt="Agent Feed snapshot, landscape">
+<img src="mockup/previews/media-landscape.png" width="32%" alt="Now Playing snapshot, landscape">
+<img src="mockup/previews/approval-landscape.png" width="32%" alt="Agent approval page, landscape">
+</p>
+
+Left to right: Agent Feed, Now Playing, and Agent Approvals.
+
 **Now Playing, Phase 2 interactive preview**
 
 <img src="mockup/previews/media-interactive.png" width="160" alt="Now Playing interactive preview with transport controls">

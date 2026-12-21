@@ -1,6 +1,6 @@
 # inkslate Constitution
 
-**Version**: 1.6.1  
+**Version**: 1.6.2  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-21  
 **Status**: Binding
@@ -19,6 +19,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.5.1** (2026-12-21): Principle V requires the host stack to be recorded in the plan and no longer names the stack itself. The choice lives in `plan.md`.
 - **1.6.0** (2026-12-21): Interface text, rules, and fills MUST use the native gray levels without dithering. Dithering applies to images.
 - **1.6.1** (2026-12-21): The full-refresh duty applies to whichever runtime controls refresh. In Phases 0–1 that is the firmware, so the project documents operator guidance instead.
+- **1.6.2** (2026-12-21): The frame contract names `sleep_screen_size`, matching principle I, instead of the profile’s resolution.
 
 ## Core Principles
 
@@ -141,7 +142,7 @@ A registered `Device` MUST include per-unit fields:
 - Target devices are all boards supported by CrossPoint Reader. See `docs/hardware-and-firmware.md`.
 - Target firmware is CrossPoint Reader (latest stable release forward) on Free-Ink SDK. Phase 2 additionally needs a CrossPoint build that includes the chosen device runtime.
 - Host control plane is Tailscale. Public exposure is limited to the token-gated frame pull.
-- Frame contract for the MVP is an uncompressed BMP at the active profile’s resolution, under the plugin download cap of 1 MB.
+- Frame contract for the MVP is an uncompressed native-palette BMP at the active profile’s `sleep_screen_size`, under the plugin download cap of 1 MB.
 - Secrets (pull tokens, Tailscale auth keys) MUST stay in host config and device plugin config files. They MUST NOT be committed.
 - New profiles and layouts are welcome contributions. Each profile MUST record `upstream-documented` versus `hardware-verified`, and field notes MUST say when a value still needs confirmation.
 
