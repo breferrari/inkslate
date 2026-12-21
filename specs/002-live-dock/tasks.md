@@ -110,3 +110,5 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 ## Out of this task list
 
 Signed actions, approvals, macropad pages, the local deck, interval refresh, staying awake, pictures inside a described screen, and a host-set frontlight. Each needs its own plan.
+
+How the screens look, the band that answers a tap, and the sleep frame in the same design are in [`003-one-design`](../003-one-design/spec.md), which has no plan yet. T075 to T077 still measure the app as built.

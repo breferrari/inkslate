@@ -22,6 +22,8 @@ Two throwaway apps were built before this plan existed: one that draws the host'
 | The four widget layouts: Command, Focus, Agent Feed, Now Playing without artwork | Pictures inside a described screen |
 | Frame fallback when the host has only a picture | Frontlight set by the host |
 
+This increment does not settle how a screen looks. It maps each layout onto plain stacks, rules, and badges. The design both faces should share is in [`003-one-design`](../003-one-design/spec.md).
+
 Requirements this increment meets in part: FR-001, FR-002, FR-014, NFR-001, NFR-002, NFR-005. It closes no success criterion that needs an interval refresh.
 
 ## Technical context

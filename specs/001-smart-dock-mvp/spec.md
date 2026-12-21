@@ -25,7 +25,7 @@ Stock CrossPoint will not grow a dashboard or a new network protocol (`SCOPE.md`
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first, so the fetched image appears on that same sleep. Step 0 confirms that on hardware.
 
-Phases 0–1 deliver sleep-screen snapshots. Widget and status frames carry one payload-age stamp (FR-014); the per-layout snapshot rules are in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md#modes). The reader pulls only on `sleep.enter`. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
+Phases 0–1 deliver sleep-screen snapshots. Widget and status frames carry one payload-age stamp (FR-014); the per-layout snapshot rules are in [`docs/frame-layouts-mvp.md`](../../docs/frame-layouts-mvp.md#modes). The reader pulls only on `sleep.enter`. Remote reachability uses Tailscale: public Funnel HTTPS on port 443 for the device pull, private MCP/CLI on tailnet port 8443.
 
 The served frame is a 2-bit BMP, or an indexed BMP with palette `0/85/170/255`, at the exact sleep-screen size. `Device.gray_levels` is only the host dithering model.
 
@@ -93,7 +93,7 @@ An MCP client on the tailnet calls the dock tools to drive layout content, image
 
 ### User Story 4 — Core layouts follow the device profile (Priority: P2)
 
-The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` and views it in a supported orientation of the active profile, dithered for that panel. Layouts reflow for different resolutions and degrade controls for button-only devices. Visual structure, type scale, and panel preview rules are specified in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md); the interactive simulator is [`docs/mockup/index.html`](../../docs/mockup/index.html).
+The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` and views it in a supported orientation of the active profile, dithered for that panel. Layouts reflow for different resolutions and degrade controls for button-only devices. Visual structure, type scale, and panel preview rules are specified in [`docs/frame-layouts-mvp.md`](../../docs/frame-layouts-mvp.md); the interactive simulator is [`docs/mockup/index.html`](../../docs/mockup/index.html).
 
 **Why this priority**: The dock needs a small, stable set of glanceable frames that work across the CrossPoint matrix.
 
@@ -147,7 +147,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - **FR-010**: Plugin config MUST hold the Funnel base URL, that device’s `device_id`, and that device’s pull token without committing secrets.
 - **FR-011**: CLI MUST support set-layout, set-image, playlist, status, and list-devices, each scoped by `device_id` and defaulting to the primary registered device. CLI MUST also support `inkslate device add`, `inkslate device list`, `inkslate device set-primary`, `inkslate device remove`, and `inkslate device rotate-token`.
 - **FR-012**: MCP server MUST implement streamable HTTP and only these tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Each tool MUST publish the input and output schema in this spec. Device add, remove, set-primary, and token rotation MUST NOT be MCP tools.
-- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing` using the snapshot-mode structure in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md). Snapshot `Command` MUST show the freshness stamp once. Snapshot `Focus` MUST show the focus target and session summary. Snapshot `Now Playing` MUST show a `LAST PLAYED` card with title, artist, album, and source, and MUST NOT show a progress bar.
+- **FR-013**: Host MUST render layouts `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing` using the snapshot-mode structure in [`docs/frame-layouts-mvp.md`](../../docs/frame-layouts-mvp.md). Snapshot `Command` MUST show the freshness stamp once. Snapshot `Focus` MUST show the focus target and session summary. Snapshot `Now Playing` MUST show a `LAST PLAYED` card with title, artist, album, and source, and MUST NOT show a progress bar.
 - **FR-014**: Phase 0–1 widget and status frames MUST render a freshness stamp in the form `MMM DD · HH:MM`. The stamp MUST show `data_updated_at`, the time the payload was last set, in the host’s configured timezone. A re-render or playlist tick MUST NOT replace that stamp with the render time. Snapshot layouts MUST NOT present a live ticking clock or a live Pomodoro countdown. `dock_set_image` when `show_stamp` is false or omitted MUST omit the stamp.
 - **FR-015**: Each core layout MUST render for the orientations declared by the active profile.
 - **FR-016**: Failed device downloads MUST leave the previous `/sleep.bmp` in place (firmware stages the transfer; host MUST NOT publish partial files).

@@ -73,7 +73,7 @@ Device management is CLI-only: `inkslate device add`, `inkslate device list`, `i
 
 Layouts reflow to the profile size, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices omit touch targets. Missing frontlight or RTC omits those controls.
 
-Phase 0–1 frames are sleep-screen snapshots with one payload-age stamp and no live clock, countdown, or hint bar. The per-layout snapshot rules are in [the layout spec](ui-ux-mockup.md#modes), and the binding requirement is FR-014 in the [spec](../specs/001-smart-dock-mvp/spec.md). Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
+Phase 0–1 frames are sleep-screen snapshots with one payload-age stamp and no live clock, countdown, or hint bar. The per-layout snapshot rules are in [the layout spec](frame-layouts-mvp.md#modes), and the binding requirement is FR-014 in the [spec](../specs/001-smart-dock-mvp/spec.md). Full layout composition and rendering always stay on the host. Phase 2 prefers a [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) `/plugins/` app. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. Live clocks and Pomodoro countdowns depend on timer-wake, and on whether the dock can stay awake or prevent auto-sleep while docked.
 
 ## Components
 
@@ -202,6 +202,8 @@ sequenceDiagram
 The app uses `dessen` drawing, unified input, Wi-Fi, HTTP/HTTPS with headers, and SD downloads. `dsn test` checks screens at `480×800`, `800×480`, and `1448×1072`. `dsn report` checks the memory and board budget. `dsn run --board x4pro` runs the app in `eink-qemu`. `dsn install` copies the `.bin` to the card.
 
 Phase 2 keeps picture rendering on the host and adds a described screen and two device primitives.
+
+**Two faces, one design.** The reader shows the host's sleep frame while it sleeps and the dock app while it is awake. Neither changes by itself: the app has no timer, and a sleep frame changes only when the reader sleeps again. [Spec 003](../specs/003-one-design/spec.md) proposes one design for both, made only of what the app can draw, and [the UI/UX mockup](ui-ux-mockup.md#two-faces) shows it. It is not built. Today the host draws [the MVP layouts](frame-layouts-mvp.md) and the app draws plain described screens.
 
 **Described screens.** When a layout is published, the host also writes its description to the device's frame slot, as `screen.txt` beside `frame.bmp`. Publishing an image removes it. The description is a short text tree of components from a fixed vocabulary. The reader app in [`apps/dock/`](../apps/dock) fetches it, lays it out with its own fonts, and falls back to the frame when the host answers `404`. This is the first Phase 2 increment, planned in [`specs/002-live-dock/plan.md`](../specs/002-live-dock/plan.md). The host side and the app are built. The app has not run on a reader yet.
 

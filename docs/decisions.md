@@ -14,7 +14,7 @@ The reader stays a thin display client. Rendering, dithering, playlists, and con
 
 Stock CrossPoint stable can download `/sleep.bmp` at `sleep.enter` and show it as the CUSTOM sleep screen. That path works on every current CrossPoint target without a new firmware activity.
 
-Those frames are snapshots. Widget and status frames carry one stamp, `MMM DD · HH:MM`, and never a ticking clock or a live countdown. The stamp is the payload age, not the render time, so a playlist tick that re-renders old data cannot make it look fresh. Artwork frames omit the stamp so the image stays uncaptioned. The per-layout rules are in [`ui-ux-mockup.md`](ui-ux-mockup.md#modes).
+Those frames are snapshots. Widget and status frames carry one stamp, `MMM DD · HH:MM`, and never a ticking clock or a live countdown. The stamp is the payload age, not the render time, so a playlist tick that re-renders old data cannot make it look fresh. Artwork frames omit the stamp so the image stays uncaptioned. The per-layout rules are in [`ui-ux-mockup.md`](frame-layouts-mvp.md#modes).
 
 Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, and CUSTOM sleep reads `/sleep.bmp` first. The fetched image appears on that same sleep. Step 0 confirms that on hardware.
 
@@ -70,6 +70,20 @@ The app is GPL-3.0-only, as the repository is. Its dependencies were read on 202
 | `xpui-dessen` (`bd89782`) | MIT, with a `LICENSE` file | Yes |
 | `xpui-chrome` (`7dc085b`) | MIT, with a `LICENSE` file | Yes |
 | `dessen` Rust SDK (`0d9a4f0`) | MIT in the crate's `Cargo.toml`. The repository has no licence file | Yes, on the crate's declaration. A licence file upstream would settle it |
+
+## One design, two faces
+
+On 2026-12-21 the dock app drew all four layouts on an X4 Pro. It was quick, and it looked nothing like the sleep frames. Three facts decided what to do about that.
+
+- **The app cannot match the frames.** Its toolkit has three fixed faces, no grays, and no way to load a font. The app has about 1 KB of memory to spare. On the reader the title face drew at body size.
+- **The host can match the app.** It draws with its own fonts and shapes, so it can draw anything the toolkit can.
+- **Neither face changes by itself.** The app redraws only when it is touched, and an idle app sleeps after ten minutes. A sleep frame changes only when the reader sleeps again.
+
+So there is one design, made of what the app can draw, and both renderers draw it. The sleep frame stays, because it is what a docked reader shows most of the day and the only path for a reader that cannot run the app. It becomes a still of the same screen: dated, without controls, and worded so that it stays true.
+
+The design gets its hierarchy from an inverted band, large seven-segment digits, bold, and one outlined card, because type size is not available. It shows an end time and never a countdown, because nothing on either face ticks. The app answers every tap in the corner of the band, because a tap that found nothing new looked like a dead screen.
+
+The requirements are in [spec 003](../specs/003-one-design/spec.md), the design in [`ui-ux-mockup.md`](ui-ux-mockup.md), and the layouts it replaces in [`frame-layouts-mvp.md`](frame-layouts-mvp.md). Dropping the sleep frame was considered and rejected for the two reasons above.
 
 ## TLS trade-off
 
@@ -128,6 +142,6 @@ inkslate grows by adding profiles and layouts, without forking the renderer for 
 
 **New device profile.** Add a `DeviceProfile` with `id`, `name`, `mcu`, `has_psram`, `width`, `height`, `orientations`, `panel_controllers`, `inputs`, `has_frontlight`, `has_rtc`, `power_detect`, and `verification_status`. Start it as `upstream-documented`. Mark it `hardware-verified` only after physical-device testing. Register each reader as a `Device` with `device_id`, `profile_id`, `panel_variant`, optional `gray_levels`, `orientation`, `is_primary`, and `pull_token`. Update [`hardware-and-firmware.md`](hardware-and-firmware.md) in the same change.
 
-**New widget layout.** Author a layout that reads `width`, `height`, `orientation`, and `inputs` from the active profile. Templates reflow for the matrix sizes, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices use physical keys. Touch devices may add tap targets. Preview the result in [`ui-ux-mockup.md`](ui-ux-mockup.md) and [`mockup/index.html`](mockup/index.html).
+**New widget layout.** Author a layout that reads `width`, `height`, `orientation`, and `inputs` from the active profile. Templates reflow for the matrix sizes, including 480×800, 800×480, 528×792, 552×768, and 768×552. Button-only devices use physical keys. Touch devices may add tap targets. Preview the result in [`ui-ux-mockup.md`](ui-ux-mockup.md) and [`mockup/index.html`](mockup/index.html). A new layout follows the design in [spec 003](../specs/003-one-design/spec.md) once that spec is planned.
 
 Open a spec under `specs/NNN-<slug>/` before implementing a new capability.

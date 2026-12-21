@@ -4,9 +4,9 @@ Agent-readable design specification for the inkslate dock. GitHub shows these PN
 
 **Quick nav:** [Two faces](#two-faces) · [Visual Previews](#visual-previews) · [Modes](#modes) · [Visual language](#visual-language) · [Dithering & Panels](#dithering-panels) · [Multi-Device Rules](#multi-device-rules) · [MCP Mapping](#mcp-mapping) · [Interactive Simulator](#interactive-simulator)
 
-Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md), [live dock spec](../specs/002-live-dock/spec.md).
+Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md), [live dock spec](../specs/002-live-dock/spec.md), [one design spec](../specs/003-one-design/spec.md), [MVP frame layouts](frame-layouts-mvp.md).
 
-> **Status: proposed design, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Neither renderer draws it yet. The host still renders the earlier frame layouts, and the app in [`apps/dock/`](../apps/dock) still draws plain described screens. The design becomes binding when [spec 002](../specs/002-live-dock/spec.md) adopts it.
+> **Status: proposed design, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Neither renderer draws it yet. The host still renders the earlier frame layouts, and the app in [`apps/dock/`](../apps/dock) still draws plain described screens. Its requirements are in [spec 003](../specs/003-one-design/spec.md), which has no plan yet. What the host draws today is in [MVP frame layouts](frame-layouts-mvp.md).
 
 <a id="two-faces"></a>
 

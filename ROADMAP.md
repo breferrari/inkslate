@@ -70,7 +70,7 @@ Three hardware checks come before renderer work: same-sleep display of a newly d
 - MCP tools: `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`. Tools take a `device_id` and default to the primary registered device. Callers do not need to know `profile_id` or the panel chip. Device and token management is CLI-only: `inkslate device add|list|set-primary|remove|rotate-token`.
 - Layout content comes from caller-supplied structured payloads passed to `dock_set_layout` or the matching CLI command and persisted in the local state store. Images are prepared by the caller and pushed with `dock_set_image`. The daemon does not fetch or generate those sources.
 - Private MCP/CLI use `tailscale serve` on HTTPS 8443. The public BMP pull uses `tailscale funnel` on HTTPS 443, backed by a BMP-only local listener.
-- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing`, each as a stamped sleep snapshot. The snapshot rules are in [the layout spec](docs/ui-ux-mockup.md#modes).
+- Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing`, each as a stamped sleep snapshot. The snapshot rules are in [the layout spec](docs/frame-layouts-mvp.md#modes).
 - `Now Playing` is a Phase 1 sleep snapshot. A host script or agent pushes the track payload on change, for example from macOS Now Playing, the Spotify Web API, or Linux `playerctl`. The daemon does not call those APIs.
 - A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader frame GET stays read-only.
 - Layouts render at the profile’s portrait and landscape sizes.
@@ -87,7 +87,7 @@ Three hardware checks come before renderer work: same-sleep display of a newly d
 
 ## Phase 2 — Live dock as a `dessen` app
 
-The requirements, acceptance scenarios, and open questions are in [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md).
+The requirements, acceptance scenarios, and open questions are in [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md). Its first increment, described screens, is built and ran on an X4 Pro on 2026-12-21. How the dock looks, awake and asleep, is in [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md): one design for the dock app and the sleep frame, drafted and not yet planned.
 
 **What `dessen` is:** [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader and the FreeInk SDK. The name is the Free-Ink project name. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is currently pre-release v0.2.0. A `dessen` app compiles to a `.bin` in `/plugins/` and runs inside the reader firmware. inkslate does not fork CrossPoint to ship the live dock.
 

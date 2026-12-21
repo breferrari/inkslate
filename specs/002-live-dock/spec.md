@@ -11,7 +11,7 @@ See [`docs/decisions.md`](../../docs/decisions.md#interactive-dock-primitives) a
 
 ## Current status
 
-[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
+[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. It is built, and it drew all four layouts on a reader on 2026-12-21. How those screens look, and how the app answers a tap, is now the subject of [`003-one-design`](../003-one-design/spec.md). The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
 
 ## Problem statement
 
@@ -111,12 +111,12 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 - **FR-009**: Each press MUST be signed with HMAC-SHA256 under a per-device `action_secret` and MUST carry a strictly increasing counter. The `action_secret` MUST NOT appear in a URL and MUST NOT be sent over the network.
 - **FR-010**: The host MUST reject a press with a bad signature, a reused or lower counter, or an `action_id` that is not on the device’s active page. An undeclared `action_id` MUST return `403`.
 - **FR-011**: Every interactive frame and its action map MUST carry an HMAC-SHA256 tag under the `action_secret`. The device app MUST verify the tag before it enables any key on that page.
-- **FR-012**: The device app MUST invert a pressed key immediately, then draw the host’s next state frame when it arrives.
+- **FR-012**: The device app MUST show a pressed key as sent at once, and MUST change its state only when the host answers.
 - **FR-013**: The device app MUST show that a press did not settle when the host does not answer within the documented timeout.
 - **FR-014**: Interactive pages MUST render for touch readers and for button-only readers. A button-only page MUST show which physical key triggers each action.
 - **FR-015**: `action_token` and `action_secret` MUST be created, rotated, and revoked from the operator CLI. They MUST NOT be exposed through MCP.
 - **FR-016**: An MCP client MUST be able to queue an approval, read its outcome, and declare a macropad page. The exact tools are decided in `plan.md`.
-- **FR-017**: Interactive pages MUST follow the visual language in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md#visual-language): flat native gray levels for interface elements, one headline per page, and no transport or signing text on the frame.
+- **FR-017**: Interactive pages MUST follow the design in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md#two-faces) and [`003-one-design`](../003-one-design/spec.md): ink and paper, at most one card per page, controls low on the panel, and no transport or signing detail on the screen.
 - **FR-018**: The dock MUST run a periodic full refresh on a documented cadence, with a shorter cadence on UC8279-class panels.
 
 ### Non-functional requirements
@@ -153,7 +153,7 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 - A Tailnet client on the reader.
 - Verified TLS on the reader.
 - Audio, push-to-talk, or any input that needs sub-second response.
-- New snapshot layouts. Those belong to the MVP renderer.
+- How a screen looks, awake or asleep. That is [`003-one-design`](../003-one-design/spec.md).
 
 ## Assumptions
 
@@ -236,6 +236,14 @@ The app in `apps/dock/` on the same X4 Pro, against the host over Funnel, with t
 | Speed | The owner called a tap that brought a new screen quick. Not timed |
 | Grouping | In Command, the gap between one feed's detail and the next feed's name equals the gap inside a feed, so three feeds read as six lines |
 
+### What the owner made of them (2026-12-21)
+
+The described screens worked and were quick, and they looked nothing like the frame layouts. The owner asked for a design made of what the reader's toolkit draws, for both the app and the sleep frame. Three things from that review bind this spec:
+
+- The app is the face the owner reaches for, and the sleep frame is the one glanced at. The app need not be read from across the desk.
+- An action must not look done before the host answers (FR-012, FR-013), and what cannot be undone takes two taps.
+- The design is in [`docs/ui-ux-mockup.md`](../../docs/ui-ux-mockup.md), and its requirements are in [`003-one-design`](../003-one-design/spec.md).
+
 ## Proposal: described screens
 
 Status: accepted in principle on 2026-12-21. Constitution 1.7.0 allows it. The vocabulary and the format are not final until a prototype answers the unknowns below.
@@ -303,7 +311,7 @@ Not yet known:
 
 | Principle | How this spec complies |
 | --- | --- |
-| I. E-ink physics | Still frames, flat native gray levels, periodic full refresh (FR-017, FR-018) |
+| I. E-ink physics | Still screens, interface elements in native levels, periodic full refresh (FR-017, FR-018) |
 | II. Thin device, smart host | The host decides every screen and renders every picture; the app draws a frame or a described screen, flips, and posts (FR-002) |
 | III. Remote-first | Frame GET stays read-only; one token-gated action route; signed presses with a replay counter; frame and action-map integrity; secrets never in a URL (FR-008–FR-011) |
 | IV. CrossPoint upstream first | Preferred runtime is an upstream `/plugins/` app; a fork needs an ADR (NFR-003) |
