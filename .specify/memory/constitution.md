@@ -1,6 +1,6 @@
 # inkslate Constitution
 
-**Version**: 1.6.2  
+**Version**: 1.7.0  
 **Ratified**: 2026-12-20  
 **Amended**: 2026-12-21  
 **Status**: Binding
@@ -20,6 +20,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.6.0** (2026-12-21): Interface text, rules, and fills MUST use the native gray levels without dithering. Dithering applies to images.
 - **1.6.1** (2026-12-21): The full-refresh duty applies to whichever runtime controls refresh. In Phases 0–1 that is the firmware, so the project documents operator guidance instead.
 - **1.6.2** (2026-12-21): The frame contract names `sleep_screen_size`, matching principle I, instead of the profile’s resolution.
+- **1.7.0** (2026-12-21): In Phase 2 a device app MAY lay out and draw a host-sent description built from a fixed component vocabulary. On an X4 Pro, a full host frame took seconds to draw inside the app sandbox, printed every gray as solid ink, and could not mark a button. The host still decides the content, and pictures are still rendered on the host.
 
 ## Core Principles
 
@@ -40,13 +41,15 @@ Every supported panel is e-ink. Updates are glanceable and measured in minutes. 
 
 ### II. Thin device, smart host (NON-NEGOTIABLE)
 
-Full layout composition and rendering always stay on the host. The reader displays a finished frame.
+The host decides what every screen shows. In Phase 0–1 the reader displays a finished frame. In Phase 2 the reader may also draw a screen the host describes.
 
 - HTML, SVG, photographs, and generative art MUST be composed and rasterized on the host to the active profile’s pixel size.
 - Dithering, grayscale quantization, and BMP encoding MUST run on the host.
 - MCP tools and the CLI MUST run on the host.
 - Device-side work in Phase 0–1 MUST stay limited to fetching a frame, writing it to SD, and showing it as the sleep image.
-- In Phase 2, a device app MAY fetch the host frame, draw it, handle input, and draw lightweight live tick overlays (clock digits or an active countdown) on top of that host-rendered frame. It MUST NOT compose or re-render the layout.
+- In Phase 2, a device app MAY fetch the host frame, draw it, handle input, and draw lightweight live tick overlays (clock digits or an active countdown) on top of that host-rendered frame.
+- In Phase 2, a device app MAY also lay out and draw a description the host sends, built from a fixed component vocabulary that the spec defines. The host MUST choose the content and the components. The app MUST NOT fetch content from anywhere else, and MUST refuse a description version it does not know.
+- Pictures in a described screen MUST still be rendered, dithered, and encoded on the host.
 - The device MUST remain usable as a CrossPoint reader. Dock mode MUST provide a clear return path to the reader.
 - Phase 0–1 MUST work on ESP32-C3 devices without PSRAM. Host-side rendering is what makes that possible.
 

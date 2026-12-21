@@ -101,7 +101,7 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 ### Functional requirements
 
 - **FR-001**: The device app MUST fetch the device’s current frame from the existing Funnel frame GET and draw it at the panel’s native size.
-- **FR-002**: The host MUST keep composing and rendering every frame. The device app MUST NOT compose or re-render a layout. It MAY draw a clock or an active countdown over a host frame.
+- **FR-002**: The host MUST decide what every screen shows. It MUST render every picture and every sleep frame. The device app MAY lay out and draw a screen the host describes, from the fixed component vocabulary in [Proposal: described screens](#proposal-described-screens). It MAY draw a clock or an active countdown over a host frame. It MUST NOT fetch content from anywhere but the host.
 - **FR-003**: The dock MUST refresh on a documented interval or host signal without requiring the reader to sleep.
 - **FR-004**: The dock MUST provide a documented input that returns to the reader, on touch and on button-only boards.
 - **FR-005**: The host MUST be able to render a deck of read-only frames for a device, and the device app MUST store that deck locally.
@@ -203,12 +203,81 @@ Also relevant:
 
 Questions 9, 10, 11, and 13 are design decisions for `plan.md` and do not depend on the runtime.
 
+## Hardware findings (2026-12-21)
+
+Measured with a prototype app, [`inkslate-dock`](https://github.com/breferrari/inkslate-dock), on an Xteink X4 Pro and in the `eink-qemu` emulator. The firmware was CrossPoint `feat/dessen-apps` at `f27e6398`, which is not a stable release. These results replace the matching rows of the runtime findings above.
+
+| Subject | Result |
+| --- | --- |
+| Frame pull | Works. The app fetched the host frame over Funnel with the pull token in an `Authorization` header and drew it. The firmware must be at `122398b4` or newer: older builds take the whole request as the address and fail at once |
+| Question 2, staying awake | An open, idle app does not hold off auto-sleep. The emulated reader slept after 10 minutes |
+| Question 3, gray | On the X4 Pro, light gray, dark gray, and black bitmap planes all print as solid ink. A light gray card fill hid the text over it. A 1-bit frame from the host's `mono1` mode draws correctly |
+| Input while fetching | The runtime drops every key and tap while a request is pending, except Back, which cancels it. Long-polling would leave the dock with one working key |
+| Drawing area | The app's drawing area is smaller than the panel. A frame at the panel's size loses its right and bottom edges |
+| Drawing cost | A 480×800 2-bit frame costs about 1.9 million VM instructions to draw from the card, and a 1-bit frame about 0.6 million. A pixel-at-a-time version cost 6.7 million and took about 5 seconds |
+| Appearance | The firmware applies the reader's dark mode to what the app draws |
+| Frontlight | `backlight_get` answers the brightness in its low byte and the warmth above it. Setting the brightness works |
+| Memory | Not measured beyond this app, which needs no heap and 11 KB of stack |
+
+## Proposal: described screens
+
+Status: accepted in principle on 2026-12-21. Constitution 1.7.0 allows it. The vocabulary and the format are not final until a prototype answers the unknowns below.
+
+The findings above share a cause. The dock ships finished pixels to a reader that already has fonts, inks, and a layout toolkit. A frame is 48 to 96 KB for a screen whose content is a few hundred bytes of text. It is drawn slowly inside the sandbox, it is rendered for a size the app does not have, and it cannot say which part of it is a button.
+
+The proposal splits what the host sends by kind:
+
+- **Interface** is sent as a description: a small tree of components. The reader lays it out and draws it with its own fonts and inks.
+- **Pictures** stay frames. Artwork, photographs, and charts are rendered and dithered on the host and fill an image slot in the description, or the whole screen.
+
+### What the description holds
+
+A fixed, small vocabulary. A first version needs:
+
+| Component | Carries |
+| --- | --- |
+| Stack | A direction, a spacing, and children |
+| Text | A string and a style: title, body, small, bold |
+| Rule | Nothing |
+| Badge | A short label |
+| Progress | Done and total |
+| Image | The address of a host-rendered 1-bit picture and its size |
+| Button | A label and an action id the reader sends back to the host |
+
+The host says what is on the screen. The reader decides where the pixels go. The host does not send coordinates, because it does not have the reader's font metrics.
+
+The four MVP layouts already reach the host as structured payloads, so each maps to a description without new input from the caller.
+
+### What it changes
+
+- A screen is hundreds of bytes, so a refresh is one short request.
+- The reader draws for its real area, in its own appearance, at any orientation.
+- A changed region can be redrawn alone.
+- A button names its action, which is what User Stories 3 and 4 need. The action map and its integrity tag (FR-010, question 12) become part of the signed description, not a sidecar to a picture.
+
+### What it costs
+
+- Layout moves to the reader for described screens. Until constitution 1.7.0, Principle II kept all of it on the host.
+- The host keeps its renderer for sleep frames and for pictures. One layout then has two looks: the host's on a sleep screen and the reader's in the dock.
+- The reader has three type sizes and bold. Host typography does not carry over.
+- The description is a format to version. An app must refuse a version it does not know.
+
+### The reader side
+
+[`xpui`](https://github.com/XPUI-Framework/xpui-framework) is the candidate. It is a Rust component toolkit for `dessen` with stacks, text, buttons, badges, lists, and 1-bit images. It can build a tree at run time (`AnyView`, `ForEach`), which a description needs. Its template app asks for about 22 KB, inside the 64 KB every board allows.
+
+Not yet known:
+
+- Whether an interpreter for the vocabulary fits 64 KB with `xpui`, on boards without PSRAM.
+- Whether the description is JSON or a compact binary form. The reader has no JSON parser to borrow.
+- Whether `xpui` can redraw one region.
+
 ## Constitution alignment
 
 | Principle | How this spec complies |
 | --- | --- |
 | I. E-ink physics | Still frames, flat native gray levels, periodic full refresh (FR-017, FR-018) |
-| II. Thin device, smart host | The host renders every frame; the app only draws, flips, and posts (FR-002) |
+| II. Thin device, smart host | The host decides every screen and renders every picture; the app draws a frame or a described screen, flips, and posts (FR-002) |
 | III. Remote-first | Frame GET stays read-only; one token-gated action route; signed presses with a replay counter; frame and action-map integrity; secrets never in a URL (FR-008–FR-011) |
 | IV. CrossPoint upstream first | Preferred runtime is an upstream `/plugins/` app; a fork needs an ADR (NFR-003) |
 | V. Spec-driven delivery | This spec precedes `plan.md` and `tasks.md`; open questions are listed for hardware verification |

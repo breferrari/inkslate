@@ -8,7 +8,7 @@ The host renderer, dithering pipeline, `DeviceProfile` / `Device` registry, and 
 
 Phase 0 and Phase 1 need no firmware changes on current stable CrossPoint. SD-card plugins, the CUSTOM sleep screen, the on-device HTTP server, and grayscale BMP display are already in stable releases. A CrossPoint SD plugin downloads a panel-sized BMP at sleep, and a token-gated Tailscale Funnel endpoint serves that frame from anywhere.
 
-The reader stays a thin display client. Rendering, dithering, playlists, and control logic live on the host. That split is what lets ESP32-C3 readers without PSRAM show the same dock frames as S3 boards.
+The reader stays a thin display client. Rendering, dithering, playlists, and control logic live on the host. That split is what lets ESP32-C3 readers without PSRAM show the same dock frames as S3 boards. Phase 2 adds one exception, described under [Why Phase 2 uses Free-Ink/dessen](#why-phase-2-uses-free-inkdessen).
 
 ## Why Phases 0–1 use sleep-screen snapshots
 
@@ -44,13 +44,15 @@ Apps compile to `.bin` files in `/plugins/` and run without an inkslate firmware
 
 CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is pre-release v0.2.0. Until that runtime lands in a stable release, Phase 2 may use a newer CrossPoint build that includes it. Phases 0–1 stay on stable.
 
-ESP32-C3 boards run `dessen` apps up to 64 KB. ESP32-S3 boards with PSRAM can run larger apps. Full layout composition and rendering stay on the host. In Phase 2 the device app may draw only lightweight live tick overlays, such as clock digits or an active countdown, on top of the host-rendered frame. The dock app joins Wi-Fi, downloads the frame over HTTPS, draws it, and returns to the reader.
+ESP32-C3 boards run `dessen` apps up to 64 KB. ESP32-S3 boards with PSRAM can run larger apps. The dock app joins Wi-Fi, downloads the frame over HTTPS, draws it, and returns to the reader. It may draw lightweight live tick overlays, such as clock digits or an active countdown, on top of a host-rendered frame.
 
-Three Phase 2 questions stay open:
+A prototype on an Xteink X4 Pro showed what a full frame costs inside the app sandbox: seconds to draw, every gray printed as solid ink, edges lost to the app's smaller drawing area, and no way to mark a button. So in Phase 2 the app may also lay out and draw a screen the host describes from a fixed component vocabulary. The host still chooses the content, and pictures are still rendered, dithered, and encoded on the host. The measurements and the proposed vocabulary are in [`specs/002-live-dock/spec.md`](../specs/002-live-dock/spec.md).
 
-1. Whether `dessen` exposes a periodic timer-wake or timed-event syscall, or whether that call should be proposed in `abi/freeink.api`.
-2. Whether `dessen` and XPUI can draw 4-level grayscale frames.
-3. Whether the dock can stay awake, or prevent auto-sleep, while the reader is docked, or whether it must use a periodic timer wake.
+The three Phase 2 questions asked here have first answers, recorded with their evidence in the spec:
+
+1. `dessen` has no timer wake or timed event. `wait_event` returns only input. The call would have to be proposed in `abi/freeink.api`.
+2. On an X4 Pro, a frame's gray planes print as solid ink. Whether text and fills drawn by the app show true gray is not yet tested.
+3. An open, idle app does not hold off auto-sleep.
 
 ## TLS trade-off
 

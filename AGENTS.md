@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart dock display platform for all 11 CrossPoint Reader devices, targeting the latest stable CrossPoint release forward. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader, with its own `panel_variant`, optional `gray_levels`, orientation, `is_primary`, pull token, and frame slot. The Xteink X4 Pro is one reference profile; its default panel preset is SSD1677. The host stack is Rust. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback is allowed only through an ADR in `docs/adr/NNNN-<slug>.md`.
 
-The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
+The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. In Phase 2 the reader may also lay out a screen the host describes from a fixed component vocabulary; pictures stay host-rendered. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
 
 This file is the entry point for contributors. [`README.md`](README.md) is the short project overview. Decisions, architecture, hardware, layouts, the roadmap, and the MVP specs live in the documents below.
 
