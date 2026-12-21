@@ -30,7 +30,7 @@ Button-only devices use physical-key maps. Touch devices may add tap targets. Mi
 
 **Host stack:** Rust, in one Cargo workspace. The crates are listed in the [plan](specs/001-smart-dock-mvp/plan.md#host-stack). `T010` scaffolds the workspace before the device CLI and M2.
 
-**Step 0 — hardware spike (do this first):**
+**Step 0 — hardware spike (passed on an X4 Pro, 2026-12-21; gray values still unmeasured):**
 
 Three hardware checks come before renderer work: same-sleep display of a newly downloaded `/sleep.bmp`, the 2-bit fast path with the gray-level model, and the plugin pull over Tailscale Funnel on HTTPS 443. The checks are tasks `T000a`–`T000c` in [`tasks.md`](specs/001-smart-dock-mvp/tasks.md#step-0--hardware-spike).
 

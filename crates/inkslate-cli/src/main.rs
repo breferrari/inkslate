@@ -1,4 +1,4 @@
-//! Operator CLI. Device and layout commands land with tasks T032 and T032a.
+//! Operator CLI for inkslate.
 
 use clap::Parser;
 

@@ -1,0 +1,41 @@
+{
+  "id": "eego-a4",
+  "name": "EEGO Reader A4",
+  "mcu": "esp32-s3",
+  "has_psram": true,
+  "width": 552,
+  "height": 768,
+  "sleep_screen_size": {
+    "width": 552,
+    "height": 768
+  },
+  "orientations": {
+    "portrait": {
+      "width": 552,
+      "height": 768
+    },
+    "landscape": {
+      "width": 768,
+      "height": 552
+    }
+  },
+  "panel_controllers": [
+    "uc8279c"
+  ],
+  "default_panel_variant": "uc8279c",
+  "inputs": {
+    "touch": true,
+    "tilt": false,
+    "keys": []
+  },
+  "has_frontlight": false,
+  "has_rtc": true,
+  "power_detect": "none",
+  "verification_status": "upstream-documented",
+  "needs_confirmation": [
+    "has_frontlight",
+    "inputs.keys",
+    "power_detect",
+    "sleep_screen_size"
+  ]
+}

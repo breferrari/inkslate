@@ -1,15 +1,37 @@
 [workspace]
-resolver = "2"
-members = ["crates/inkslate-cli", "crates/inkslate-server", "crates/inkslate-render"]
+resolver = "3"
+members = [
+    "crates/inkslate-core",
+    "crates/inkslate-render",
+    "crates/inkslate-server",
+    "crates/inkslate-cli",
+]
 
 [workspace.package]
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+rust-version = "1.100"
 license = "GPL-3.0-only"
 repository = "https://github.com/breferrari/inkslate"
 
+[workspace.dependencies]
+
+clap = { version = "4", features = ["derive"] }
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+subtle = "2"
+tempfile = "3"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+doc_markdown = "warn"

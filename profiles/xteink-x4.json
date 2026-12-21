@@ -1,0 +1,50 @@
+{
+  "id": "xteink-x4",
+  "name": "Xteink X4",
+  "mcu": "esp32-c3",
+  "has_psram": false,
+  "width": 480,
+  "height": 800,
+  "sleep_screen_size": {
+    "width": 480,
+    "height": 800
+  },
+  "orientations": {
+    "portrait": {
+      "width": 480,
+      "height": 800
+    },
+    "landscape": {
+      "width": 800,
+      "height": 480
+    }
+  },
+  "panel_controllers": [
+    "ssd1677"
+  ],
+  "default_panel_variant": "ssd1677",
+  "inputs": {
+    "touch": false,
+    "tilt": false,
+    "keys": [
+      "front_1",
+      "front_2",
+      "front_3",
+      "front_4",
+      "side_up",
+      "side_down",
+      "power"
+    ]
+  },
+  "has_frontlight": false,
+  "has_rtc": false,
+  "power_detect": "none",
+  "verification_status": "upstream-documented",
+  "needs_confirmation": [
+    "panel_controllers",
+    "inputs.keys",
+    "has_rtc",
+    "power_detect",
+    "gray_levels"
+  ]
+}

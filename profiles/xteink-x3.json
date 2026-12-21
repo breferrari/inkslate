@@ -1,0 +1,48 @@
+{
+  "id": "xteink-x3",
+  "name": "Xteink X3",
+  "mcu": "esp32-c3",
+  "has_psram": false,
+  "width": 528,
+  "height": 792,
+  "sleep_screen_size": {
+    "width": 528,
+    "height": 792
+  },
+  "orientations": {
+    "portrait": {
+      "width": 528,
+      "height": 792
+    },
+    "landscape": {
+      "width": 792,
+      "height": 528
+    }
+  },
+  "panel_controllers": [],
+  "default_panel_variant": null,
+  "inputs": {
+    "touch": false,
+    "tilt": true,
+    "keys": [
+      "front_1",
+      "front_2",
+      "front_3",
+      "front_4",
+      "side_up",
+      "side_down",
+      "power"
+    ]
+  },
+  "has_frontlight": false,
+  "has_rtc": true,
+  "power_detect": "none",
+  "verification_status": "upstream-documented",
+  "needs_confirmation": [
+    "panel_controllers",
+    "inputs.keys",
+    "power_detect",
+    "gray_levels",
+    "sleep_screen_size"
+  ]
+}

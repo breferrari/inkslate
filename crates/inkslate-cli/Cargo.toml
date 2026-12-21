@@ -3,6 +3,7 @@ name = "inkslate-cli"
 description = "Operator CLI for inkslate"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
@@ -11,7 +12,7 @@ name = "inkslate"
 path = "src/main.rs"
 
 [dependencies]
-clap = { version = "4", features = ["derive"] }
+clap.workspace = true
 
 [lints]
 workspace = true

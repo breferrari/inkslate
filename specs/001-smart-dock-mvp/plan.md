@@ -11,7 +11,7 @@ Build a host renderer that emits BMPs for a registered `Device`, a CrossPoint SD
 **Language/Version**: Rust, one self-contained binary for macOS, Linux, Raspberry Pi, and Windows. Firmware side is declarative JSON on the SD card.  
 **Primary Dependencies**: Tailscale (`serve`, `funnel`); `clap` CLI; `axum` / `tokio` dual-listener HTTP; MCP streamable HTTP; `image`, `tiny-skia`, and `fontdue` or `ab_glyph`; dedicated 2-bit BMP encoder.  
 **Storage**: Host filesystem frame store with one slot per registered `Device`, a `DeviceProfile` registry, and a `Device` registry. Device SD: `/sleep.bmp` and `/plugins/inkslate/`.  
-**Testing**: Host unit tests for profile dimensions, dither/BMP, and token gate; contract tests for Funnel GET; on-device sleep pull.  
+**Testing**: `cargo-nextest`. Host unit tests for profile dimensions, dither/BMP, and token gate; contract tests for Funnel GET; on-device sleep pull.  
 **Target Platform**: macOS, Linux, Raspberry Pi, or Windows host on a tailnet; any CrossPoint Reader stable device, with X4 Pro as the first bring-up profile.  
 **Project Type**: Host service + CLI + SD plugin assets.  
 **Performance Goals**: Render a dock frame in time for operator use (seconds, not milliseconds). Device download must finish inside the firmware sleep budget (15 s cooperative window after join).  
@@ -54,10 +54,11 @@ specs/001-smart-dock-mvp/plan.md
 specs/001-smart-dock-mvp/tasks.md
 ```
 
-Proposed source layout (created during implementation, not in the docs-only init):
+Source layout:
 
 ```text
 Cargo.toml                Rust workspace
+crates/inkslate-core/     profiles, devices, pull tokens, data directory
 crates/inkslate-cli/      operator CLI (`clap`)
 crates/inkslate-server/   frame GET, MCP, axum/tokio listeners
 crates/inkslate-render/   layouts, raster, dither, 2-bit BMP

@@ -1,12 +1,9 @@
-//! The frame wire format: an uncompressed 2-bit BMP with the native palette.
-//!
-//! CrossPoint draws `/sleep.bmp` directly only when the file matches the sleep
-//! screen size and has a native palette. Index `n` must map to gray `n * 85`,
-//! in that order. Step 0 confirmed this exact format on an X4 Pro.
-
 use std::fmt;
 
-/// Gray value of each palette index. The order is part of the contract.
+/// Gray value of each palette index.
+///
+/// CrossPoint draws a sleep image directly only when its palette is exactly
+/// this, in this order.
 pub const NATIVE_PALETTE: [u8; 4] = [0, 85, 170, 255];
 
 /// CrossPoint refuses plugin downloads larger than this.
@@ -16,19 +13,37 @@ const FILE_HEADER_LEN: usize = 14;
 const INFO_HEADER_LEN: usize = 40;
 const PALETTE_LEN: usize = 4 * NATIVE_PALETTE.len();
 const PIXEL_OFFSET: usize = FILE_HEADER_LEN + INFO_HEADER_LEN + PALETTE_LEN;
-/// 72 DPI, the conventional value. Readers ignore it.
 const PIXELS_PER_METRE: i32 = 2835;
 
+/// Why a frame could not be encoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BmpError {
     /// Width or height is zero, or too large for a BMP header.
-    BadDimensions { width: u32, height: u32 },
+    BadDimensions {
+        /// The requested width.
+        width: u32,
+        /// The requested height.
+        height: u32,
+    },
     /// The pixel buffer does not hold exactly `width * height` indexes.
-    WrongPixelCount { expected: usize, actual: usize },
+    WrongPixelCount {
+        /// `width * height`.
+        expected: usize,
+        /// The buffer length given.
+        actual: usize,
+    },
     /// A pixel is not one of the four palette indexes.
-    IndexOutOfRange { position: usize, index: u8 },
+    IndexOutOfRange {
+        /// Offset of the pixel in the buffer.
+        position: usize,
+        /// The value found there.
+        index: u8,
+    },
     /// The encoded file would exceed [`MAX_FRAME_BYTES`].
-    TooLarge { bytes: usize },
+    TooLarge {
+        /// The size the file would have.
+        bytes: usize,
+    },
 }
 
 impl fmt::Display for BmpError {
@@ -55,17 +70,23 @@ impl fmt::Display for BmpError {
 
 impl std::error::Error for BmpError {}
 
-/// Bytes in one stored row. BMP rows are padded to a multiple of four bytes.
+/// Bytes in one stored row, padded to a multiple of four as BMP requires.
 fn stride(width: u32) -> usize {
     (width as usize * 2).div_ceil(32) * 4
 }
 
 /// Size in bytes of the encoded file for a frame of this size.
+#[must_use]
 pub fn encoded_len(width: u32, height: u32) -> usize {
     PIXEL_OFFSET + stride(width) * height as usize
 }
 
-/// Encode palette indexes (`0..=3`, row-major, top row first) as a 2-bit BMP.
+/// Encodes palette indexes (`0..=3`, row-major, top row first) as a 2-bit BMP.
+///
+/// # Errors
+///
+/// A [`BmpError`] when the size is not encodable, the buffer does not match
+/// it, a pixel is above 3, or the file would pass [`MAX_FRAME_BYTES`].
 pub fn encode_2bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, BmpError> {
     if width == 0 || height == 0 || width > i32::MAX as u32 || height > i32::MAX as u32 {
         return Err(BmpError::BadDimensions { width, height });
@@ -102,9 +123,9 @@ pub fn encode_2bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, B
     out.extend_from_slice(&(INFO_HEADER_LEN as u32).to_le_bytes());
     out.extend_from_slice(&(width as i32).to_le_bytes());
     out.extend_from_slice(&(height as i32).to_le_bytes()); // positive: bottom row first
-    out.extend_from_slice(&1u16.to_le_bytes()); // planes
-    out.extend_from_slice(&2u16.to_le_bytes()); // bits per pixel
-    out.extend_from_slice(&0u32.to_le_bytes()); // no compression
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
     out.extend_from_slice(&(body_len as u32).to_le_bytes());
     out.extend_from_slice(&PIXELS_PER_METRE.to_le_bytes());
     out.extend_from_slice(&PIXELS_PER_METRE.to_le_bytes());
@@ -112,7 +133,7 @@ pub fn encode_2bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, B
     out.extend_from_slice(&(NATIVE_PALETTE.len() as u32).to_le_bytes());
 
     for gray in NATIVE_PALETTE {
-        out.extend_from_slice(&[gray, gray, gray, 0]); // blue, green, red, reserved
+        out.extend_from_slice(&[gray, gray, gray, 0]);
     }
 
     let width = width as usize;
@@ -120,7 +141,6 @@ pub fn encode_2bit(width: u32, height: u32, indexes: &[u8]) -> Result<Vec<u8>, B
         let start = out.len();
         out.resize(start + stride, 0);
         for (x, &index) in row.iter().enumerate() {
-            // Four pixels per byte, leftmost pixel in the high bits.
             out[start + x / 4] |= index << (6 - 2 * (x % 4));
         }
     }
@@ -142,15 +162,14 @@ mod tests {
     }
 
     #[test]
-    fn reference_frame_matches_the_size_proven_on_hardware() {
-        // Step 0 served a 96,070 byte file for 480x800 and the reader drew it directly.
+    fn reference_size() {
         let bmp = encode_2bit(480, 800, &vec![3; 480 * 800]).unwrap();
         assert_eq!(bmp.len(), 96_070);
         assert_eq!(encoded_len(480, 800), 96_070);
     }
 
     #[test]
-    fn header_describes_an_uncompressed_two_bit_image() {
+    fn header_fields() {
         let bmp = encode_2bit(480, 800, &vec![0; 480 * 800]).unwrap();
         assert_eq!(&bmp[0..2], b"BM");
         assert_eq!(u32_at(&bmp, 2) as usize, bmp.len());
@@ -166,40 +185,39 @@ mod tests {
     }
 
     #[test]
-    fn palette_is_native_and_in_index_order() {
+    fn palette_order() {
         let bmp = encode_2bit(4, 1, &[0, 1, 2, 3]).unwrap();
         assert_eq!(
             &bmp[54..70],
-            &[0, 0, 0, 0, 85, 85, 85, 0, 170, 170, 170, 0, 255, 255, 255, 0]
+            &[
+                0, 0, 0, 0, 85, 85, 85, 0, 170, 170, 170, 0, 255, 255, 255, 0
+            ]
         );
     }
 
     #[test]
-    fn pixels_pack_four_per_byte_from_the_high_bits() {
+    fn pixel_packing() {
         let bmp = encode_2bit(4, 1, &[0, 1, 2, 3]).unwrap();
         assert_eq!(&bmp[70..], &[0b00_01_10_11, 0, 0, 0]);
     }
 
     #[test]
-    fn rows_are_stored_bottom_first() {
-        // Top row all white, bottom row all black.
+    fn bottom_up_rows() {
         let bmp = encode_2bit(4, 2, &[3, 3, 3, 3, 0, 0, 0, 0]).unwrap();
         assert_eq!(&bmp[70..74], &[0x00, 0, 0, 0]);
         assert_eq!(&bmp[74..78], &[0xFF, 0, 0, 0]);
     }
 
     #[test]
-    fn rows_pad_to_four_bytes() {
-        // 552 pixels need 138 bytes, stored as 140.
+    fn row_padding() {
         let bmp = encode_2bit(552, 768, &vec![3; 552 * 768]).unwrap();
         assert_eq!(bmp.len(), 70 + 140 * 768);
-        // 5 pixels need 2 bytes, stored as 4, with the unused bits zero.
         let bmp = encode_2bit(5, 1, &[3, 3, 3, 3, 3]).unwrap();
         assert_eq!(&bmp[70..], &[0xFF, 0b11_00_00_00, 0, 0]);
     }
 
     #[test]
-    fn rejects_a_buffer_of_the_wrong_length() {
+    fn wrong_length() {
         assert_eq!(
             encode_2bit(4, 2, &[0; 7]),
             Err(BmpError::WrongPixelCount {
@@ -210,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_index_above_three() {
+    fn index_range() {
         assert_eq!(
             encode_2bit(2, 1, &[0, 4]),
             Err(BmpError::IndexOutOfRange {
@@ -221,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_empty_dimensions() {
+    fn empty_dimensions() {
         assert!(matches!(
             encode_2bit(0, 10, &[]),
             Err(BmpError::BadDimensions { .. })
@@ -229,16 +247,14 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_frame_over_the_download_cap() {
-        // 2400x1800 is 1,080,070 bytes.
+    fn download_cap() {
         let result = encode_2bit(2400, 1800, &vec![0; 2400 * 1800]);
         assert_eq!(result, Err(BmpError::TooLarge { bytes: 1_080_070 }));
     }
 
     #[test]
-    fn matches_the_encoder_the_reader_accepted() {
-        // testdata/bands-480x800.bmp was written by tools/step0/step0.py, whose output an
-        // X4 Pro drew directly in Step 0. Byte equality ties this encoder to that result.
+    fn hardware_golden() {
+        // The golden file is in the exact format a reader drew directly on hardware.
         let golden = include_bytes!("../../../testdata/bands-480x800.bmp");
         let (width, height) = (480usize, 800usize);
         let mut indexes = Vec::with_capacity(width * height);

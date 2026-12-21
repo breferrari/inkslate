@@ -56,3 +56,28 @@ These rules come from the constitution. A change that violates a principle needs
 - Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`.
 - Publish the public frame pull with Tailscale Funnel on HTTPS 443. Publish tailnet MCP/CLI with `tailscale serve` on HTTPS 8443.
 - Keep secrets (Funnel tokens, Tailscale auth keys) out of git.
+
+## Rust standards
+
+These apply to every crate in the workspace.
+
+- **Crates and direction.** `inkslate-core` holds the model: profiles, devices, pull tokens, the data directory. It does no rendering and no network. `inkslate-render` draws and encodes frames. `inkslate-server` serves them. `inkslate-cli` is the operator's entry point. Dependencies point toward `core`, never away from it.
+- **Modules.** One concern per module. Keep modules private and re-export the public API from the crate root.
+- **Types.** Give a value with rules its own type, checked once at the boundary (`DeviceId`, `PullToken`). A secret never appears in `Debug` output or a log, and is compared in constant time.
+- **Errors.** Each library crate has one `Error` enum and a `Result` alias. No `unwrap`, `expect`, or `panic!` outside tests. No `unsafe`.
+- **Docs.** Every public item has a doc comment, and a fallible function has an `# Errors` section. The workspace lints enforce both.
+- **Comments.** Write one only when the code cannot say it: an invariant a caller must hold, a file-format rule, a hardware fact. Do not comment on decisions, history, or what the next line does. Decisions go in [`docs/decisions.md`](docs/decisions.md) or the commit message.
+- **Names.** A name is a short label. Test names are two to four words that name the behaviour.
+- **Dependencies.** Declare them once in `[workspace.dependencies]`. Add one only when the code needs it, with default features off where that trims the build.
+- **Tests.** Unit tests sit beside the code. Tests of the public API go in the crate's `tests/` directory. Test files use `tempfile`, never a shared path.
+
+Before a commit, all four must pass:
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo nextest run --workspace --profile ci
+cargo test --workspace --doc
+```
+
+Before a push, read [`README.md`](README.md) and the documents under [`docs/`](docs) against the change, and update anything it made stale.

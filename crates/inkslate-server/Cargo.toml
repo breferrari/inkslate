@@ -3,6 +3,7 @@ name = "inkslate-server"
 description = "Frame pull listener and MCP server for inkslate"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

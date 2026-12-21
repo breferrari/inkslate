@@ -108,9 +108,9 @@ USB data leaves the device through magnetic pogo pins and the USB-C adapter in t
 | Grayscale | 4-level (2-bit) | `upstream-documented` |
 | 1-bit framebuffer | 48 KB | `upstream-documented` |
 
-CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. Landscape dock layouts are composed at 800×480 on the host. Sleep-image rotation on this unit still needs confirmation during M0.
+CrossPoint’s `GfxRenderer` drives the panel as 480×800 portrait by default. Landscape dock layouts are composed at 800×480 on the host. Step 0 confirmed on one unit that a 480×800 portrait sleep BMP displays upright. Landscape rotation is not tested yet.
 
-`Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence.
+`Free-Ink/freeink-sdk` probes SSD1677, UC8279, or UC8179 at boot. Record the probed controller as that unit’s `Device.panel_variant`. The default X4 Pro reference preset is SSD1677. UC8279 units need a more aggressive full-refresh cadence. The unit used for Step 0 probed as UC8279.
 
 The served frame must be a native-palette BMP at the exact sleep-screen size, with **Sleep Screen Cover Filter** set to **None**. The upstream rules behind that are in [decisions](decisions.md#gray-levels-and-cover-filter). Dithering levels come from the [gray-level table](#gray-levels).
 
@@ -195,9 +195,10 @@ Phase 0 uses an events-only `device.json`:
 - Wi-Fi join deadline: 10 seconds.
 - Sleep drain budget: 15 seconds cooperative window, four HTTP operations shared across plugins.
 - Plugin downloads go through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships. The pull is unverified HTTPS plus a bearer token. The limits and mitigations are in [the TLS trade-off](decisions.md#tls-trade-off).
-- Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirms that on hardware.
+- Upstream `docs/plugin-events.md` and `src/main.cpp` document that the sleep-entry drain runs before the sleep screen renders, so the fetched `/sleep.bmp` appears on that same sleep. Step 0 confirmed that on an X4 Pro (2026-12-21).
 - Sleep images take the fast path only as a native-palette BMP at the exact sleep-screen size. Setup uses **Sleep Screen Cover Filter: None** and **Quick Resume on Auto-Sleep: off**.
-- The plugin subscription table is rebuilt only at boot. Restart the reader after installing the plugin.
+- The plugin subscription table is rebuilt only at boot. Restart the reader if the first sleep after installing the plugin does not pull. In Step 0, leaving USB drive mode was enough.
+- A pull that fails is replayed on the next sleep, ahead of the new one. The host can see two requests from one sleep after an outage.
 - A failed delivery stays queued in the plugin outbox and is replayed on later sleeps and Wi-Fi connects, inside the same four-operation budget.
 - Inactivity auto-sleep runs the same sleep drain as a manual sleep. Deep sleep wakes only on the power button; stock CrossPoint has no timer wake.
 - On UC8179, UC8279, and UC8279C, USB power adds about 9 seconds on sleep for panel calibration. SSD1677, SSD2677, and SSD1683 skip that delay.

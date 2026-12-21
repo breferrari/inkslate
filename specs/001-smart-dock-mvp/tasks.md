@@ -31,7 +31,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [ ] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, turn **Quick Resume on Auto-Sleep** off, and confirm `/sleep.bmp` is the image source
 - [ ] T007 Record whether this M0 unit was on USB power during the sleep pull. If the panel is UC8179, UC8279, or UC8279C, note the extra ~9 s `refreshVcom()` delay. SSD1677, SSD2677, and SSD1683 do not add that delay
 - [ ] T008 Write Step 0 and M0 notes into `specs/001-smart-dock-mvp/` or `docs/hardware-and-firmware.md` where facts changed. Mark the tested profile `hardware-verified` only after this physical-device pass
-- [ ] T009 [P] Scaffold all 11 starter `DeviceProfile` files (`xteink-x4`, `xteink-x3`, `xteink-x4-pro`, `xteink-x4c`, `seeed-sticky`, `m5-papermono`, `metalio-eink4`, `eego-a4`, `boox-picco`, `waveshare-397`, `onepage`), each marked `upstream-documented`, plus a `Device` record with `panel_variant`, optional `gray_levels`, and `is_primary`
+- [x] T009 [P] Scaffold all 11 starter `DeviceProfile` files (`xteink-x4`, `xteink-x3`, `xteink-x4-pro`, `xteink-x4c`, `seeed-sticky`, `m5-papermono`, `metalio-eink4`, `eego-a4`, `boox-picco`, `waveshare-397`, `onepage`), each marked `upstream-documented`, plus a `Device` record with `panel_variant`, optional `gray_levels`, and `is_primary`
 
 **Checkpoint:** Firmware version, panel variant, perceptual gray levels, orientation, profile records, and Step 0 results exist. Phase 0 rendering can use the correct size and dithering model.
 
@@ -39,10 +39,10 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 ## Host workspace
 
-- [ ] T010 Scaffold the Rust Cargo workspace (`Cargo.toml`, `crates/inkslate-cli`, `crates/inkslate-server`, `crates/inkslate-render`) before the device CLI and M2
-- [ ] T010a Add a CI workflow that runs `cargo fmt --check`, `cargo clippy` with warnings denied, and `cargo test` on push and pull request
-- [ ] T011 Extend the Rust workspace with a profile registry in the repository and a frame store in the host data directory (`INKSLATE_DATA_DIR`). Device records, tokens, frames, and media stay outside the repository.
-- [ ] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
+- [x] T010 Scaffold the Rust Cargo workspace (`Cargo.toml`, `crates/inkslate-core`, `crates/inkslate-cli`, `crates/inkslate-server`, `crates/inkslate-render`) before the device CLI and M2
+- [x] T010a Add a CI workflow that runs `cargo fmt --check`, `cargo clippy` with warnings denied, `cargo nextest run`, and the doctests on push and pull request
+- [x] T011 Extend the Rust workspace with a profile registry in the repository and a frame store in the host data directory (`INKSLATE_DATA_DIR`). Device records, tokens, frames, and media stay outside the repository.
+- [x] T012 Implement `DeviceProfile` and `Device` load/validate; reject unknown ids; never default geometry to 480×800
 
 **Checkpoint:** The locked Rust workspace builds and CI is green. The profile registry and device records load. Device CLI and renderer work may start.
 

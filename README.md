@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
-> **Status: design stage.** The specs, architecture, and simulator are ready. No host code exists yet. Next is the Step 0 hardware spike, then the Cargo workspace and renderer. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
+> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host has the device profiles, the device registry, and the 2-bit BMP encoder. It cannot render or serve a frame yet; the device CLI, the renderer, and the frame server come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
 
 ## Preview
 
@@ -63,6 +63,19 @@ Phase 0 and Phase 1 run on every one of them, including ESP32-C3 readers without
 ## Design
 
 Frames are built for a glance from across the desk: one headline per screen, four flat gray levels, and dithering only inside images. The type scale and the rules behind it are in the [layout notes](docs/ui-ux-mockup.md#visual-language).
+
+## Development
+
+The host is a Rust workspace under [`crates/`](crates). It needs the current stable Rust and [cargo-nextest](https://nexte.st/).
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo nextest run --workspace --profile ci
+cargo test --workspace --doc
+```
+
+[`AGENTS.md`](AGENTS.md#rust-standards) has the code standards.
 
 ## Documentation
 

@@ -1,0 +1,51 @@
+{
+  "id": "onepage",
+  "name": "OnePage Reader",
+  "mcu": "esp32-c61",
+  "has_psram": true,
+  "width": 480,
+  "height": 800,
+  "sleep_screen_size": {
+    "width": 480,
+    "height": 800
+  },
+  "orientations": {
+    "portrait": {
+      "width": 480,
+      "height": 800
+    },
+    "landscape": {
+      "width": 800,
+      "height": 480
+    }
+  },
+  "panel_controllers": [
+    "ssd1677"
+  ],
+  "default_panel_variant": "ssd1677",
+  "inputs": {
+    "touch": false,
+    "tilt": false,
+    "keys": [
+      "key_1",
+      "key_2",
+      "key_3",
+      "key_4",
+      "side_1",
+      "side_2",
+      "side_3"
+    ]
+  },
+  "has_frontlight": false,
+  "has_rtc": false,
+  "power_detect": "none",
+  "verification_status": "upstream-documented",
+  "needs_confirmation": [
+    "has_frontlight",
+    "has_rtc",
+    "inputs.keys",
+    "power_detect",
+    "gray_levels",
+    "sleep_screen_size"
+  ]
+}

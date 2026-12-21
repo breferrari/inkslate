@@ -3,6 +3,7 @@ name = "inkslate-render"
 description = "Layouts, raster, dithering, and the 2-bit BMP encoder for inkslate"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

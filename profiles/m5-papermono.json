@@ -1,0 +1,40 @@
+{
+  "id": "m5-papermono",
+  "name": "M5Stack Paper Mono",
+  "mcu": "esp32-s3",
+  "has_psram": true,
+  "width": 480,
+  "height": 800,
+  "sleep_screen_size": {
+    "width": 480,
+    "height": 800
+  },
+  "orientations": {
+    "portrait": {
+      "width": 480,
+      "height": 800
+    },
+    "landscape": {
+      "width": 800,
+      "height": 480
+    }
+  },
+  "panel_controllers": [
+    "ssd1683"
+  ],
+  "default_panel_variant": "ssd1683",
+  "inputs": {
+    "touch": true,
+    "tilt": false,
+    "keys": []
+  },
+  "has_frontlight": true,
+  "has_rtc": true,
+  "power_detect": "pmic",
+  "verification_status": "upstream-documented",
+  "needs_confirmation": [
+    "inputs.keys",
+    "gray_levels",
+    "sleep_screen_size"
+  ]
+}
