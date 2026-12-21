@@ -1,0 +1,198 @@
+//! `inkslate set-layout` and `inkslate serve`, run as the real binary.
+
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use tempfile::TempDir;
+
+const PAYLOAD: &str = r#"{
+    "up_next": { "title": "Release review", "detail": "22:00 · 25 min" },
+    "feeds": [{ "name": "ci-runner", "detail": "main green", "badge": "OK" }]
+}"#;
+
+struct Sandbox {
+    data: TempDir,
+}
+
+impl Sandbox {
+    fn with_desk() -> (Self, String) {
+        let sandbox = Self {
+            data: tempfile::tempdir().unwrap(),
+        };
+        let output = sandbox.run(&["device", "add", "desk", "--profile", "xteink-x4-pro"]);
+        assert!(output.status.success());
+        let token = String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .find_map(|line| line.strip_prefix("Pull token: "))
+            .unwrap()
+            .to_owned();
+        (sandbox, token)
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_inkslate"));
+        command
+            .args(args)
+            .env("INKSLATE_DATA_DIR", self.data.path());
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
+    }
+
+    fn payload_file(&self, text: &str) -> PathBuf {
+        let path = self.data.path().join("payload.json");
+        fs::write(&path, text).unwrap();
+        path
+    }
+
+    fn set_command(&self, payload: &str) -> Output {
+        let path = self.payload_file(payload);
+        self.run(&["set-layout", "command", "--payload", path.to_str().unwrap()])
+    }
+
+    fn frame_slot(&self) -> PathBuf {
+        self.data.path().join("frames").join("desk")
+    }
+}
+
+struct Server {
+    child: Child,
+    port: u16,
+}
+
+impl Server {
+    fn start(sandbox: &Sandbox) -> Self {
+        let port = free_port();
+        let child = sandbox
+            .command(&["serve", "--port", &port.to_string()])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let server = Self { child, port };
+        server.wait_until_listening();
+        server
+    }
+
+    fn wait_until_listening(&self) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while TcpStream::connect(self.address()).is_err() {
+            assert!(Instant::now() < deadline, "the server did not start");
+            sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn address(&self) -> SocketAddr {
+        SocketAddr::from((Ipv4Addr::LOCALHOST, self.port))
+    }
+
+    /// Sends one request and returns the status code and the body.
+    fn get(&self, path: &str, token: Option<&str>) -> (u16, Vec<u8>) {
+        let mut stream = TcpStream::connect(self.address()).unwrap();
+        let authorization =
+            token.map_or(String::new(), |t| format!("Authorization: Bearer {t}\r\n"));
+        write!(
+            stream,
+            "GET {path} HTTP/1.1\r\nHost: localhost\r\n{authorization}Connection: close\r\n\r\n"
+        )
+        .unwrap();
+        let mut response = Vec::new();
+        stream.read_to_end(&mut response).unwrap();
+
+        let split = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let head = String::from_utf8_lossy(&response[..split]).into_owned();
+        let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+        (status, response[split + 4..].to_vec())
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+fn read(path: &Path) -> Vec<u8> {
+    fs::read(path).unwrap()
+}
+
+#[test]
+fn set_layout_stores_frame() {
+    let (sandbox, _) = Sandbox::with_desk();
+    let output = sandbox.set_command(PAYLOAD);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.starts_with("Rendered command for desk: 480x800, hash "));
+
+    assert_eq!(read(&sandbox.frame_slot().join("frame.bmp")).len(), 96_070);
+    let meta = String::from_utf8(read(&sandbox.frame_slot().join("frame.json"))).unwrap();
+    assert!(meta.contains("\"layout\": \"command\""));
+    assert!(meta.contains("\"show_stamp\": true"));
+}
+
+#[test]
+fn bad_payload_rejected() {
+    let (sandbox, _) = Sandbox::with_desk();
+    for payload in [
+        "not json",
+        r#"{ "clock": "21:42" }"#,
+        r#"{ "feeds": [{}] }"#,
+    ] {
+        let output = sandbox.set_command(payload);
+        assert!(!output.status.success(), "{payload}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("cannot use payload"));
+    }
+    assert!(!sandbox.frame_slot().exists());
+}
+
+#[test]
+fn set_layout_needs_a_device() {
+    let sandbox = Sandbox {
+        data: tempfile::tempdir().unwrap(),
+    };
+    let output = sandbox.set_command(PAYLOAD);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("no device is registered"));
+}
+
+#[test]
+fn serve_hands_out_frame() {
+    let (sandbox, token) = Sandbox::with_desk();
+    assert!(sandbox.set_command(PAYLOAD).status.success());
+    let server = Server::start(&sandbox);
+
+    let (status, body) = server.get("/d/desk/frame.bmp", Some(&token));
+    assert_eq!(status, 200);
+    assert_eq!(body, read(&sandbox.frame_slot().join("frame.bmp")));
+
+    assert_eq!(server.get("/d/desk/frame.bmp", None).0, 401);
+    assert_eq!(server.get("/d/desk/frame.bmp", Some("wrong")).0, 401);
+    assert_eq!(server.get("/", Some(&token)).0, 404);
+}
+
+#[test]
+fn serve_reports_taken_port() {
+    let (sandbox, _) = Sandbox::with_desk();
+    let holder = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let port = holder.local_addr().unwrap().port().to_string();
+    let output = sandbox.run(&["serve", "--port", &port]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("cannot listen on 127.0.0.1"));
+}

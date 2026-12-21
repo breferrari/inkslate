@@ -191,6 +191,19 @@ fn payload_json_shape() {
 }
 
 #[test]
+fn placeholder_frame() {
+    let renderer = Renderer::new().unwrap();
+    for orientation in [Orientation::Portrait, Orientation::LandscapeCw] {
+        let target = target("xteink-x3", orientation);
+        let frame = renderer.placeholder(&target).unwrap();
+        assert_eq!(frame.size, Size::new(528, 792));
+        let [ink, dark, _, paper] = histogram(&frame.bmp);
+        assert!(paper > ink && ink > 0 && dark > 0);
+    }
+    assert_eq!(Layout::Command(payload()).name(), "command");
+}
+
+#[test]
 fn rendering_is_deterministic() {
     let renderer = Renderer::new().unwrap();
     let target = target("xteink-x4-pro", Orientation::Portrait);

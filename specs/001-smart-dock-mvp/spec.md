@@ -120,7 +120,7 @@ The owner selects `Command`, `AI Art`, `Focus`, `Agent Feed`, or `Now Playing` a
 - CUSTOM sleep mode not selected: `/sleep.bmp` may be ignored; setup docs MUST require CUSTOM sleep.
 - **Sleep Screen Cover Filter** other than **None**: firmware applies a contrast or inverted filter instead of the panel’s four gray levels. Setup docs MUST require **None**.
 - Failed pull (bad token, host down, non-2xx answer): firmware keeps `sleep.enter` in the plugin outbox and replays it on later sleeps and Wi-Fi connects. A backlog can spend the four-operation drain budget shared with other plugins, and downloads the same frame up to four times once the host is back. The host MUST answer `200` with a placeholder frame when no frame exists yet, and setup docs MUST describe the replay.
-- Plugin copied without a restart: the subscription table is rebuilt only at boot, so `sleep.enter` does not fire. Setup docs MUST require a restart after install.
+- Plugin copied to the card: CrossPoint loads it at boot, on leaving USB drive mode, or when the Plugins screen is opened. Setup docs MUST say to open the Plugins screen or restart if the first sleep does not pull.
 - **Quick Resume on Auto-Sleep** enabled: an inactivity sleep keeps the last screen and skips `/sleep.bmp`. Setup docs MUST require it off.
 - Token leaking through logs: the pull token travels in the `Authorization` header, never in the path or query string. Host logs MUST NOT record that header.
 - Sleep-pull TLS: the plugin pull is unverified HTTPS plus a bearer token; see [the TLS trade-off](../../docs/decisions.md#tls-trade-off). The endpoint MUST stay read-only, scoped to one device’s latest frame, and revocable per device. Frames MUST NOT carry sensitive secrets.

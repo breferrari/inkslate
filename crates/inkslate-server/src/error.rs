@@ -1,0 +1,56 @@
+use std::fmt;
+use std::net::SocketAddr;
+
+/// Result alias for every fallible operation in this crate.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Everything that can go wrong running the dock or its listeners.
+#[derive(Debug)]
+pub enum Error {
+    /// The device model or the data directory failed.
+    Core(inkslate_core::Error),
+    /// A frame could not be rendered.
+    Render(inkslate_render::Error),
+    /// A listener could not take its address.
+    Bind {
+        /// The address asked for.
+        address: SocketAddr,
+        /// The underlying I/O failure.
+        source: std::io::Error,
+    },
+    /// A listener stopped with an I/O failure, or its runtime could not start.
+    Serve(std::io::Error),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Core(e) => e.fmt(f),
+            Self::Render(e) => e.fmt(f),
+            Self::Bind { address, source } => write!(f, "cannot listen on {address}: {source}"),
+            Self::Serve(e) => write!(f, "the listener stopped: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Core(e) => Some(e),
+            Self::Render(e) => Some(e),
+            Self::Bind { source, .. } | Self::Serve(source) => Some(source),
+        }
+    }
+}
+
+impl From<inkslate_core::Error> for Error {
+    fn from(e: inkslate_core::Error) -> Self {
+        Self::Core(e)
+    }
+}
+
+impl From<inkslate_render::Error> for Error {
+    fn from(e: inkslate_render::Error) -> Self {
+        Self::Render(e)
+    }
+}

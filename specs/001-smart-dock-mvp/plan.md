@@ -234,7 +234,7 @@ Events-only manifest (no `browse.url`):
 2. Enable **Settings → Connectivity → Plugins**.
 3. Copy `plugins/inkslate/` to `/plugins/inkslate/`.
 4. Write `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token.
-5. Restart the reader. CrossPoint rebuilds the plugin subscription table only at boot, so a plugin copied mid-session receives no `sleep.enter` until the next restart.
+5. Leave USB drive mode, which restarts the reader and loads the plugin. If the card was written another way and the first sleep does not pull, open the Plugins screen once.
 6. Set sleep screen mode to CUSTOM so `/sleep.bmp` is shown.
 7. Set **Sleep Screen Cover Filter** to **None**.
 8. Turn **Quick Resume on Auto-Sleep** off. With it on, an inactivity sleep keeps the last screen and skips `/sleep.bmp`.

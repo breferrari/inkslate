@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use inkslate_core::{DeviceId, GrayLevels, Orientation};
 
@@ -14,6 +16,47 @@ pub(crate) enum Command {
     /// Register and manage readers.
     #[command(subcommand)]
     Device(DeviceCommand),
+    /// Render a layout for a reader and store it for the next pull.
+    SetLayout(SetLayoutArgs),
+    /// Run the frame pull listener on localhost.
+    Serve(ServeArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct SetLayoutArgs {
+    /// The layout to show.
+    #[arg(value_enum)]
+    pub(crate) layout: LayoutArg,
+    /// A JSON file with the layout's payload, or - for standard input.
+    #[arg(long, value_name = "FILE")]
+    pub(crate) payload: PathBuf,
+    /// The reader to render for. Defaults to the primary.
+    #[arg(long, value_name = "ID")]
+    pub(crate) device: Option<DeviceId>,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum LayoutArg {
+    Command,
+}
+
+impl LayoutArg {
+    /// The layout's name in a payload document.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Command => "command",
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ServeArgs {
+    /// The localhost port to listen on.
+    #[arg(long, default_value_t = 8788)]
+    pub(crate) port: u16,
+    /// Requests allowed per client address per minute.
+    #[arg(long, value_name = "N", default_value_t = 60)]
+    pub(crate) rate_limit: u32,
 }
 
 #[derive(Debug, Subcommand)]

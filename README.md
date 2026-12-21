@@ -2,7 +2,7 @@
 
 **inkslate** is an open-source smart-dock display and CLI/MCP server for [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) e-ink devices. A reader on the desk shows widgets, generative art, and ambient status. The host is one Rust binary for macOS, Linux, Raspberry Pi, and Windows. It renders each frame, and the device pulls it over Tailscale from any Wi-Fi network.
 
-> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host has the device profiles, the `inkslate device` commands, and a renderer that draws the Command layout as a 2-bit BMP at any profile size. It cannot serve a frame yet; the frame server and the other four layouts come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
+> **Status: early build.** The Step 0 hardware spike passed on an Xteink X4 Pro. The host registers readers, renders the Command layout as a 2-bit BMP at any profile size, and serves it to the reader behind a bearer token. The other four layouts, playlists, and MCP control come next. See [`ROADMAP.md`](ROADMAP.md) and the [task list](specs/001-smart-dock-mvp/tasks.md).
 
 ## Preview
 
@@ -76,6 +76,16 @@ cargo test --workspace --doc
 ```
 
 [`AGENTS.md`](AGENTS.md#rust-standards) has the code standards.
+
+What works today:
+
+```bash
+inkslate device add desk --profile xteink-x4-pro   # prints the pull token once
+inkslate set-layout command --payload command.json # render and store the frame
+inkslate serve                                     # frame listener on 127.0.0.1:8788
+```
+
+The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-payloads). The listener is reachable from outside only through `tailscale funnel`.
 
 ## Documentation
 

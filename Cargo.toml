@@ -16,15 +16,23 @@ repository = "https://github.com/breferrari/inkslate"
 
 [workspace.dependencies]
 inkslate-core = { path = "crates/inkslate-core" }
+inkslate-render = { path = "crates/inkslate-render" }
+inkslate-server = { path = "crates/inkslate-server" }
 
 
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 fontdue = "0.9"
 clap = { version = "4", features = ["derive"] }
+http-body-util = "0.1"
+jiff = "0.2"
 getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 subtle = "2"
 tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower = { version = "0.5", features = ["util"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

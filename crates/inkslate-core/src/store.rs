@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::atomic::{self, Access};
-use crate::{DeviceId, Error, Result};
+use crate::{DeviceId, Error, FrameMeta, Result};
 
 const ENV_OVERRIDE: &str = "INKSLATE_DATA_DIR";
 const APP_DIR: &str = "inkslate";
@@ -82,6 +82,35 @@ impl DataDir {
         }
     }
 
+    /// Stores the description of a reader's current frame.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the file cannot be written.
+    pub fn write_frame_meta(&self, meta: &FrameMeta) -> Result<()> {
+        let path = self.frame_meta_file(&meta.device_id);
+        let text =
+            serde_json::to_string_pretty(meta).map_err(|e| Error::parse(path.display(), e))?;
+        atomic::write(&path, text.as_bytes(), Access::Default)
+    }
+
+    /// The description of a reader's current frame, or `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] or [`Error::Parse`] when the file exists but cannot be read.
+    pub fn read_frame_meta(&self, id: &DeviceId) -> Result<Option<FrameMeta>> {
+        let path = self.frame_meta_file(id);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(Error::io(path, e)),
+        };
+        serde_json::from_str(&text)
+            .map(Some)
+            .map_err(|e| Error::parse(path.display(), e))
+    }
+
     /// Deletes everything stored for a reader. A missing slot is not an error.
     ///
     /// # Errors
@@ -93,6 +122,10 @@ impl DataDir {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(Error::io(slot, e)),
             _ => Ok(()),
         }
+    }
+
+    fn frame_meta_file(&self, id: &DeviceId) -> PathBuf {
+        self.frame_slot(id).join("frame.json")
     }
 
     fn frame_slot(&self, id: &DeviceId) -> PathBuf {
@@ -178,6 +211,30 @@ mod tests {
         data.write_frame(&id("shelf"), b"other").unwrap();
         assert_eq!(data.read_frame(&id("desk")).unwrap().unwrap(), b"two");
         assert_eq!(data.read_frame(&id("shelf")).unwrap().unwrap(), b"other");
+    }
+
+    #[test]
+    fn meta_round_trip() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = DataDir::at(temp.path());
+        assert_eq!(data.read_frame_meta(&id("desk")).unwrap(), None);
+
+        let meta = FrameMeta {
+            device_id: id("desk"),
+            profile_id: "xteink-x4-pro".into(),
+            layout: "command".into(),
+            orientation: crate::Orientation::Portrait,
+            mode: "gray4".into(),
+            panel_variant: "uc8279".into(),
+            width: 480,
+            height: 800,
+            hash: "ab".repeat(32),
+            rendered_at: "2026-12-21T01:00:00Z".into(),
+            data_updated_at: "2026-12-21T01:00:00Z".into(),
+            show_stamp: true,
+        };
+        data.write_frame_meta(&meta).unwrap();
+        assert_eq!(data.read_frame_meta(&id("desk")).unwrap(), Some(meta));
     }
 
     #[test]

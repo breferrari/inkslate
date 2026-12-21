@@ -65,7 +65,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T015 Implement ordered dither and Floyd–Steinberg for `gray4` image regions, and a direct native-level path for text, rules, and fills
 - [ ] T016 Implement optional `mono1` fast mode
 - [x] T017 Encode the uncompressed native-palette BMP at `sleep_screen_size`. Rotate 90° only when the logical orientation size differs from `sleep_screen_size`, using `landscape-cw` or `landscape-ccw`. Reject outputs over 1 MB
-- [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp)
+- [ ] T018 Atomically publish each device’s frame plus metadata JSON (device id, profile id, layout, orientation, mode, panel variant, hash, rendered_at, data_updated_at, show_stamp) **Status:** the frame and its metadata are each written atomically, one after the other. Playlist fields are not recorded yet.
 - [x] T019 [P] Add unit tests for two profile sizes, palette mapping, unknown profile rejection, and the 1 MB cap
 - [ ] T020 Render a calibration chart BMP for the reference profile and keep it as testdata
 
@@ -77,11 +77,11 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Unmodified CrossPoint stable downloads the host frame at sleep from any Wi-Fi.
 
-- [ ] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist. Compare tokens in constant time. Answer an unknown `device_id` with the same `401` as a bad token, answer every other path with `404`, bind to localhost only, and rate-limit requests per client address
-- [ ] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
-- [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443
+- [x] T021 Add origin HTTP server: `GET`/`HEAD` `/d/{device_id}/frame.bmp`, `Authorization: Bearer` token check, 401/405 behavior per `plan.md`, and a `200` placeholder frame when nothing has been rendered yet. Frame GET stays read-only and does not advance a playlist. Compare tokens in constant time. Answer an unknown `device_id` with the same `401` as a bad token, answer every other path with `404`, bind to localhost only, and rate-limit requests per client address
+- [x] T022 Keep the `Authorization` header out of access logs and confirm a token in the path or query string is rejected
+- [ ] T023 Bind the BMP-only origin server to localhost and publish it with `tailscale funnel` on HTTPS 443, separate from MCP `serve` on HTTPS 8443 **Status:** `inkslate serve` binds to localhost only. Publishing with Funnel is an operator step.
 - [ ] T024 Add `plugins/inkslate/manifest.json`, `device.json`, `config.example.json`, and plugin README
-- [ ] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Restart the reader afterwards so the plugin’s `sleep.enter` subscription is registered
+- [ ] T025 Install the plugin on the reference reader and write device `config.json` with the Funnel URL on HTTPS 443, that device’s `device_id`, and that device’s pull token. Leave USB drive mode afterwards, which restarts the reader and loads the plugin
 - [ ] T026 Sleep on home Wi-Fi and confirm `/sleep.bmp` updates and the CUSTOM sleep screen shows that frame on the same sleep
 - [ ] T027 Sleep on a different Wi-Fi network and confirm the same pull succeeds
 - [ ] T028 Confirm a bad token or stopped host leaves the previous sleep image in place
@@ -98,7 +98,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 
 **Goal:** Private control plane for operators and agents, scoped by registered device. Device and token management stay on the CLI.
 
-- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device
+- [ ] T032a Implement CLI commands for set-layout, set-image, playlist, status, and list-devices. Each layout command accepts `device_id` and defaults to the primary registered device **Status:** `set-layout command` is built. The other commands are not.
 - [ ] T033 Implement MCP streamable HTTP server with tools `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, using the schemas in `spec.md`. Do not expose device or token mutation tools
 - [ ] T033a Persist caller-supplied layout payloads. Accept `dock_set_image` as exactly one of `file_path` or `image_base64` with `media_type`, capped at 10 MB. Resolve `file_path` and `artwork_path` only inside the configured media directory. Apply the same image fields and sandbox to `dock_playlist` image entries. Do not fetch external URLs or run a generative backend inside the daemon
 - [ ] T033b Implement the host-side playlist scheduler tick. On the configured interval, render the next entry into that device’s frame slot. Reader frame GET does not advance the playlist

@@ -1,6 +1,7 @@
 mod command;
 mod painter;
 mod parts;
+mod placeholder;
 
 use inkslate_core::Size;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,14 @@ pub enum Layout {
 }
 
 impl Layout {
+    /// The layout's name, as it appears in payloads and frame metadata.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Command(_) => "command",
+        }
+    }
+
     fn validate(&self) -> Result<()> {
         match self {
             Self::Command(payload) => payload.validate(),
@@ -67,6 +76,17 @@ impl Renderer {
             Layout::Command(payload) => command::draw(&mut painter, payload, stamp),
         }
         Ok(canvas)
+    }
+
+    /// The frame served to a reader before any content has been set for it.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Encode`] when the frame cannot be written.
+    pub fn placeholder(&self, target: &Target) -> Result<Frame> {
+        let mut canvas = Canvas::new(target.layout_size);
+        placeholder::draw(&mut Painter::new(&mut canvas, &self.fonts));
+        Frame::from_canvas(&canvas, target, Dither::Ordered)
     }
 
     /// Composes content for a reader and encodes the frame it will pull.

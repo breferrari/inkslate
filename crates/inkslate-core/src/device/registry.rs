@@ -146,6 +146,17 @@ impl DeviceRegistry {
         self.require(id).map(|index| &self.devices[index])
     }
 
+    /// The reader named `id`, if `token` is its pull token.
+    ///
+    /// An unknown id and a wrong token give the same answer.
+    #[must_use]
+    pub fn authenticate(&self, id: &str, token: &str) -> Option<&Device> {
+        self.devices
+            .iter()
+            .find(|device| device.id.as_str() == id)
+            .filter(|device| device.pull_token.matches(token))
+    }
+
     /// The primary reader, or `None` when nothing is registered.
     #[must_use]
     pub fn primary(&self) -> Option<&Device> {
@@ -371,6 +382,29 @@ mod tests {
             DeviceRegistry::default().resolve(None),
             Err(Error::NoDevices)
         ));
+    }
+
+    #[test]
+    fn authentication() {
+        let registry = desk_and_shelf();
+        let desk = registry
+            .get(&id("desk"))
+            .unwrap()
+            .pull_token
+            .expose()
+            .to_owned();
+        let shelf = registry
+            .get(&id("shelf"))
+            .unwrap()
+            .pull_token
+            .expose()
+            .to_owned();
+
+        assert_eq!(registry.authenticate("desk", &desk).unwrap().id, id("desk"));
+        assert!(registry.authenticate("desk", &shelf).is_none());
+        assert!(registry.authenticate("desk", "").is_none());
+        assert!(registry.authenticate("attic", &desk).is_none());
+        assert!(registry.authenticate("../desk", &desk).is_none());
     }
 
     #[test]
