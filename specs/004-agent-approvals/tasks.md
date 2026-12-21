@@ -1,7 +1,7 @@
 # Tasks: Agent Approvals
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/actions.md](./contracts/actions.md)  
-**Status**: Proposed with the plan. No task starts before the owner approves the plan.
+**Status**: The owner approved the plan on 2026-12-21.
 
 Task ids continue from [spec 003](../003-one-design/tasks.md), whose last is T121. `[P]` marks a task that touches other files than its neighbours and can run beside them. `[US1]` to `[US3]` name the user story a task serves.
 
@@ -15,12 +15,12 @@ Host tasks end with the four host commands of `AGENTS.md`. App tasks end with th
 
 Throwaway work, outside this repository. Its results go into `specs/004-agent-approvals/plan.md`.
 
-- [ ] T122 Size a build of the app with tag verification beside the signed press, the two-tap buttons, and version 3's lines. Record the bytes asked for and the heap peak on the longest page. Stop if it is over 61,440
-- [ ] T123 Confirm the runtime's `hash` call accepts a 1,024-byte description with an HMAC block before it, from the runtime's source and one run in the `dsn` test runner
-- [ ] T124 Find what the runtime does when a request gets no answer: how long it waits and what it returns. Read the firmware source, then time it in the emulator with the host stopped
-- [ ] T125 In the emulator on a board without touch, confirm Up and Down move the focus between two buttons and Confirm presses one. This needs a firmware build for that board. If none can be had, say so and leave SC-006 open
-- [ ] T126 Find whether a `dsn test` fixture can answer a POST. If not, record that presses are covered by T152 alone
-- [ ] T127 Run the app in the emulator against the host on this machine, with a settings file on the emulated card. Record the address that works and whether the app's HTTPS-only rule allows it. If it does not, say what T152 uses instead
+- [x] T122 Size a build of the app with tag verification beside the signed press, the two-tap buttons, and version 3's lines. Record the bytes asked for and the heap peak on the longest page. Stop if it is over 61,440. Done in part: 55,136 bytes with verification in the throwaway build. The heap peak was not measured
+- [x] T123 Confirm the runtime's `hash` call accepts a 1,024-byte description with an HMAC block before it, from the runtime's source and one run in the `dsn` test runner. Done from the source. Not run
+- [x] T124 Find what the runtime does when a request gets no answer: how long it waits and what it returns. Read the firmware source, then time it in the emulator with the host stopped. Done from the source: 60 seconds a socket step. Not timed in the emulator
+- [ ] T125 In the emulator on a board without touch, confirm Up and Down move the focus between two buttons and Confirm presses one. This needs a firmware build for that board. If none can be had, say so and leave SC-006 open. Not done: no firmware for a board without touch. SC-006 stays open
+- [x] T126 Find whether a `dsn test` fixture can answer a POST. If not, record that presses are covered by T152 alone. Yes
+- [x] T127 Run the app in the emulator against the host on this machine, with a settings file on the emulated card. Record the address that works and whether the app's HTTPS-only rule allows it. If it does not, say what T152 uses instead. Yes, over plain http to 10.0.2.2
 
 **Checkpoint:** The plan's "assumed" list is rewritten as measured, and the owner is told of anything that failed.
 

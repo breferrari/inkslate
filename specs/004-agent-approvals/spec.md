@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-21  
-**Status**: Draft, for the owner's review. Nothing here is built.  
+**Status**: Draft. The owner approved [the plan](./plan.md) on 2026-12-21. Nothing here is built.  
 **Input**: The owner's choice on 2026-12-21 to make the dock something to press, starting with one page: an agent asks, and the owner answers on the reader.
 
 ## Why this spec?

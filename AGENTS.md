@@ -28,7 +28,7 @@ Read these before specifying, planning, or implementing:
 - [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) — its plan
 - [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) — its task list
 - [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) — Agent Approvals: buttons, signed presses, and one page that uses them (draft)
-- [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan, proposed
+- [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan, approved
 - [`specs/004-agent-approvals/tasks.md`](specs/004-agent-approvals/tasks.md) — its task list
 
 ## Spec Kit workflow

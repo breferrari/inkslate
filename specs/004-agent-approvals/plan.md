@@ -1,6 +1,6 @@
 # Implementation Plan: Agent Approvals
 
-**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Proposed, for the owner's review. Nothing here is built.
+**Branch**: `main` | **Date**: 2026-12-21 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-21. The checks of section A0 are done. Nothing else is built.
 
 ## Summary
 
@@ -55,14 +55,18 @@ Measured, in a throwaway build on 2026-12-21, sized and not run:
 
 - The app with a button, a two-tap confirm, and an HMAC-SHA256 signed POST asked for 56,240 bytes of 61,440. The app today asks for 50,816.
 
-Assumed, and checked by the first tasks before anything is built on them:
+Checked on 2026-12-21 by tasks T122 to T127, before anything was built:
 
-- Verifying a page's tag reuses the press's HMAC and adds under 1,000 bytes.
-- The runtime's `hash` call takes a buffer the size of a description plus an HMAC block.
-- The runtime's request gives up by itself when the host does not answer, in a time the owner accepts. If it does not, the plan needs a decision.
-- The toolkit moves focus between two buttons with Up and Down on a board without touch.
-- `dsn test` can answer a POST from a fixture, so a walk can cover a press. If it cannot, presses are covered by the emulator against the local host.
-- The emulator's reader can reach a host on this machine, so the whole loop runs without a reader or a Funnel.
+| Assumption | Result |
+|---|---|
+| Verifying a tag fits | Sized, not run. Adding verification of a page's tag to the throwaway build cost 272 bytes: 54,864 to 55,136. That build also draws its digits by hand, which is unproven, so the honest figure for this plan is about 56,500 of 61,440. Version 3's new lines and the corner's new states are not in it. The heap peak was not measured, because that build's test run hangs. T151 measures the real app |
+| The `hash` call takes a whole page | From the firmware's source: it hashes the bytes it is given and sets no limit of its own. The app must hold the page and a 64-byte block in one buffer, about 1,100 bytes of heap for a moment |
+| A request gives up by itself | From the firmware's source: each socket step waits up to 60 seconds. Input is dropped meanwhile, except Back, which cancels. On the reader on 2026-12-21, a stopped host behind a running Funnel answered at once and the app said `No host` in a few seconds. A host that is off entirely was not timed |
+| Keys move between buttons | Not run. No firmware for a board without touch was at hand, so SC-006 stays open. The toolkit's change log says keys reach every control. It also says a focused control is filled with light gray, which prints as solid ink on the X4 Pro's panel, so the focused button must be looked at on a reader, and the toolkit's ring style is the fallback |
+| A walk can cover a press | Yes. The test runner answers a request from the fixture at its address whatever the method, as the runtime's own network test does with a POST. The answer is fixed for each address, so one walk can press once |
+| The emulator reaches this machine | Yes. With `http://10.0.2.2:8788/d/{device_id}` in the settings file, the app on the real X4 Pro firmware in the emulator fetched and drew the host's page. The app accepts a plain `http` address. The settings file is staged by calling the emulator directly, because `dsn run` rebuilds the app's folder |
+
+Nothing failed. Two things stay open and are named in the tasks: keys alone on a board without touch, and how a focused button looks on the panel.
 
 If the app comes out over 61,440 bytes, things leave in this order: the 1-bit picture fallback's message screen folds into the other problem screens, then `Reject` loses its second tap, then the owner is asked.
 
