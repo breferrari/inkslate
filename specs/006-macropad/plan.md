@@ -29,7 +29,9 @@ The host keeps the operator's actions and one state for each. A macropad is a li
 
 ## Memory
 
-Measured in the throwaway copy: 60,384 bytes of 61,440, with a macropad's heap peak at 3,848 and its stack at 1,832. The copy read one version, had no `No answer`, and did not ask with Up and Down when there is no deck.
+The finished app asks for 61,264 bytes of 61,440, which leaves 176. Its heap peaks at 4,528 of the 5,120 reserved, and its stack at 1,896 of 2,304. The next thing the app gains has to take room from something: the two reserves could give about 330 bytes and still keep 10 % over their peaks.
+
+Before that, measured in the throwaway copy: 60,384 bytes of 61,440, with a macropad's heap peak at 3,848 and its stack at 1,832. The copy read one version, had no `No answer`, and did not ask with Up and Down when there is no deck.
 
 If the finished app does not fit, things leave in this order: the state in small type under the label becomes part of the label's line; then a wrapped label becomes a cut one; then stop and ask the owner.
 

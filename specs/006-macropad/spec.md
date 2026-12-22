@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-22  
-**Status**: Approved by the owner on 2026-12-22, with the five answers under [What the owner decided](#what-the-owner-decided). Not built. A throwaway build was measured and run in the emulator on 2026-12-22; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
+**Status**: Approved by the owner on 2026-12-22, with the five answers under [What the owner decided](#what-the-owner-decided). Built, and run in the emulator only; the state of the work is in [tasks.md](./tasks.md). A throwaway build was measured and run in the emulator on 2026-12-22; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
 **Input**: Phase 2B of the [roadmap](../../ROADMAP.md#phase-2--live-dock-as-a-dessen-app): a page of keys on the reader that do something on the host.
 
 ## Why this spec?
