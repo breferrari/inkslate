@@ -13,7 +13,8 @@
 //!  text body Record the demo
 //! ```
 //!
-//! A macropad is version 4: `key` lines, and no `button`.
+//! A page with keys is version 4, and one with a picture version 5: `key`
+//! lines, and no `button`.
 //!
 //! Stacks take their children as a `Vec` here and on the screen: every other
 //! iterator, each length of array included, is one more copy of `extend`.
@@ -24,14 +25,15 @@ use alloc::vec::Vec;
 use xpui::prelude::*;
 use xpui::{
     Alignment, AnyView, Canvas, Description, Divider, Edges, Font, HStack, INFINITY, Ink, NATURAL,
-    Paint, Pen, Rect, SegmentDigits, Shape, Size, Spacer, TextAlignment, VStack,
+    Paint, Pen, Rect, Renderer, Shape, Size, Spacer, TextAlignment, VStack,
 };
 
+use crate::host;
 use crate::screen::Msg;
 
-/// The description versions this app reads: every page but a macropad, and a macropad.
-const VERSION: &str = "inkslate 3";
-const KEYS: &str = "inkslate 4";
+/// The first line of a description is this and its version: 3, 4 with keys, or
+/// 5 with a picture, which may have keys too.
+const FORMAT: &str = "inkslate ";
 
 /// The most squares one row holds.
 const MAX_SQUARES: u32 = 8;
@@ -77,7 +79,7 @@ struct Lines<'a> {
     /// How many cards and buttons have been read so far.
     cards: u8,
     buttons: u8,
-    /// It is a macropad: it has keys and no button.
+    /// Its version has keys and no button.
     keys: bool,
 }
 
@@ -110,10 +112,10 @@ impl<'a> Lines<'a> {
     }
 }
 
-/// Whether `text` describes a macropad.
+/// Whether `text` is of a version that has keys and no buttons.
 #[inline(never)]
 pub fn keys(text: &str) -> bool {
-    text.starts_with(KEYS)
+    matches!(text.as_bytes().get(FORMAT.len()), Some(b'4' | b'5'))
 }
 
 /// The first word of `said`, and what follows it.
@@ -159,37 +161,105 @@ pub fn plate(words: &str, pad: (i32, i32), shape: Shape) -> AnyView<'_, Msg> {
         .boxed()
 }
 
-/// One digit of a time.
-fn digit(value: u32) -> AnyView<'static, Msg> {
-    SegmentDigits::new(value).digit_width(DIGIT).boxed()
+/// What the app draws by itself. It is one type, for the toolkit's code for a canvas is
+/// copied for each.
+#[derive(Clone, Copy)]
+enum Drawing {
+    /// A time in large digits, with two dots between hours and minutes.
+    Time { hours: u32, minutes: u32 },
+    /// Squares, the first `done` of `total` filled.
+    Squares { done: i32, total: i32 },
+    /// The host's picture of the whole panel.
+    Whole,
+    /// The page's picture with this identity. Nothing while the card has another.
+    Cover([u8; 4]),
 }
 
-/// Squares `pitch` apart, the first `done` filled: across for sessions, and
-/// down for the two dots between hours and minutes.
-fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<'static, Msg> {
-    Canvas::new(move |pen: &Pen, bounds: Rect| {
-        for at in 0..total {
-            let (right, below) = if down {
-                (0, (at + 1) * pitch)
-            } else {
-                (at * pitch, 0)
-            };
-            let square = Rect::new(bounds.x() + right, bounds.y() + below, side, side);
-            if at < done {
-                pen.fill(square, Shape::Rect, Ink::Black);
-            } else {
-                pen.stroke(square, Shape::Rect, 2, Ink::Black);
+/// Segments lit for 0 to 9: bit 0 the top, then clockwise, bit 6 the middle.
+const SEGMENTS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+/// The thickness of a digit's strokes, and the room between two digits.
+const THICK: i32 = DIGIT / 5;
+const DIGIT_GAP: i32 = 10;
+/// Where each segment starts in a digit, and whether it lies across.
+const STROKES: [(i32, i32, bool); 7] = [
+    (0, 0, true),
+    (DIGIT - THICK, 0, false),
+    (DIGIT - THICK, DIGIT, false),
+    (0, DIGIT * 2 - THICK, true),
+    (0, DIGIT, false),
+    (0, 0, false),
+    (0, DIGIT - THICK / 2, true),
+];
+
+impl Drawing {
+    #[inline(never)]
+    fn draw(self, pen: &Pen, bounds: Rect) {
+        let (x, y) = (bounds.x(), bounds.y());
+        let paint = |right, below, width, height, ink| {
+            let rect = Rect::new(x + right, y + below, width, height);
+            pen.fill(rect, Shape::Rect, ink);
+        };
+        let fill = |right, below, width, height| paint(right, below, width, height, Ink::Black);
+        match self {
+            Drawing::Time { hours, minutes } => {
+                let mut left = 0;
+                for (at, value) in [hours / 10, hours, minutes / 10, minutes]
+                    .into_iter()
+                    .enumerate()
+                {
+                    // An hour under 10 has one digit.
+                    if at == 0 && value == 0 {
+                        continue;
+                    }
+                    if at == 2 {
+                        for down in 1..3 {
+                            fill(left, down * (DIGIT * 2 / 3 - DOT / 2), DOT, DOT);
+                        }
+                        left += DOT + DIGIT_GAP;
+                    }
+                    let lit = SEGMENTS[(value % 10) as usize];
+                    for (bit, (right, below, across)) in STROKES.into_iter().enumerate() {
+                        if lit & (1 << bit) != 0 {
+                            let (width, height) = if across {
+                                (DIGIT, THICK)
+                            } else {
+                                (THICK, DIGIT)
+                            };
+                            fill(left + right, below, width, height);
+                        }
+                    }
+                    left += DIGIT + DIGIT_GAP;
+                }
+            }
+            Drawing::Squares { done, total } => {
+                for at in 0..total {
+                    let right = at * (SQUARE + SQUARE_GAP);
+                    fill(right, 0, SQUARE, SQUARE);
+                    if at >= done {
+                        paint(right + 2, 2, SQUARE - 4, SQUARE - 4, Ink::White);
+                    }
+                }
+            }
+            Drawing::Whole => host::draw(pen, true, bounds),
+            Drawing::Cover(id) => {
+                if host::has_cover(&id) {
+                    host::draw(pen, false, bounds);
+                }
             }
         }
-    })
-    .sized(move |_| {
-        if down {
-            Size::new(side, DIGIT * 2)
-        } else {
-            Size::new(total * pitch, side)
-        }
-    })
-    .boxed()
+    }
+
+    fn sized(self, width: i32, height: i32) -> AnyView<'static, Msg> {
+        Canvas::new(move |pen: &Pen, bounds: Rect| self.draw(pen, bounds))
+            .sized(move |_| Size::new(width, height))
+            .boxed()
+    }
+}
+
+/// The host's picture, as large as the panel.
+pub fn whole_picture() -> AnyView<'static, Msg> {
+    let panel = Renderer::screen_size();
+    Drawing::Whole.sized(panel.width, panel.height)
 }
 
 /// The button at `place`, from its line after the word `button`, or the key from its line
@@ -321,26 +391,15 @@ fn children<'a>(
             }
             "digits" => {
                 let (hours, minutes) = pair(said).ok_or(refused)?;
-                let mut row = HStack::new(10);
-                if hours >= 10 {
-                    row = row.push(digit(hours / 10));
-                }
-                row.extend(vec![
-                    digit(hours % 10),
-                    squares(2, 2, DOT, DIGIT * 2 / 3 - DOT / 2, true),
-                    digit(minutes / 10 % 10),
-                    digit(minutes % 10),
-                ])
-                .boxed()
+                let digits = if hours >= 10 { 4 } else { 3 };
+                let width = digits * (DIGIT + DIGIT_GAP) + DOT;
+                Drawing::Time { hours, minutes }.sized(width, DIGIT * 2)
             }
             "squares" => match pair(said) {
-                Some((done, total)) if total <= MAX_SQUARES => squares(
-                    done as i32,
-                    total as i32,
-                    SQUARE,
-                    SQUARE + SQUARE_GAP,
-                    false,
-                ),
+                Some((done, total)) if total <= MAX_SQUARES => {
+                    let (done, total) = (done as i32, total as i32);
+                    Drawing::Squares { done, total }.sized(total * (SQUARE + SQUARE_GAP), SQUARE)
+                }
                 _ => return Err(refused),
             },
             "pill" => match word(said) {
@@ -362,6 +421,12 @@ fn children<'a>(
                 let place = lines.buttons;
                 lines.buttons += 1;
                 button(said, place, buttons, key)
+            }
+            "picture" => {
+                let (side, id) = word(said);
+                let side = number(side).ok_or(refused)? as i32;
+                let id = id.as_bytes().try_into().map_err(|_| refused)?;
+                Drawing::Cover(id).sized(side, side)
             }
             "rule" => Divider::new().boxed(),
             "spacer" => Spacer::new().boxed(),
@@ -397,12 +462,24 @@ pub fn identity(text: &str) -> Option<(&str, &str)> {
 
 /// The button or key of `text` at `place`: its line from the action on.
 pub fn button_at(text: &str, place: u8) -> Option<&str> {
+    found(text, false, place)
+}
+
+/// The identity of the picture `text` names.
+pub fn cover(text: &str) -> Option<&str> {
+    found(text, true, 0)
+}
+
+/// The picture of `text`, or its button or key at `place`: its line from the
+/// third word on.
+#[inline(never)]
+fn found(text: &str, picture: bool, place: u8) -> Option<&str> {
     let mut lines = after_band(text);
     let mut left = place;
     while let Some(line) = lines.peek() {
         lines.step();
         let (kind, said) = word(line.trim_ascii_start());
-        if matches!(kind, "button" | "key") {
+        if (kind == "picture") == picture && matches!(kind, "button" | "key" | "picture") {
             if left == 0 {
                 return Some(word(said).1);
             }
@@ -442,7 +519,8 @@ fn face(key: &str) -> impl Iterator<Item = u8> {
 /// know in that version, or a second card.
 pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
     let mut lines = Lines::new(text);
-    if !matches!(lines.peek(), Some(VERSION | KEYS)) {
+    let version = lines.peek().and_then(|line| line.strip_prefix(FORMAT));
+    if !matches!(version.map(str::as_bytes), Some([b'3'..=b'5'])) {
         return Err(Refused::Version);
     }
     lines.step();

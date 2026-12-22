@@ -8,8 +8,9 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use xpui::{Pen, Rect};
 use xpui_dessen::http::Request;
-use xpui_dessen::{Error, files, system};
+use xpui_dessen::{Error, files, library, system};
 
 use crate::page::Trust;
 
@@ -173,13 +174,22 @@ impl Settings {
         }
     }
 
-    /// Saves the host's frame for this reader to `path` on the card.
+    /// Saves the host's picture for this reader to the card: the `whole` panel's,
+    /// or else the page's. The one from before stays unless it comes whole.
     ///
     /// # Errors
     ///
     /// As [`Request::save_to`] gives them.
-    pub fn frame(&self, path: &[u8]) -> Result<(), Error> {
-        self.save(b"/frame.bmp", path)
+    #[inline(never)]
+    pub fn picture(&self, whole: bool) -> Result<files::Path, Error> {
+        let path = picture_path(whole)?;
+        let what: &[u8] = if whole {
+            b"/frame.bmp"
+        } else {
+            b"/frame.bmp?cover"
+        };
+        self.save(what, &path)?;
+        Ok(path)
     }
 
     /// Saves the host's deck for this reader to the card. Unless it comes
@@ -239,6 +249,29 @@ pub fn one_bit(path: &[u8]) -> bool {
 #[inline(never)]
 pub fn kept() -> Option<String> {
     read_page(&files::cache("screen").ok()?, 0)
+}
+
+/// Draws a picture from the card in the middle of `bounds`.
+#[inline(never)]
+pub fn draw(pen: &Pen, whole: bool, bounds: Rect) {
+    if let Ok(path) = picture_path(whole) {
+        library::draw_image(pen, &path, bounds);
+    }
+}
+
+/// Whether the page's picture on the card is the one with this identity, which
+/// the file has at 6.
+#[inline(never)]
+pub fn has_cover(id: &[u8]) -> bool {
+    let mut held = [0u8; 4];
+    picture_path(false).is_ok_and(|path| system::dsn_fs_read_at(&path, 6, &mut held) == 4)
+        && held == id
+}
+
+/// Where a picture from the host is kept on the card.
+#[inline(never)]
+fn picture_path(whole: bool) -> Result<files::Path, Error> {
+    files::cache(if whole { "frame.bmp" } else { "cover.bmp" })
 }
 
 fn deck_path() -> Result<files::Path, Error> {

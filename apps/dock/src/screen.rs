@@ -7,8 +7,8 @@ mod problem;
 use alloc::vec;
 
 use xpui::prelude::*;
-use xpui::{Canvas, Key, Pen, Point, Rect, Renderer, SwipeDir, VStack};
-use xpui_dessen::{Error, files, library, system};
+use xpui::{Key, Point, SwipeDir, VStack};
+use xpui_dessen::system;
 
 use crate::describe::{self, Buttons};
 use crate::host::{self, Settings};
@@ -177,11 +177,6 @@ fn bit(place: u8) -> u32 {
     1u32.wrapping_shl(u32::from(place))
 }
 
-/// Where the host's picture is kept on the card.
-fn frame_path() -> Result<files::Path, Error> {
-    files::cache("frame.bmp")
-}
-
 impl Screen for Dock {
     type Message = Msg;
 
@@ -193,13 +188,7 @@ impl Screen for Dock {
             Shown::Picture => {
                 // In the middle of the panel, so the band covers the top of
                 // the picture and does not move it.
-                let picture = Canvas::new(|pen: &Pen, _: Rect| {
-                    if let Ok(path) = frame_path() {
-                        library::draw_image(pen, &path, Renderer::screen_bounds());
-                    }
-                })
-                .flexible()
-                .boxed();
+                let picture = describe::whole_picture();
                 if !self.away {
                     return picture;
                 }

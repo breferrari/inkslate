@@ -7,7 +7,7 @@ use xpui_dessen::{Error, system};
 use super::problem::{
     GRAY_PICTURE, NO_SETTINGS, NOT_REACHED, NOT_READ, TOKEN_REFUSED, UPDATE_NEEDED,
 };
-use super::{Dock, Focus, Request, Shown, bit, frame_path};
+use super::{Dock, Focus, Request, Shown, bit};
 use crate::describe::{self, Buttons, Refused};
 use crate::host::{self, Answer};
 use crate::page::{Page, Trust};
@@ -70,7 +70,7 @@ impl Dock {
         self.shown = match answer {
             Ok(Answer::Screen(text)) => return Some(text),
             Ok(Answer::NoScreen) => {
-                let saved = frame_path().and_then(|path| settings.frame(&path).map(|()| path));
+                let saved = settings.picture(true);
                 match saved {
                     Ok(path) if host::one_bit(&path) => Shown::Picture,
                     Ok(_) => Shown::Problem(GRAY_PICTURE),
@@ -121,6 +121,12 @@ impl Dock {
         }
         self.shown = match describe::read(&page.text, Buttons::default()).map(|_| ()) {
             Ok(()) => {
+                if let Some(settings) = &self.settings
+                    && page.trust != Trust::Failed
+                    && describe::cover(&page.text).is_some_and(|id| !host::has_cover(id.as_bytes()))
+                {
+                    let _ = settings.picture(false);
+                }
                 if page.trust != Trust::Failed && (unkept || page.text != self.page.text) {
                     page.keep();
                 }
