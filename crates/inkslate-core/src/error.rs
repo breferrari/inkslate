@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::DeviceId;
+use crate::{ActionName, DeviceId};
 
 /// Result alias for every fallible operation in this crate.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -42,6 +42,12 @@ pub enum Error {
     InvalidSecret,
     /// An approval breaks a limit, or is not in a state that allows the change.
     InvalidApproval(String),
+    /// An action, or a state set for one, breaks a rule.
+    InvalidAction(String),
+    /// No action has this name.
+    UnknownAction(ActionName),
+    /// An action with this name is already there.
+    DuplicateAction(ActionName),
     /// A device does not fit its profile, or the registry breaks a rule.
     InvalidDevice {
         /// The device's id.
@@ -99,6 +105,9 @@ impl fmt::Display for Error {
             Self::InvalidToken => write!(f, "pull token is too short or has invalid characters"),
             Self::InvalidSecret => write!(f, "action secret is not 64 lowercase hex digits"),
             Self::InvalidApproval(reason) => write!(f, "approval refused: {reason}"),
+            Self::InvalidAction(reason) => write!(f, "action refused: {reason}"),
+            Self::UnknownAction(name) => write!(f, "no action is named {name}"),
+            Self::DuplicateAction(name) => write!(f, "an action is already named {name}"),
             Self::InvalidDevice { id, reason } => write!(f, "device {id} is invalid: {reason}"),
             Self::UnknownDevice(id) => write!(f, "unknown device {id}"),
             Self::DuplicateDevice(id) => write!(f, "device {id} is already registered"),

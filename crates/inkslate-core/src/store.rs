@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::lock::{self, DataLock};
-use crate::{DeviceId, Error, FrameMeta, PullOutcome, PullRecord, Result};
+use crate::{ActionStates, DeviceId, Error, FrameMeta, PullOutcome, PullRecord, Result};
 
 const ENV_OVERRIDE: &str = "INKSLATE_DATA_DIR";
 const APP_DIR: &str = "inkslate";
@@ -59,6 +59,69 @@ impl DataDir {
     /// [`Error::Io`] when the lock file cannot be opened or locked.
     pub fn lock_devices(&self) -> Result<DataLock> {
         lock::acquire(&self.root.join("devices.lock"))
+    }
+
+    /// The file that holds the operator's actions and their commands.
+    #[must_use]
+    pub fn actions_file(&self) -> PathBuf {
+        self.root.join("actions.json")
+    }
+
+    /// Holds the actions file, for a change that reads it and writes it back.
+    /// Take it before [`DataDir::lock_slot`] when both are needed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the lock file cannot be opened or locked.
+    pub fn lock_actions(&self) -> Result<DataLock> {
+        lock::acquire(&self.root.join("actions.lock"))
+    }
+
+    /// What is known of each action.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] or [`Error::Parse`] when the file exists but cannot be read.
+    pub fn action_states(&self) -> Result<ActionStates> {
+        Ok(read_json(&self.states_file())?.unwrap_or_default())
+    }
+
+    /// Changes what is known of the actions, held against every other change
+    /// until it is stored. Nothing is stored when `change` fails.
+    ///
+    /// A caller that also needs a reader's slot takes the slot first, and
+    /// `change` must take no lock.
+    ///
+    /// # Errors
+    ///
+    /// The errors of `change`, and [`Error::Io`] or [`Error::Parse`] when the
+    /// file cannot be read or written.
+    pub fn change_action_states<T, E: From<Error>>(
+        &self,
+        change: impl FnOnce(&mut ActionStates) -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E> {
+        let _lock = lock::acquire(&self.root.join("action-states.lock"))?;
+        let mut states = self.action_states()?;
+        let changed = change(&mut states)?;
+        write_json(&self.states_file(), &states)?;
+        Ok(changed)
+    }
+
+    /// Sets a damaged record of the actions' states aside, so that nothing is
+    /// known of any. Returns the reason when it was damaged.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the file cannot be read or written.
+    pub fn mend_action_states(&self) -> Result<Option<Error>> {
+        let _lock = lock::acquire(&self.root.join("action-states.lock"))?;
+        match self.action_states() {
+            Err(damage @ Error::Parse { .. }) => {
+                write_json(&self.states_file(), &ActionStates::default())?;
+                Ok(Some(damage))
+            }
+            read => read.map(|_| None),
+        }
     }
 
     /// Holds a reader's slot, for a change to more than one of its files or
@@ -229,6 +292,10 @@ impl DataDir {
         }
     }
 
+    fn states_file(&self) -> PathBuf {
+        self.root.join("action-states.json")
+    }
+
     fn slot_file(&self, id: &DeviceId, name: &str) -> Result<PathBuf> {
         let plain = !name.is_empty()
             && !name.starts_with('.')
@@ -279,7 +346,7 @@ fn locate(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 }
 
 /// A file's bytes, or `None` when it does not exist.
-fn read(path: &Path) -> Result<Option<Vec<u8>>> {
+pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
@@ -432,6 +499,28 @@ mod tests {
             );
             assert!(data.read_slot_file(&id("desk"), name).is_err(), "{name}");
         }
+    }
+
+    #[test]
+    fn state_changes_are_whole() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = DataDir::at(temp.path());
+        let lamp = crate::ActionName::new("lamp").unwrap();
+        let on = Some(crate::KeyState::new("on").unwrap());
+        data.change_action_states(|states| states.set(&lamp, on.clone()))
+            .unwrap();
+        let refused: Result<()> = data.change_action_states(|states| {
+            states.set(&lamp, None)?;
+            Err(Error::NoDevices)
+        });
+        assert!(refused.is_err());
+        assert_eq!(data.action_states().unwrap().of(&lamp).state(), on);
+
+        assert!(data.mend_action_states().unwrap().is_none());
+        fs::write(temp.path().join("action-states.json"), "{").unwrap();
+        assert!(data.action_states().is_err());
+        assert!(data.mend_action_states().unwrap().is_some());
+        assert_eq!(data.action_states().unwrap(), ActionStates::default());
     }
 
     #[test]

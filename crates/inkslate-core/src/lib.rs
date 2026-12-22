@@ -4,6 +4,7 @@
 //! Sizes and panel details always come from a [`DeviceProfile`] and the
 //! [`Device`] registered against it. Nothing here assumes one reader model.
 
+mod action;
 mod approval;
 mod atomic;
 mod device;
@@ -20,6 +21,10 @@ mod secret;
 mod store;
 mod token;
 
+pub use action::{
+    Action, ActionCommand, ActionLabel, ActionName, ActionRecord, ActionRegistry, ActionStates,
+    Ended, KeyState, RunId, Taps,
+};
 pub use approval::{Approval, ApprovalState, DEFAULT_LIMIT_SECS, MAX_LIMIT_SECS, NewApproval};
 pub use device::{Device, DeviceRegistry, NewDevice, UNKNOWN_PANEL};
 pub use error::{Error, Result};
