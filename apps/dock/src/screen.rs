@@ -120,13 +120,12 @@ impl Screen for Dock {
                         library::draw_image(pen, &path, Renderer::screen_bounds());
                     }
                 })
+                .flexible()
                 .boxed();
                 if !self.away {
                     return picture;
                 }
-                return VStack::new(0)
-                    .extend(vec![self.band(APP), picture.flexible().boxed()])
-                    .boxed();
+                return VStack::new(0).extend(vec![self.band(APP), picture]).boxed();
             }
             Shown::Problem(problem) => (APP, problem::views(problem)),
             Shown::Page => {
