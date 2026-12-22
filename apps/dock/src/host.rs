@@ -132,16 +132,16 @@ impl Settings {
             }
         }
         let mut body = Vec::with_capacity(160);
-        for (name, value) in [
-            ("press", b"1".as_slice()),
-            ("page", page.as_bytes()),
-            ("action", action.as_bytes()),
-            ("count", &next),
+        for part in [
+            b"press 1\npage ",
+            page.as_bytes(),
+            b"\naction ",
+            action.as_bytes(),
+            b"\ncount ",
+            &next,
+            b"\n",
         ] {
-            body.extend_from_slice(name.as_bytes());
-            body.push(b' ');
-            body.extend_from_slice(value);
-            body.push(b'\n');
+            body.extend_from_slice(part);
         }
         let mac = sign(&self.key, &body);
         body.extend_from_slice(b"mac ");
