@@ -124,8 +124,8 @@ impl ActionStates {
         record.run = None;
         match ended {
             Ended::Well(Some(state)) if !state.is_reserved() => record.state = Some(state),
-            // The command named no state it may set. The one from before stays, but not one that says an earlier
-            // run went badly.
+            // The command named no state it may set. The one from before stays,
+            // but not one that says an earlier run went badly.
             Ended::Well(_) => {
                 record.state = record.state.take().filter(|state| !state.is_reserved());
             }

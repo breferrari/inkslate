@@ -402,8 +402,8 @@ impl Dock {
 
     /// What a reader's screen is now: its pending approval, or else its
     /// macropad, or else the description of the layout last set. The last two
-    /// are the first page when the reader has a deck. `None` when nothing is set, an image is, or the
-    /// description is of an earlier version.
+    /// are the first page when the reader has a deck. `None` when nothing is
+    /// set, an image is, or the description is of an earlier version.
     fn screen(&self, device: &Device) -> Result<Option<Screen>> {
         let now = self.now();
         if let Some(text) = self.waiting_page(device)? {
