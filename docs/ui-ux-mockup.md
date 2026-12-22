@@ -6,7 +6,7 @@ Agent-readable design specification for the inkslate dock. GitHub shows these PN
 
 Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md), [live dock spec](../specs/002-live-dock/spec.md), [one design spec](../specs/003-one-design/spec.md), [MVP frame layouts](frame-layouts-mvp.md).
 
-> **Status, 2026-12-22.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The owner then compared each layout awake and asleep on that reader and accepted all four. Agent Approvals is built on both sides by [spec 004](../specs/004-agent-approvals/spec.md), and the owner approved and rejected requests with it on an X4 Pro on 2026-12-21. Not built on either side: the cover, new-item marks, the transport buttons on Now Playing, and Macropad. Frame Deck is built on both sides in a plainer form, by [spec 005](../specs/005-frame-deck/spec.md), and has run in the emulator only. A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
+> **Status, 2026-12-22.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The owner then compared each layout awake and asleep on that reader and accepted all four. Agent Approvals is built on both sides by [spec 004](../specs/004-agent-approvals/spec.md), and the owner approved and rejected requests with it on an X4 Pro on 2026-12-21. Not built on either side: the cover, new-item marks, and the transport buttons on Now Playing. Macropad is built on both sides by [spec 006](../specs/006-macropad/spec.md), and has run in the emulator only. Frame Deck is built on both sides in a plainer form, by [spec 005](../specs/005-frame-deck/spec.md), and has run in the emulator only. A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
 
 <a id="two-faces"></a>
 
@@ -43,7 +43,7 @@ Rules for the sleep frame. It may stand for hours or days:
 - **It is dated.** The corner reads `as of Dec 21, 13:42`.
 - **It claims nothing is happening now.** Now Playing becomes `LAST PLAYED`. Agent Feed has no new-item marks. Command's feed list is headed `when it slept`.
 - **It has no controls.** A waiting approval becomes `WAITING`, with `Wake the reader to answer`.
-- **Macropad has nothing to say asleep,** so it sleeps to a picture.
+- **Macropad has nothing to say asleep,** so the sleep frame stays what it was before the keys were set.
 - **A picture is the one frame that is never wrong.** It is the default face for a long sleep.
 
 <a id="visual-previews"></a>
@@ -76,7 +76,7 @@ Left to right: Command, AI Art, Focus, Agent Feed, and Now Playing as `LAST PLAY
 <img src="mockup/previews/frame-deck.png" width="13.5%" alt="Frame deck in the dock app">
 </p>
 
-Left to right: Command, Focus, Agent Feed with its new-item marks, Now Playing with transport buttons, Agent Approvals, Macropad, and Frame Deck. Agent Approvals is built. The transport buttons and Macropad are later increments of [spec 002](../specs/002-live-dock/spec.md). Frame Deck is [spec 005](../specs/005-frame-deck/spec.md), built in a plainer form.
+Left to right: Command, Focus, Agent Feed with its new-item marks, Now Playing with transport buttons, Agent Approvals, Macropad, and Frame Deck. Agent Approvals is built. Macropad is built by [spec 006](../specs/006-macropad/spec.md). The transport buttons are a later increment of [spec 002](../specs/002-live-dock/spec.md). Frame Deck is [spec 005](../specs/005-frame-deck/spec.md), built in a plainer form.
 
 **Landscape**
 
@@ -152,7 +152,7 @@ As built, it differs from the capture in four ways. A request carries at most th
 
 Six tiles in a 2×3 grid on 480×800, or 3×2 in landscape. Each has a bold label. A tile that is on is solid ink, the clearest state an e-ink panel can show. A tile shows a word only when it has a state worth one: `ON`, `OFF`, `PASS`, `QUEUED`. A key that only fires shows none.
 
-A pressed tile reads `Sent...` inside a heavy inner outline until the host answers.
+A pressed tile reads `Sending...` until the host answers. A tile that takes two taps reads `Tap again` after the first. The keys are 160 px high, so a full grid ends above the bottom of a tall panel.
 
 Example desk page: `Focus 25m`, `Deploy Staging`, `CI Status`, `Desk Lamp`, `In Call, DND`, `Next Track`.
 

@@ -210,7 +210,9 @@ Phase 2 keeps picture rendering on the host and adds a described screen and two 
 
 **Phase 2A, Local Frame Deck.** Built, by [spec 005](../specs/005-frame-deck/spec.md) and [its contract](../specs/005-frame-deck/contracts/deck.md), and run in the emulator on 2026-12-22. A deck is one to eight described screens that follow the reader's own. The host keeps their payloads in `deck.json` in the frame slot, set whole with `inkslate deck set` or `dock_deck`. `GET /d/{device_id}/screen?deck` answers with every page at once, each filled to 1,024 bytes, so the app can save the answer to its card and read one page at a time. Each page carries its place, the date its content was set, and its own tag. While a deck is set, the reader's own screen carries `1/N` and a dated answer time. A reader without a deck is served what it was before. The deck never posts an action, and does not change the sleep frame.
 
-**Phase 2B, Declarative Macropad.** The host renders a grid of labeled, stateful keys and returns the action map for the active page. Touch readers use 2×3 or 3×4 targets. Button-only readers use a soft-key label row, and page keys change macropad pages. Agent Approvals is the flagship page. The same grid covers media transport, task triage, home or lab toggles, meeting quick replies, and habit check-ins.
+**Phase 2B, Declarative Macropad.** Built, by [spec 006](../specs/006-macropad/spec.md) and [its contract](../specs/006-macropad/contracts/macropad.md), and run in the emulator on 2026-12-22. An action is a name the operator gives to a label, a command, and one tap or two, with `inkslate action add`. Actions live in `actions.json`, which only its owner can read, and no MCP tool and no public route can change one or read its command. A macropad is one to six action names in a reader's slot, set with `inkslate macropad` or `dock_macropad`, and served as the reader's first page in place of the layout.
+
+A press of a key takes the action channel below. The host stores the press's counter and marks the action `RUNNING` before it starts the command, so nothing runs a command twice for one press, a restart included. It starts the program with its stored arguments, without a shell and with nothing from the press. It answers after 5 seconds at most, and stops the program after 10 minutes. The page's identity changes every 5 minutes, so a press that was held back on the network is refused after 10, and the app renews one that expired on a page it showed for long. One folder takes one running host, held by `serve.lock`.
 
 **Action channel.** Built, by [spec 004](../specs/004-agent-approvals/spec.md) and [its contract](../specs/004-agent-approvals/contracts/actions.md). `GET /d/{device_id}/frame.bmp` and `/screen` stay read-only. A press goes to `POST /d/{device_id}/action`, behind the same pull token. Its body names the page the button was on, the button's action, and a counter one higher than the page's. The reader signs it with HMAC-SHA256 under its `action_secret`, which is made on the operator CLI, lives on the card and in the host's devices file, and never travels. The host checks the token, the body's shape, the signature, the page, the counter, the time limit, and the action, in that order. A wrong signature or an action the page does not offer is `403`. A page that is no longer the reader's, or a counter that is not the next one, is `409` with the current page. The counter is kept on the host and travels in the signed page, so a reader that was reset needs no repair.
 
@@ -302,11 +304,11 @@ Until the Phase 2 `dessen` dock app exists, Phase 0–1 frames appear as the sle
 
 | Profile inputs | Action |
 | --- | --- |
-| Page or side keys | Previous / next page of the local deck; previous / next macropad page |
+| Up, Down, and side keys | Previous / next page of the local deck |
+| Left, Right, and Confirm on a macropad | Move between its keys, and press one |
 | Documented escape key or long-press | Return to reader |
 | Frontlight control, if `has_frontlight` | Toggle frontlight |
-| Touch, if present | Tap targets on the active macropad or approval page; buttons remain sufficient |
-| Physical keys on a macropad page | Soft-key labels map the visible keys to the declared `action_id` values |
+| Touch, if present | Tap targets on the macropad or approval page; buttons remain sufficient |
 
 X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns to the reader; double-click Power toggles the frontlight; short Home tap is ignored. Button-only boards such as X4, X4C, and Waveshare 3.97 use their physical keys and omit touch and frontlight actions they do not have.
 

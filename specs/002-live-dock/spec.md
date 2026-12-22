@@ -78,6 +78,8 @@ An agent asks for a decision. The reader shows the question with Approve, Diff, 
 
 ### User Story 4 — The owner uses a macropad page (Priority: P2)
 
+*Built by [spec 006](../006-macropad/spec.md), which is the record of what it does. It has one page of keys, moves between them with Left and Right, and turns the deck with Up and Down.*
+
 The owner opens a page of six keys, such as focus timer, deploy, lamp, and next track. Each key shows its current state. A press changes that state.
 
 **Why this priority**: It generalizes the approval page into a reusable grid, after the channel is proven.

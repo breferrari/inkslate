@@ -72,7 +72,7 @@ A page's signed text begins `inkslate 3` and a press's begins `press 1`, so neit
 | `200` | The press was accepted and recorded | The page as it now is, as the screen route would serve it |
 | `401` | No token, or a wrong one, or an unknown reader, or a reader with no action secret | Empty |
 | `403` | The signature is wrong, the body is malformed, or the page does not offer the action | Empty |
-| `409` | The page is not the reader's active page, the counter is not higher than the last accepted, or the approval is no longer pending | The page as it now is, or empty when the reader has no description to show |
+| `409` | The page is not the reader's active page, the counter is not exactly one more than the last accepted, or the approval is no longer pending | The page as it now is, or empty when the reader has no description to show |
 | `413` | The body is over 512 bytes | Empty |
 | `429` | Too many requests | Empty |
 
