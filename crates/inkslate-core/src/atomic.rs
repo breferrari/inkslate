@@ -5,7 +5,7 @@ use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::{Error, Result};
+use crate::{Error, Result, folder};
 
 /// Who may read a written file.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -25,10 +25,11 @@ const ABANDONED: Duration = Duration::from_secs(600);
 static NEXT_STAGING: AtomicU64 = AtomicU64::new(0);
 
 /// Replaces `path` with `bytes` so a reader never sees a partial file, however
-/// many writers there are.
+/// many writers there are, and so that a power cut after it does not bring the
+/// old file back.
 pub(crate) fn write(path: &Path, bytes: &[u8], access: Access) -> Result<()> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        folder::create(parent)?;
     }
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     sweep(path, &format!("{}.", name.to_string_lossy()));
@@ -42,7 +43,7 @@ pub(crate) fn write(path: &Path, bytes: &[u8], access: Access) -> Result<()> {
     if written.is_err() {
         let _ = fs::remove_file(&staging);
     }
-    written
+    written.and_then(|()| folder::sync_above(path))
 }
 
 /// Deletes the staging files that writers of `path` left when they were

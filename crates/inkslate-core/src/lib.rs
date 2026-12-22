@@ -9,6 +9,7 @@ mod approval;
 mod atomic;
 mod device;
 mod error;
+mod folder;
 mod frame;
 mod gray;
 mod hex;

@@ -1,8 +1,8 @@
-use std::fs::{self, File, TryLockError};
+use std::fs::{File, TryLockError};
 use std::io::ErrorKind;
 use std::path::Path;
 
-use crate::{Error, Result};
+use crate::{Error, Result, folder};
 
 /// A hold on part of the data directory, against every thread and process
 /// that asks for the same one. Dropping it lets go.
@@ -33,7 +33,7 @@ pub(crate) fn try_acquire(path: &Path) -> Result<Option<DataLock>> {
 
 fn open(path: &Path) -> Result<File> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        folder::create(parent)?;
     }
     File::options()
         .write(true)
@@ -88,6 +88,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn another_users_file_locks() {
+        use std::fs;
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.lock");
