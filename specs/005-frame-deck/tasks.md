@@ -1,7 +1,7 @@
 # Tasks: Local Frame Deck
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/deck.md](./contracts/deck.md)  
-**Status**: The owner approved the spec and the plan on 2026-12-22.
+**Status**: The owner approved the spec and the plan on 2026-12-22. The host side, B1 to B4, is built. B0 and the app are open.
 
 Task ids continue from [spec 004](../004-agent-approvals/tasks.md), whose last is T165. `[P]` marks a task that touches other files than its neighbours and can run beside them. `[US1]` to `[US4]` name the user story a task serves.
 
@@ -46,7 +46,7 @@ Throwaway work on a copy of the app, outside this repository. Its results go int
 
 - [x] T175 [US1] In `crates/inkslate-server/src/pull.rs`, answer `GET /d/{device_id}/screen?deck` by the contract: pages of exactly 1,024 bytes, each with its place, its date, and its tag, or `none`. Tests for each row of the contract's table, `HEAD`, another query, and a pending approval (FR-005)
 - [x] T176 [US2] While a deck is set, serve the first page with its place and a dated time, tagged. An approval keeps its own form. Tests for both (FR-011, FR-012)
-- [ ] T177 Test that a reader without a deck, before one is set and after it is cleared, is served the bytes of the stored description, the bare time, and the tag, and nothing else. Compare every route's answers between a host built before this spec and this one, over one data directory
+- [x] T177 Test that a reader without a deck, before one is set and after it is cleared, is served the bytes of the stored description, the bare time, and the tag, and nothing else. Compare every route's answers between a host built before this spec and this one, over one data directory. Six states of one directory, 216 requests of the pull listener, none differed.
 
 **Checkpoint:** `curl` against `inkslate serve` shows a deck of four pages.
 
@@ -64,7 +64,7 @@ Throwaway work on a copy of the app, outside this repository. Its results go int
 
 ## B4 — The app of today against a host with a deck
 
-- [ ] T179 Run the app as it is, on real firmware in the emulator, against a host with a deck: it draws its screen, and an approval is answered (NFR-004, SC-008)
+- [x] T179 Run the app as it is, on real firmware in the emulator, against a host with a deck: it draws its screen, and an approval is answered (NFR-004, SC-008). Run on X4 Pro firmware on 2026-12-22: `PLAYING 1/4` with a dated corner, an approval pressed and read back on the host, and the first page again on the next tap.
 
 ---
 
