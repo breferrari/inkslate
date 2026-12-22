@@ -1,0 +1,20 @@
+inkslate 5
+band NOW PLAYING
+page 9f2c41d07a3be518
+count 41
+h 16
+ picture 200 q3Zk
+ v 16
+  v 6
+   text small Apple Music
+   text bold Night Ferry
+   text body Harbor Line
+   text small Low Tide
+  pill line PLAYING
+spacer
+h 12
+ key line prev 1 - Prev
+ key line toggle 1 - Play / Pause
+ key line next 1 - Next
+now 13:42
+tag 18f214ee518a045c1aaf0080047471763b34bf039040852c297863bdab3dd1af

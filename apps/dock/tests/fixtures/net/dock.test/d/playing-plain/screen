@@ -1,0 +1,14 @@
+inkslate 5
+band NOW PLAYING
+h 0
+ spacer
+ picture 448 q3Zk
+ spacer
+v 6
+ text small Apple Music
+ text bold Night Ferry
+ text body Harbor Line
+ text small Low Tide
+pill line PLAYING
+now 13:42
+tag 5b94a79016349dac0e18ad0df20a8f8547c28d230a797c8397d14c04237c53ed

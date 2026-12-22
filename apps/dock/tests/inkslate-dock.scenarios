@@ -166,3 +166,20 @@ walk macropad-in-deck-tap sizes=480x800 board=touch fs=fixtures/storage/macropad
 # A key is of version 4 only, and a button of version 3 only.
 walk macropad-old sizes=480x800 fs=fixtures/storage/macropad-old net=fixtures/net expect="Screen Not Read" :
 walk macropad-button sizes=480x800 fs=fixtures/storage/macropad-button net=fixtures/net expect="Screen Not Read" :
+
+# Now Playing: the cover, the track, and up to three keys.
+walk playing sizes=480x800 fs=fixtures/storage/playing net=fixtures/net expect="Night Ferry" :
+walk playing-wide sizes=800x480 fs=fixtures/storage/playing-wide net=fixtures/net expect="Night Ferry" :
+walk playing-plain sizes=480x800 fs=fixtures/storage/playing-plain net=fixtures/net expect="Night Ferry" : c
+walk playing-longest sizes=480x800 fs=fixtures/storage/playing-longest net=fixtures/net expect="PLAYING 1/2" : t240,560 t240,560
+# A press shows the host's answer, and the cover stays.
+walk playing-paused sizes=480x800 board=touch fs=fixtures/storage/playing net=fixtures/net expect="PAUSED" : @"Play / Pause"
+walk playing-paused-keys sizes=480x800 board=buttons fs=fixtures/storage/playing net=fixtures/net expect="PAUSED" : n c
+# The host gives no cover: the one on the card is drawn if it is this page's. The keys work without one.
+walk playing-kept sizes=480x800 fs=fixtures/storage/playing-kept net=fixtures/net expect="Night Ferry" :
+walk playing-other sizes=480x800 fs=fixtures/storage/playing-other net=fixtures/net expect="Night Ferry" :
+walk playing-refused sizes=480x800 board=touch fs=fixtures/storage/playing-refused net=fixtures/net expect="PAUSED" : @"Play / Pause"
+# The next track, while the host still gives the last one's cover: none is drawn.
+walk playing-late sizes=480x800 board=touch fs=fixtures/storage/playing-late net=fixtures/net expect="Glass Weather" : @"Next"
+# A page that fails its check.
+walk playing-forged sizes=480x800 fs=fixtures/storage/playing-forged net=fixtures/net expect="Not verified" :
