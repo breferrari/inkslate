@@ -354,7 +354,8 @@ pub(crate) struct SetLayoutArgs {
     /// The layout to show.
     #[arg(value_enum)]
     pub(crate) layout: LayoutArg,
-    /// A JSON file with the layout's payload, or - for standard input.
+    /// A JSON file with the layout's payload, or - for standard input. In media's,
+    /// `keys` names one to three actions to show as keys in the dock app.
     #[arg(long, value_name = "FILE")]
     pub(crate) payload: PathBuf,
     #[command(flatten)]
