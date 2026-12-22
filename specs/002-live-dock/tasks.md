@@ -85,8 +85,8 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 - [x] T074 [US1] Install the app on the X4 Pro. With the host running and Funnel on, open it for each of the four layouts and photograph each screen. Record in `spec.md`, under "Hardware findings", how each reads and whether bold draws
 - [ ] T075 [US1] Time five taps from tap to drawn screen on home Wi-Fi and record the times against the plan's 2-second goal
-- [ ] T076 [US1] Turn Funnel off and open the app: the kept screen appears. Set an image on the host, turn Funnel on, and tap: the frame appears
-- [ ] T077 [P] [US1] Run the app in the emulator with keys only and confirm Confirm on the focused button refreshes
+- [ ] T076 [US1] Turn Funnel off and open the app: the kept screen appears. Set an image on the host, turn Funnel on, and tap: the frame appears. In the emulator on 2026-12-22, on the X4 Pro firmware, with the host stopped and started in place of Funnel: the kept screen came up and said `Kept screen`, and a tap after the host was back drew the 1-bit picture. Not yet run on a reader
+- [x] T077 [P] [US1] Run the app in the emulator with keys only and confirm Confirm on the focused button refreshes. The page has no refresh button now: on the X3 firmware on 2026-12-22, Confirm on a layout asked the host again and drew the new one
 
 **Checkpoint:** The plan's "Assumed" list is empty or each item has a recorded answer.
 
@@ -94,9 +94,9 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 ## S6 — Closing
 
-- [ ] T078 [P] Update `docs/architecture.md` with the screen route and the description file, and link the contract
-- [ ] T079 [P] Update `README.md`, `ROADMAP.md`, and `docs/hardware-and-firmware.md` where this increment made them stale
-- [ ] T080 Add a setup section for the app to `README.md` or `docs/`: building it, the files on the card, and the `dock` settings file, with a placeholder token
+- [x] T078 [P] Update `docs/architecture.md` with the screen route and the description file, and link the contract. Done: "Described screens" in that file
+- [x] T079 [P] Update `README.md`, `ROADMAP.md`, and `docs/hardware-and-firmware.md` where this increment made them stale. Done with the later increments
+- [x] T080 Add a setup section for the app to `README.md` or `docs/`: building it, the files on the card, and the `dock` settings file, with a placeholder token. Done: `apps/dock/README.md` has the settings, the tools, and the install
 - [ ] T081 Ask the owner whether to archive the `inkslate-dock` spike repository now that `apps/dock/` exists. Do not archive it without the answer
 
 ## Dependencies
@@ -111,4 +111,4 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 Signed actions, approvals, macropad pages, the local deck, interval refresh, staying awake, pictures inside a described screen, and a host-set frontlight. Each needs its own plan.
 
-How the screens look, the band that answers a tap, and the sleep frame in the same design are in [`003-one-design`](../003-one-design/spec.md), which is planned and built in part. Its reader check on 2026-12-21 answered some of T075 to T077: a tap took three to four seconds from tap to answer, read from a video and not timed tap by tap, which is over the plan's 2-second goal (T075); with the host stopped the app kept its screen and said so (the first half of T076). The image half of T076, and T077, are open.
+How the screens look, the band that answers a tap, and the sleep frame in the same design are in [`003-one-design`](../003-one-design/spec.md), which is planned and built in part. Its reader check on 2026-12-21 answered some of T075 to T077: a tap took three to four seconds from tap to answer, read from a video and not timed tap by tap, which is over the plan's 2-second goal (T075); with the host stopped the app kept its screen and said so (the first half of T076). The image half of T076 has run in the emulator only.
