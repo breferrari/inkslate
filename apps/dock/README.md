@@ -54,7 +54,7 @@ Three things are needed, none of them in this repository.
 |---|---|---|
 | `dsn`, the [Dessen CLI](https://github.com/Free-Ink/dessen-cli) | Building, checking, and testing the app | Its [install script](https://github.com/Free-Ink/dessen-cli#install), or `cargo binstall --git https://github.com/Free-Ink/dessen-cli dessen-cli`, on Linux and macOS |
 | [eink-qemu](https://github.com/serialx/eink-qemu) | Running the app on a reader's real firmware, without a reader | Its release archives: the command-line tool, and one emulator per chip |
-| A CrossPoint firmware with dessen | The emulator, and a reader | Built from the [`feat/dessen-apps`](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) branch. No stable release has dessen yet |
+| A CrossPoint firmware with dessen | The emulator, and a reader | The CI of the [`feat/dessen-apps`](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) branch. No stable release has dessen yet |
 
 The Rust toolchain and its RV32IM target are pinned by `rust-toolchain.toml`, so `rustup` installs them on the first build.
 
@@ -72,7 +72,13 @@ The `dsn.exe` it builds needs that OpenSSL's `bin` folder, and an SDL3 library, 
 
 ### The emulator
 
-Download the eink-qemu release archives for your system and unpack them into one folder: `eink-qemu-cli`, `eink-qemu-xtensa-softmmu` for the ESP32-S3 readers (X4 Pro, Picco), and `eink-qemu-riscv32-softmmu` for the ESP32-C3 ones (X3, X4). Then tell `dsn` where it is, once:
+On macOS (Apple silicon), the desktop app is enough: copy `eink-qemu.app` from the release's `.dmg` into `/Applications`. It holds both emulators and the command-line tool, and `dsn` finds it there. To call `eink-qemu` yourself, put it on your `PATH`:
+
+```bash
+ln -s /Applications/eink-qemu.app/Contents/MacOS/eink-qemu ~/.local/bin/
+```
+
+Elsewhere, or without the desktop app, download the release archives for your system and unpack them into one folder: `eink-qemu-cli`, `eink-qemu-xtensa-softmmu` for the ESP32-S3 readers (X4 Pro, Picco), and `eink-qemu-riscv32-softmmu` for the ESP32-C3 ones (X3, X4). Then tell `dsn` where it is, once:
 
 ```bash
 dsn config set --global emulator <folder>/bin/eink-qemu
@@ -80,16 +86,15 @@ dsn config set --global emulator <folder>/bin/eink-qemu
 
 ### The firmware
 
-The emulator takes a firmware build folder holding `firmware.bin`, `bootloader.bin`, and `partitions.bin`. That is what PlatformIO leaves in `.pio/build/<env>/`:
+The CI of the [firmware's pull request](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) builds one for each board, so there is nothing to compile. Take a run that passed, and tell `dsn` where the file is:
 
 ```bash
-git clone --recurse-submodules -b feat/dessen-apps https://github.com/crosspoint-reader/crosspoint-reader
-cd crosspoint-reader
-pio run -e x4pro
-dsn config set --global firmware.x4pro <path>/.pio/build/x4pro
+gh run list -R crosspoint-reader/crosspoint-reader --branch feat/dessen-apps --workflow ci.yml
+gh run download <run> -R crosspoint-reader/crosspoint-reader -n firmware-x4pro.bin -D <folder>/x4pro
+dsn config set --global firmware.x4pro <folder>/x4pro/firmware.bin
 ```
 
-That build was not finished on Windows for this project: the folder used here came from the runtime's maintainer. Keep firmware builds out of git.
+`firmware.bin` is the X3 and X4 build, and `firmware-picco.bin` the Picco's. GitHub deletes these files after 90 days. `dsn` also takes a PlatformIO build folder, `.pio/build/<env>/`. Keep firmware builds out of git. `dsn doctor` lists what it found.
 
 ## Run it without a reader
 
@@ -113,7 +118,7 @@ dsn build
 mkdir -p stage && cp -r build/plugin/inkslate-dock stage/
 printf 'http://10.0.2.2:8788/d/<device_id>\n<pull_token>\n<action_secret>\n' > stage/inkslate-dock/dock
 inkslate serve &
-eink-qemu run <firmware folder> --machine x4pro --wifi --out out \
+eink-qemu run <firmware> --machine x4pro --wifi --out out \
   --put stage/inkslate-dock=/plugins --put build/emulator/card/.crosspoint=/ \
   ready wait-quiet:4 shot:page touch:232,770 wait-quiet:3 touch:232,770 wait-quiet:6 shot:answer
 ```
