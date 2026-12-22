@@ -13,7 +13,10 @@ use axum::http::{Method, Request, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use http_body_util::BodyExt;
-use inkslate_core::{DeviceId, DeviceRegistry, ProfileRegistry};
+use inkslate_core::{
+    Action, ActionCommand, ActionLabel, ActionName, ActionRegistry, DeviceId, DeviceRegistry,
+    ProfileRegistry, Taps,
+};
 use inkslate_server::{McpConfig, mcp_router, pull_router};
 use serde_json::{Value, json};
 
@@ -153,7 +156,7 @@ async fn stateless_era() {
         .post(&list, &[version, ("mcp-method", "tools/list")])
         .await;
     assert_eq!(body["result"]["resultType"], "complete");
-    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 9);
+    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 10);
     assert!(body["result"]["ttlMs"].is_u64());
 
     let call = stateless(
@@ -373,6 +376,7 @@ async fn tool_list_is_fixed() {
             "dock_set_image",
             "dock_playlist",
             "dock_deck",
+            "dock_macropad",
             "dock_status",
             "dock_list_devices",
             "dock_ask",
@@ -770,4 +774,136 @@ async fn answers_belong_to_their_asker() {
     let status = host.tool_ok("dock_status", json!({})).await;
     assert_eq!(status["approval_pending"], true);
     assert!(status.get("approval").is_none(), "{status}");
+}
+
+/// Text that is only in the commands of [`Host::add_actions`].
+const COMMAND_TEXT: [&str; 2] = ["inkslate-secret-program", "hunter2"];
+
+impl Host {
+    /// Adds `lamp`, with a command, and `note`, without one. Returns the bytes
+    /// of the file that holds them.
+    fn add_actions(&self) -> Vec<u8> {
+        let mut registry = ActionRegistry::default();
+        let command = ActionCommand::new(COMMAND_TEXT.map(str::to_owned).into()).unwrap();
+        for (name, command) in [("lamp", Some(command)), ("note", None)] {
+            let action = Action {
+                name: ActionName::new(name).unwrap(),
+                label: ActionLabel::new("Desk Lamp").unwrap(),
+                taps: Taps::One,
+                command,
+            };
+            registry.add(action).unwrap();
+        }
+        registry.save(&self.data.actions_file()).unwrap();
+        fs::read(self.data.actions_file()).unwrap()
+    }
+}
+
+#[tokio::test]
+async fn macropad_set_read_and_cleared() {
+    let host = host();
+    host.enable_actions("desk");
+    host.add_actions();
+    let set = json!({ "keys": ["note", "lamp"], "states": { "lamp": "on" } });
+    let set = host.tool_ok("dock_macropad", set).await;
+    let lamp = json!({
+        "name": "lamp", "label": "Desk Lamp", "taps": 1, "state": "ON",
+        "last_press": null, "has_command": true
+    });
+    assert_eq!(set["device_id"], "desk");
+    assert_eq!(set["keys"], json!(["note", "lamp"]));
+    assert_eq!(set["actions"][0], lamp);
+    assert_eq!(set["actions"][1]["has_command"], false);
+    assert_eq!(host.tool_ok("dock_macropad", json!({})).await, set);
+
+    for bad in [
+        json!({ "keys": ["note", "nope"] }),
+        json!({ "keys": ["note", "note"] }),
+        json!({ "keys": ["note"], "states": { "nope": "ON" } }),
+        json!({ "keys": ["note"], "states": { "lamp": "RUNNING" } }),
+        json!({ "keys": ["note"], "states": { "lamp": "two words" } }),
+        json!({ "keys": ["note"], "device_id": "shelf" }),
+        json!({ "key": ["note"] }),
+    ] {
+        host.tool_error("dock_macropad", bad).await;
+    }
+    assert_eq!(host.tool_ok("dock_macropad", json!({})).await, set);
+
+    let quiet = json!({ "states": { "lamp": "" } });
+    let quiet = host.tool_ok("dock_macropad", quiet).await;
+    assert_eq!(quiet["keys"], set["keys"]);
+    assert!(quiet["actions"][0]["state"].is_null());
+    let cleared = host.tool_ok("dock_macropad", json!({ "keys": [] })).await;
+    assert_eq!(cleared["keys"], json!([]));
+    assert_eq!(cleared["actions"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn no_tool_reaches_a_command() {
+    let host = host();
+    host.enable_actions("desk");
+    let file = host.add_actions();
+    let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let (_, listed) = host.post(&list, &[]).await;
+    let mut seen = listed.to_string();
+    let actions = host.data.actions_file();
+    let actions = actions.to_str().unwrap();
+
+    let calls = [
+        ("dock_set_layout", focus()),
+        ("dock_set_image", json!({ "file_path": "art.png" })),
+        (
+            "dock_playlist",
+            json!({ "action": "set", "interval_seconds": 60, "entries": [focus()] }),
+        ),
+        ("dock_deck", json!({ "pages": [focus()] })),
+        (
+            "dock_macropad",
+            json!({ "keys": ["lamp"], "states": { "lamp": "ON" } }),
+        ),
+        ("dock_status", json!({})),
+        ("dock_list_devices", json!({})),
+        ("dock_ask", json!({ "asker": "bot", "question": "Ship?" })),
+        ("dock_answer", json!({ "id": "x" })),
+        ("dock_withdraw", json!({ "id": "x" })),
+    ];
+    let names: Vec<&str> = calls.iter().map(|(name, _)| *name).collect();
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    assert!(tools.iter().all(|tool| {
+        let name = tool["name"].as_str().unwrap();
+        names.contains(&name)
+    }));
+    assert_eq!(names.len(), tools.len());
+
+    for (tool, arguments) in calls {
+        seen.push_str(&host.tool(tool, arguments.clone()).await.to_string());
+        for field in ["command", "program", "actions", "label", "taps", "env"] {
+            let mut more = arguments.clone();
+            more[field] = json!(["sh", "-c", "true"]);
+            let refused = host.tool_error(tool, more).await;
+            assert!(
+                refused.starts_with("invalid arguments"),
+                "{tool} {field}: {refused}"
+            );
+        }
+    }
+    for tool in ["dock_set_image", "dock_playlist"] {
+        for path in [actions, "../actions.json"] {
+            let image = json!({ "layout": "image", "file_path": path });
+            let arguments = match tool {
+                "dock_set_image" => json!({ "file_path": path }),
+                _ => json!({ "action": "set", "interval_seconds": 60, "entries": [image] }),
+            };
+            seen.push_str(&host.tool_error(tool, arguments).await);
+        }
+    }
+    fs::write(actions, [&file[..], b"hunter2"].concat()).unwrap();
+    seen.push_str(&host.tool_error("dock_macropad", json!({})).await);
+
+    fs::write(actions, &file).unwrap();
+    seen.push_str(&host.tool_ok("dock_macropad", json!({})).await.to_string());
+    for text in COMMAND_TEXT {
+        assert!(!seen.contains(text), "{text}");
+    }
+    assert_eq!(fs::read(actions).unwrap(), file);
 }

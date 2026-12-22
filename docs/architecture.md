@@ -107,7 +107,7 @@ flowchart TB
 | Dither pipeline | Turn a photo the way its Exif data says, resize, grayscale, dither with `Device.gray_levels` or the `panel_variant` perceptual table, encode a 2-bit BMP with native levels `0/85/170/255`, rotate only when orientation differs from `sleep_screen_size` |
 | Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
 | CLI | Local and tailnet operator commands, including CLI-only device and token management |
-| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_deck`, `dock_status`, `dock_list_devices`, and for approvals `dock_ask`, `dock_answer`, and `dock_withdraw` |
+| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_deck`, `dock_macropad`, `dock_status`, `dock_list_devices`, and for approvals `dock_ask`, `dock_answer`, and `dock_withdraw` |
 | Funnel endpoint | Token-gated GET of one device’s latest frame and its description, and one signed POST for a button press |
 | SD plugin | Phase 0–1 device-side fetch at `sleep.enter` |
 | `dessen` dock app | Phase 2 `/plugins/` `.bin`: Wi-Fi, HTTPS frame download, draw, input, return to reader |

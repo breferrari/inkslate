@@ -1,5 +1,6 @@
 //! Operator CLI for inkslate.
 
+mod action;
 mod cli;
 mod device;
 mod dock;
@@ -34,6 +35,8 @@ fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
         Command::SetChart { device } => dock::set_chart(device.as_ref(), out),
         Command::Playlist(command) => dock::playlist(&command, out),
         Command::Deck(command) => dock::deck(&command, out),
+        Command::Action(command) => action::run(command, &Host::from_env()?, out),
+        Command::Macropad(command) => dock::macropad(command, out),
         Command::Approval(command) => dock::approval(command, out),
         Command::Status { device } => dock::status(device.as_ref(), out),
         Command::Serve(args) => dock::serve(&args, out),

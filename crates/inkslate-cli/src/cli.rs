@@ -1,7 +1,8 @@
+use std::fmt;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use inkslate_core::{DeviceId, GrayLevels, Orientation};
+use inkslate_core::{ActionLabel, ActionName, DeviceId, GrayLevels, KeyState, Orientation};
 use inkslate_render::{Dither, Fit, Mode, Output, Presentation};
 use inkslate_server::PullConfig;
 
@@ -34,6 +35,12 @@ pub(crate) enum Command {
     /// Give a reader pages that follow its own screen in the dock app.
     #[command(subcommand)]
     Deck(DeckCommand),
+    /// Manage what keys on a reader can do on this host.
+    #[command(subcommand)]
+    Action(ActionCommands),
+    /// Show actions as keys on a reader, in place of its layout in the dock app.
+    #[command(subcommand)]
+    Macropad(MacropadCommand),
     /// Ask the owner for a decision on a reader, and read the answer.
     #[command(subcommand)]
     Approval(ApprovalCommand),
@@ -68,6 +75,85 @@ pub(crate) enum ApprovalCommand {
         /// Fail unless the pending approval is this one, as `ask` printed it.
         #[arg(long, value_name = "APPROVAL")]
         id: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum ActionCommands {
+    /// Add an action. To change one, remove it and add it again.
+    ///
+    /// A press runs the program with exactly these arguments, as the user who
+    /// runs inkslate serve and in its folder. No shell reads them unless you
+    /// name one. The program gets no input and its errors are not kept. The
+    /// first line it prints becomes the key's state when it is 1 to 8 letters
+    /// or digits, such as ON.
+    ///
+    /// A program that runs for 10 minutes is stopped. Programs it started
+    /// itself are not, and what they print after it ends goes nowhere.
+    Add(AddActionArgs),
+    /// List the actions. Their commands are not shown.
+    List,
+    /// Remove an action, and its key from every reader.
+    Remove {
+        /// The action to remove.
+        name: ActionName,
+    },
+    /// Set what an action's key says, until its next press.
+    State {
+        /// The action.
+        name: ActionName,
+        /// 1 to 8 letters or digits, such as ON, which makes the key solid.
+        /// Leave it out for a key that says nothing.
+        state: Option<KeyState>,
+    },
+}
+
+#[derive(Args)]
+pub(crate) struct AddActionArgs {
+    /// A name of up to 24 lowercase letters, digits, and hyphens.
+    pub(crate) name: ActionName,
+    /// What the key is called, in at most 16 characters.
+    #[arg(long)]
+    pub(crate) label: ActionLabel,
+    /// Send the press on the first tap. Without this a key takes two.
+    #[arg(long)]
+    pub(crate) one_tap: bool,
+    /// The program to run and its arguments. A press is only recorded when
+    /// there is none.
+    #[arg(last = true, value_name = "PROGRAM")]
+    pub(crate) command: Vec<String>,
+}
+
+impl fmt::Debug for AddActionArgs {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AddActionArgs")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum MacropadCommand {
+    /// Replace a reader's keys. Its sleep frame stays.
+    Set {
+        /// One to six actions, in the order of their keys.
+        #[arg(required = true, value_name = "NAME")]
+        names: Vec<ActionName>,
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Show a reader's keys.
+    Show {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Remove a reader's keys. Its app shows the layout again.
+    Clear {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
     },
 }
 

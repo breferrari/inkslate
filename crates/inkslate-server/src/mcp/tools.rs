@@ -1,10 +1,14 @@
-use inkslate_core::{DeviceId, NewApproval, Orientation};
+use std::collections::BTreeMap;
+
+use inkslate_core::{ActionName, DeviceId, KeyState, NewApproval, Orientation};
 use inkslate_render::{Layout, Output};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::{DeckPage, DeckRequest, Dock, EntryRequest, ImageRequest, PlaylistRequest};
+use crate::{
+    DeckPage, DeckRequest, Dock, EntryRequest, ImageRequest, MacropadChange, PlaylistRequest,
+};
 
 /// The fields every rendering tool takes besides its content.
 const TARGET_KEYS: [&str; 2] = ["device_id", "orientation"];
@@ -18,6 +22,7 @@ pub(super) fn call(dock: &Dock, name: &str, arguments: Value) -> Option<Result<V
         "dock_set_image" => set_image,
         "dock_playlist" => playlist,
         "dock_deck" => deck,
+        "dock_macropad" => macropad,
         "dock_status" => status,
         "dock_list_devices" => list_devices,
         "dock_ask" => ask,
@@ -155,6 +160,39 @@ fn deck(dock: &Dock, arguments: Value) -> Result<Value, String> {
             Ok(json!({ "device_id": id, "pages": [] }))
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MacropadArgs {
+    device_id: Option<DeviceId>,
+    keys: Option<Vec<ActionName>>,
+    #[serde(default)]
+    states: BTreeMap<ActionName, String>,
+}
+
+fn macropad(dock: &Dock, arguments: Value) -> Result<Value, String> {
+    let args: MacropadArgs = parse(arguments)?;
+    let state = |said: String| match said.as_str() {
+        "" => Ok(None),
+        said => KeyState::new(said).map(Some),
+    };
+    let change = MacropadChange {
+        keys: args.keys,
+        states: args
+            .states
+            .into_iter()
+            .map(|(name, said)| Ok((name, state(said)?)))
+            .collect::<Result<_, inkslate_core::Error>>()
+            .map_err(text)?,
+    };
+    let device = args.device_id.as_ref();
+    let macropad = if change == MacropadChange::default() {
+        dock.macropad(device)
+    } else {
+        dock.change_macropad(device, &change)
+    };
+    serialized(&macropad.map_err(text)?)
 }
 
 #[derive(Deserialize)]

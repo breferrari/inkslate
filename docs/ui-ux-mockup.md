@@ -280,6 +280,7 @@ Missing RTC omits the large clock source label and falls back to host time. Miss
 | `dock_set_image` | `AI Art` and raw images | Accept `file_path` or `image_base64`, plus presentation, caption, title, and `show_stamp` in one call. `show_stamp` defaults to false |
 | `dock_playlist` | Layout modes, plus stored images | Ordered rotation for that device. A host scheduler tick renders the next item into the frame slot |
 | `dock_deck` | `Command`, `Focus`, `Agent Feed`, `Now Playing` | Read, replace, or clear the one to eight pages that follow the reader's screen in the app |
+| `dock_macropad` | `Macropad` | Read, replace, or clear a reader's one to six keys, and set what actions say. It cannot add an action or read its command |
 | `dock_status` | All | Report device id, profile id, layout, orientation, panel variant, hash, last render, last device pull, and the number of deck pages |
 | `dock_list_devices` | All | Read-only device list. No pull tokens |
 

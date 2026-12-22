@@ -1,9 +1,11 @@
-use inkslate_core::{Approval, DEFAULT_LIMIT_SECS, MAX_LIMIT_SECS};
+use inkslate_core::{ActionName, Approval, DEFAULT_LIMIT_SECS, KeyState, MAX_LIMIT_SECS};
 use inkslate_render::{MAX_FEEDS, MAX_ITEMS};
 use serde_json::{Value, json};
 
 use crate::dock::MEDIA_TYPES;
-use crate::{MAX_DECK_PAGES, MAX_ENTRIES, MAX_IMAGE_BYTES, MIN_INTERVAL_SECONDS, PageName};
+use crate::{
+    MAX_DECK_PAGES, MAX_ENTRIES, MAX_IMAGE_BYTES, MAX_KEYS, MIN_INTERVAL_SECONDS, PageName,
+};
 
 const FITS: [&str; 2] = ["contain", "cover"];
 const PRESENTATIONS: [&str; 3] = ["gallery", "framed", "captioned"];
@@ -129,6 +131,38 @@ pub(super) fn list() -> Value {
                             },
                             "required": ["layout", "payload"]
                         }
+                    }
+                }
+            }
+        },
+        {
+            "name": "dock_macropad",
+            "title": "Manage a macropad",
+            "description": format!("Read, replace, or clear the keys on a reader, and set what \
+                actions say. A key is one of the actions the operator added on the host. This \
+                tool cannot add or change an action, and says only whether a press of it runs \
+                something. Give 1 to {MAX_KEYS} keys to replace them all, an empty list to clear \
+                them, and no keys to leave them. Keys take the place of the layout in the \
+                reader's app the next time it asks the host. Its sleep frame stays. Setting a \
+                layout, an image, or a playlist removes them. The answer has the reader's keys, \
+                and every action with its label, taps, state, and last press."),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "device_id": device_id,
+                    "keys": {
+                        "type": "array",
+                        "maxItems": MAX_KEYS,
+                        "uniqueItems": true,
+                        "items": { "type": "string", "description": at_most("The name of an action.", ActionName::MAX_CHARS) }
+                    },
+                    "states": {
+                        "type": "object",
+                        "description": "States by the names of their actions, for every reader. An \
+                            empty string is none. A key that says ON is solid. RUNNING, FAILED, and \
+                            UNKNOWN are set by the host only, and no state can be set while its \
+                            action runs.",
+                        "additionalProperties": { "type": "string", "description": at_most("Letters or digits.", KeyState::MAX_CHARS) }
                     }
                 }
             }

@@ -6,14 +6,15 @@ use std::sync::Arc;
 use inkslate_core::{ApprovalState, DataDir, DeviceId, FrameMeta, NewApproval, PullOutcome};
 use inkslate_render::Layout;
 use inkslate_server::{
-    Deck, DeckRequest, Dock, ImageRequest, ImageSource, McpConfig, Outcome, Playlist,
-    PlaylistRequest, PullConfig, ServeConfig, serve as run_listeners,
+    Deck, DeckRequest, Dock, ImageRequest, ImageSource, Macropad, MacropadChange, McpConfig,
+    Outcome, Playlist, PlaylistRequest, PullConfig, ServeConfig, serve as run_listeners,
 };
 
 use crate::cli::{
-    ApprovalCommand, DeckCommand, PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs,
+    ApprovalCommand, DeckCommand, MacropadCommand, PlaylistCommand, ServeArgs, SetImageArgs,
+    SetLayoutArgs,
 };
-use crate::{Error, Result};
+use crate::{Error, Result, action};
 
 const STDIN: &str = "-";
 const SHORT_HASH: usize = 12;
@@ -136,6 +137,41 @@ fn show_deck(deck: &Deck, out: &mut impl Write) -> Result<()> {
 fn pages_after(count: usize) -> String {
     let noun = if count == 1 { "page" } else { "pages" };
     format!("{count} {noun} after its screen")
+}
+
+pub(crate) fn macropad(command: MacropadCommand, out: &mut impl Write) -> Result<()> {
+    let dock = open()?;
+    match command {
+        MacropadCommand::Set { names, device } => {
+            let change = MacropadChange {
+                keys: Some(names),
+                ..MacropadChange::default()
+            };
+            show_macropad(&dock.change_macropad(device.as_ref(), &change)?, out)
+        }
+        MacropadCommand::Show { device } => show_macropad(&dock.macropad(device.as_ref())?, out),
+        MacropadCommand::Clear { device } => {
+            let message = if dock.clear_macropad(device.as_ref())? {
+                "Macropad removed."
+            } else {
+                "No macropad is set."
+            };
+            Ok(writeln!(out, "{message}")?)
+        }
+    }
+}
+
+fn show_macropad(macropad: &Macropad, out: &mut impl Write) -> Result<()> {
+    if macropad.keys.is_empty() {
+        return Ok(writeln!(out, "No macropad is set.")?);
+    }
+    writeln!(out, "Macropad for {}:", macropad.device_id)?;
+    for name in &macropad.keys {
+        if let Some(key) = macropad.actions.iter().find(|one| &one.name == name) {
+            action::show(key, out)?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn approval(command: ApprovalCommand, out: &mut impl Write) -> Result<()> {
