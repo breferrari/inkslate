@@ -352,6 +352,48 @@ fn playlist_commands() {
 }
 
 #[test]
+fn deck_commands() {
+    let (sandbox, token) = Sandbox::with_desk();
+    let ok = |args: &[&str]| {
+        let output = sandbox.run(args);
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    assert!(ok(&["deck", "show"]).contains("No deck is set."));
+    assert!(!ok(&["status"]).contains("Deck:"));
+
+    let file = sandbox.payload_file(
+        r#"{ "pages": [
+            { "name": "Today", "layout": "command", "payload": { "feeds": [] } },
+            { "layout": "focus", "payload": { "session": "Deep work", "target": "Ship it" } }
+        ] }"#,
+    );
+    let set = ok(&["deck", "set", file.to_str().unwrap()]);
+    assert!(
+        set.contains("Deck for desk: 2 pages after its screen"),
+        "{set}"
+    );
+    assert!(
+        set.contains("2. TODAY (command)") && set.contains("3. focus"),
+        "{set}"
+    );
+    assert_eq!(ok(&["deck", "show"]), set);
+    assert!(ok(&["status"]).contains("Deck: 2 pages after its screen"));
+
+    let server = Server::start(&sandbox);
+    let (code, body) = server.get("/d/desk/screen?deck", Some(&token));
+    assert_eq!((code, body.len()), (200, 2048));
+
+    let bad = sandbox.payload_file(r#"{ "pages": [{ "layout": "image", "file_path": "a.png" }] }"#);
+    let refused = sandbox.run(&["deck", "set", bad.to_str().unwrap()]);
+    assert!(!refused.status.success());
+    assert_eq!(ok(&["deck", "show"]), set);
+
+    assert!(ok(&["deck", "clear"]).contains("Deck removed."));
+    assert!(ok(&["deck", "clear"]).contains("No deck is set."));
+}
+
+#[test]
 fn serve_reports_taken_port() {
     let (sandbox, _) = Sandbox::with_desk();
     let holder = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();

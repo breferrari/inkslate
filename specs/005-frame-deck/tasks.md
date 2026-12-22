@@ -34,7 +34,7 @@ Throwaway work on a copy of the app, outside this repository. Its results go int
 
 - [x] T172 [US4] In `crates/inkslate-render/src/describe.rs`, describe a deck page: a name or the layout's, its place, and room for a dated time and a tag within 1,024 bytes. Add the first page's place to a stored description, cutting its longest text when it must. Tests for each layout's name, the limit with the longest payloads, and a first page that fits with nothing to spare (FR-004, FR-011)
 - [x] T173 [US4] In `crates/inkslate-server/src/dock/deck.rs`, add the deck: one to eight pages with an optional name of its own type, checked whole and stored in one step as `deck.json` under the slot's lock. Read and clear it. A damaged record is set aside, and a new deck or a clear replaces it. Tests: a bad page refuses the set and the deck from before stays, the frame, the playlist, and an approval are untouched, and removing the reader removes its deck (FR-001 to FR-003, SC-004)
-- [ ] T174 [US4] In `crates/inkslate-cli`, add `inkslate deck set`, `show`, and `clear`, and the number of pages in `inkslate status`. Tests run the binary
+- [x] T174 [US4] In `crates/inkslate-cli`, add `inkslate deck set`, `show`, and `clear`, and the number of pages in `inkslate status`. Tests run the binary
 
 **Checkpoint:** `inkslate deck set`, `show`, and `clear` work on a scratch data directory.
 

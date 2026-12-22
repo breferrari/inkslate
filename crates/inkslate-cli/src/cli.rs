@@ -31,6 +31,9 @@ pub(crate) enum Command {
     /// Rotate a reader through several layouts and images.
     #[command(subcommand)]
     Playlist(PlaylistCommand),
+    /// Give a reader pages that follow its own screen in the dock app.
+    #[command(subcommand)]
+    Deck(DeckCommand),
     /// Ask the owner for a decision on a reader, and read the answer.
     #[command(subcommand)]
     Approval(ApprovalCommand),
@@ -123,6 +126,31 @@ pub(crate) enum PlaylistCommand {
         device: Option<DeviceId>,
     },
     /// Remove a reader's playlist. The frame it last showed stays.
+    Clear {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum DeckCommand {
+    /// Replace a reader's deck. Its own screen and sleep frame stay.
+    Set {
+        /// A JSON file with the pages, or - for standard input.
+        #[arg(value_name = "FILE")]
+        file: PathBuf,
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Show a reader's deck.
+    Show {
+        /// The reader. Defaults to the primary.
+        #[arg(long, value_name = "ID")]
+        device: Option<DeviceId>,
+    },
+    /// Remove a reader's deck.
     Clear {
         /// The reader. Defaults to the primary.
         #[arg(long, value_name = "ID")]

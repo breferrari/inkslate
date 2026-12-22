@@ -6,11 +6,13 @@ use std::sync::Arc;
 use inkslate_core::{ApprovalState, DataDir, DeviceId, FrameMeta, NewApproval, PullOutcome};
 use inkslate_render::Layout;
 use inkslate_server::{
-    Dock, ImageRequest, ImageSource, McpConfig, Outcome, Playlist, PlaylistRequest, PullConfig,
-    ServeConfig, serve as run_listeners,
+    Deck, DeckRequest, Dock, ImageRequest, ImageSource, McpConfig, Outcome, Playlist,
+    PlaylistRequest, PullConfig, ServeConfig, serve as run_listeners,
 };
 
-use crate::cli::{ApprovalCommand, PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs};
+use crate::cli::{
+    ApprovalCommand, DeckCommand, PlaylistCommand, ServeArgs, SetImageArgs, SetLayoutArgs,
+};
 use crate::{Error, Result};
 
 const STDIN: &str = "-";
@@ -89,6 +91,51 @@ fn show_playlist(playlist: &Playlist, out: &mut impl Write) -> Result<()> {
         playlist.next_at
     )?;
     Ok(())
+}
+
+pub(crate) fn deck(command: &DeckCommand, out: &mut impl Write) -> Result<()> {
+    let dock = open()?;
+    match command {
+        DeckCommand::Set { file, device } => {
+            let request: DeckRequest = read_json(file)?;
+            show_deck(&dock.set_deck(device.as_ref(), request)?, out)
+        }
+        DeckCommand::Show { device } => match dock.deck(device.as_ref())? {
+            Some(deck) => show_deck(&deck, out),
+            None => Ok(writeln!(out, "No deck is set.")?),
+        },
+        DeckCommand::Clear { device } => {
+            let message = if dock.clear_deck(device.as_ref())? {
+                "Deck removed."
+            } else {
+                "No deck is set."
+            };
+            Ok(writeln!(out, "{message}")?)
+        }
+    }
+}
+
+fn show_deck(deck: &Deck, out: &mut impl Write) -> Result<()> {
+    writeln!(
+        out,
+        "Deck for {}: {}, set {}.",
+        deck.device_id,
+        pages_after(deck.pages.len()),
+        deck.set_at
+    )?;
+    for (place, page) in (2..).zip(&deck.pages) {
+        let layout = page.content.name();
+        match &page.name {
+            Some(name) => writeln!(out, "  {place}. {} ({layout})", name.as_str())?,
+            None => writeln!(out, "  {place}. {layout}")?,
+        }
+    }
+    Ok(())
+}
+
+fn pages_after(count: usize) -> String {
+    let noun = if count == 1 { "page" } else { "pages" };
+    format!("{count} {noun} after its screen")
 }
 
 pub(crate) fn approval(command: ApprovalCommand, out: &mut impl Write) -> Result<()> {
@@ -190,6 +237,9 @@ pub(crate) fn status(device: Option<&DeviceId>, out: &mut impl Write) -> Result<
     }
     if let Some(approval) = &status.approval {
         show_outcome(approval, out)?;
+    }
+    if let Some(count) = status.deck_pages {
+        writeln!(out, "Deck: {}", pages_after(count))?;
     }
     if let Some(playlist) = &status.playlist {
         writeln!(

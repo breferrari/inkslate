@@ -33,6 +33,7 @@ fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
         Command::SetImage(args) => dock::set_image(&args, out),
         Command::SetChart { device } => dock::set_chart(device.as_ref(), out),
         Command::Playlist(command) => dock::playlist(&command, out),
+        Command::Deck(command) => dock::deck(&command, out),
         Command::Approval(command) => dock::approval(command, out),
         Command::Status { device } => dock::status(device.as_ref(), out),
         Command::Serve(args) => dock::serve(&args, out),
