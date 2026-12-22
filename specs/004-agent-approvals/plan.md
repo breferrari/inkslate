@@ -68,7 +68,7 @@ Checked on 2026-12-21 by tasks T122 to T127, before anything was built:
 
 Built on 2026-12-21, the app asks for 58,432 of 61,440 bytes: code 48,252, a heap of 5,120 with a peak of 4,064, and a stack of 2,304 with a peak of 1,860. That is 7,616 more than before this feature, and about 1,800 more than the checks estimated, most of it the toolkit's button and focus. 3,008 bytes are left. The stack peak is lower than before, because a page is now read after the request that fetched it has returned.
 
-On 2026-12-22, with buttons of the app's own at 88 px, it asks for 59,488, and 1,952 are left.
+On 2026-12-22, with buttons of the app's own at 88 px, it asks for 59,488, and 1,952 are left. Later that day the app was made smaller with no change to a screen: it asks for 56,768, and 4,672 are left.
 
 Nothing failed. One thing stays open: how a focused button looks on the panel.
 

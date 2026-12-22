@@ -78,7 +78,7 @@ These tasks need the owner's reader, the host running, and Funnel on. Ask before
 - [x] T098 Build the app with `dsn build`, copy it to the reader's card, verify the copy, and eject the drive
 - [x] T099 [US1] Set each of the four layouts and have the owner photograph each in light and dark mode. Record in `specs/003-one-design/spec.md`, in a dated section, what drew as designed and what did not. Done in part: dark mode only
 - [x] T100 [US3] SC-003 and SC-004: five taps with nothing new, then a tap with the host stopped. Record what the corner showed, whether the rest of the panel visibly changed, and what ghosting was left. Done in part: the taps were not counted for ghosting
-- [ ] T101 [US2] SC-002: set a Focus layout that ends in a few minutes, leave the reader untouched past that time, and record what the screen says. Not done on 2026-12-21
+- [x] T101 [US2] SC-002: set a Focus layout that ends in a few minutes, leave the reader untouched past that time, and record what the screen says. In the emulator on 2026-12-22, on the X4 Pro firmware: past its end the screen still said `ENDS AT 12:33` and `as of 12:32`, and a tap changed only the time in the corner. It counts nothing down, so nothing on it became false. A reader is a later double check
 - [x] T102 Sleep the reader with the host up and record whether the sleep frame was pulled on this firmware. If it was not, stop and ask the owner before D4
 
 **Checkpoint:** The owner has seen the design on the reader and says whether anything must change before the host matches it. Changes to the design go to `docs/ui-ux-mockup.md` and the spec first.

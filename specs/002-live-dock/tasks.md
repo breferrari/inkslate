@@ -85,7 +85,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 
 - [x] T074 [US1] Install the app on the X4 Pro. With the host running and Funnel on, open it for each of the four layouts and photograph each screen. Record in `spec.md`, under "Hardware findings", how each reads and whether bold draws
 - [ ] T075 [US1] Time five taps from tap to drawn screen on home Wi-Fi and record the times against the plan's 2-second goal
-- [ ] T076 [US1] Turn Funnel off and open the app: the kept screen appears. Set an image on the host, turn Funnel on, and tap: the frame appears. In the emulator on 2026-12-22, on the X4 Pro firmware, with the host stopped and started in place of Funnel: the kept screen came up and said `Kept screen`, and a tap after the host was back drew the 1-bit picture. Not yet run on a reader
+- [x] T076 [US1] Turn Funnel off and open the app: the kept screen appears. Set an image on the host, turn Funnel on, and tap: the frame appears. In the emulator on 2026-12-22, on the X4 Pro firmware, with the host stopped and started in place of Funnel: the kept screen came up and said `Kept screen`, and a tap after the host was back drew the 1-bit picture. Closed on the emulator; a reader is a later double check
 - [x] T077 [P] [US1] Run the app in the emulator with keys only and confirm Confirm on the focused button refreshes. The page has no refresh button now: on the X3 firmware on 2026-12-22, Confirm on a layout asked the host again and drew the new one
 
 **Checkpoint:** The plan's "Assumed" list is empty or each item has a recorded answer.

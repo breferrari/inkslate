@@ -52,5 +52,6 @@ A stock CrossPoint SD plugin. When the reader goes to sleep, it downloads that r
 
 - `config.json` holds a secret. Keep it on the card and out of any repository. `inkslate device rotate-token <id>` replaces a token that has leaked; the reader then needs the new one in `config.json`.
 - If the host is unreachable or the token is wrong, the download fails and the reader keeps showing the previous `/sleep.bmp`.
+- Below 20% battery CrossPoint skips the download, and the reader keeps showing the previous `/sleep.bmp`.
 - A reader with a UC8179, UC8279, or UC8279C panel that stays on USB power takes about 9 extra seconds to sleep while CrossPoint calibrates the panel.
 - If photographs look washed out or too dark, the panel's grays differ from the table. Run `inkslate set-chart`, sleep the reader, photograph the four bands in even light, and store the measured levels with `inkslate device set-gray-levels <id> <levels>`.

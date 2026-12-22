@@ -207,7 +207,7 @@ Checked on an Xteink X4 Pro running the `feat/dessen-apps` firmware, in dark mod
 | The sleep pull on this firmware | Works. The host recorded the pull of a frame set a minute earlier, and the reader showed it. With the host stopped, the reader showed the frame it had saved before |
 | Ghosting | The app's first frame showed the plugin list faintly behind it for about a second. One photograph, three screens after Focus, shows a faint patch where the large digits had been |
 
-Not checked: light mode, five taps in a row counted for ghosting, and a Focus screen left untouched past its end time (SC-002).
+Not checked: light mode, and five taps in a row counted for ghosting. A Focus screen left untouched past its end time (SC-002) passed in the emulator on 2026-12-22.
 
 ## The pairs (2026-12-21)
 

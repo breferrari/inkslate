@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-21  
-**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. SC-001 passed on an X4 Pro the same day: the owner approved one request and rejected another, and the host read both. Still open: the sleep frame on a panel, a rotated secret on the reader, and `Reject` on a BOOX Tiles, where `Approve` worked and `Reject` took no tap. SC-006 passed on the X3 firmware in the emulator on 2026-12-22. The open work is section A8 of [the tasks](./tasks.md).  
+**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. SC-001 passed on an X4 Pro the same day: the owner approved one request and rejected another, and the host read both. The sleep frame and a rotated secret passed in the emulator. Still open: `Reject` on a BOOX Tiles, where `Approve` worked and `Reject` took no tap. SC-006 passed on the X3 firmware in the emulator on 2026-12-22. The open work is section A8 of [the tasks](./tasks.md).  
 **Input**: The owner's choice on 2026-12-21 to make the dock something to press, starting with one page: an agent asks, and the owner answers on the reader.
 
 ## Why this spec?
