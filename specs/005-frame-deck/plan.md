@@ -1,6 +1,6 @@
 # Implementation Plan: Local Frame Deck
 
-**Branch**: `main` | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md) | **Status**: Draft, for the owner's review with the spec. No tasks are written and nothing is built.
+**Branch**: `main` | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-22, with the recommendation on each of the spec's five questions. The work and its state are in [tasks.md](./tasks.md).
 
 ## Summary
 
@@ -14,7 +14,7 @@ The host keeps an ordered list of up to eight layout payloads for a device and s
 | `GET /d/{device_id}/screen?deck` | Setting one page alone |
 | Flipping by keys and by vertical swipes | `Prev` and `Next` on the screen, page dots |
 | `2/4` in the band, and a date on every page | A countdown, a refresh cadence |
-| `inkslate deck` and, if the owner agrees, `dock_deck` | The macropad |
+| `inkslate deck` and `dock_deck` | The macropad |
 
 ## Decisions
 
@@ -38,8 +38,11 @@ The host keeps an ordered list of up to eight layout payloads for a device and s
 | The corner, host away | `No host, ` and the date when there is one, and `No host, as of ` before a bare time, as today | The longer form is cut at 480 px |
 | Tags | Each page has its own, over its own text, place and date included | A page can be checked alone, and cannot be moved to another place unseen |
 | Buttons in a deck page | The host writes none. The app draws any as dead, whatever the tag says | An old approval page has a tag that verifies |
-| Storage on the host | `deck.json` in the device's slot, payloads and the time each was sent, under the slot's lock. Descriptions are made when served | The playlist's pattern. A new secret needs no rewrite |
-| Status | `dock_status` reports how many pages the deck has. A deck request is not recorded as a screen pull | The two answer different questions |
+| Storage on the host | `deck.json` in the device's slot: the payloads and the time they were sent, which is one time because a deck is set whole. A change holds the slot's lock. Descriptions are made when served | The playlist's pattern. A new secret needs no rewrite |
+| A first page near 1,024 bytes | The place and the date take 12 bytes more than the bare time. When they do not fit, the longest text on the page is cut to make room and ends in `...` | The stored description was fitted without a deck. Reserving the room always would change what a reader without a deck is served |
+| A cover | A page's cover is checked with the rest of its payload, and not kept | The app draws no cover |
+| Approvals | Served as today, with a bare time and no place | An approval is fitted to the limit with its question whole, and is not one of the pages |
+| Status | `dock_status` reports how many pages follow the first. A deck request is not recorded as a screen pull | The two answer different questions |
 
 ## The deck's payload
 
@@ -111,18 +114,18 @@ Constitution 1.7.1.
 | II. Thin device, smart host | The host chooses, writes, orders, and dates the pages. The app draws a vocabulary it already has |
 | III. Remote-first | The deck is a set of screen descriptions, pulled from the read-only endpoint the principle names. Three routes stay three. No action is added, and no deck page has a live button. The CLI keeps device and secret management |
 | IV. Upstream hygiene | A `/plugins/` app. No fork |
-| V. Spec-driven | This plan follows its spec. Tasks and code wait for the owner's review |
+| V. Spec-driven | This plan follows its spec. The owner approved both before the tasks were written |
 | VI. Device profiles and devices | Each tool takes an optional `device_id`. Hardware tier: none beyond today's app. No PSRAM, clock, touch, or frontlight is needed, and the app budget is the C3's |
 
 **Gate:** Pass, with no exception and no amendment. If the owner prefers a path of its own for the deck, the three-route rule in `AGENTS.md` and `docs/architecture.md` changes, and principle III is amended first to name it.
 
 ## Order of work
 
-1. **Checks.** The assumptions above, in a throwaway build. Stop and report if one fails.
+1. **Checks.** The assumptions above, in a throwaway build, before any app task. Stop and report if one fails. The host's steps do not wait for them.
 2. **The contract.** The deck answer of the screen route, in `contracts/deck.md`.
 3. **The model and the CLI.** `deck.json`, its checks, set, show, and clear.
 4. **The route.** The deck, the place and the date on the first page, and tags.
-5. **The tool.** `dock_deck`, if the owner agrees.
+5. **The tool.** `dock_deck`, and the number of pages in `dock_status`.
 6. **The app.** Download, flip, date, and the new sizes of the heap and the stack.
 7. **The emulator.** The success criteria, on X4 Pro, Picco, and X3 firmware.
 8. **Documents.** Spec 002's User Story 2, FR-005, and questions 7 and 13; the roadmap; architecture; decisions; the mockup, which shows buttons and dots; and both READMEs.

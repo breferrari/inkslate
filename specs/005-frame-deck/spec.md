@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-22  
-**Status**: Draft, for the owner's review. Nothing is built. A throwaway build was measured and run in the emulator on 2026-12-22; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
+**Status**: Approved by the owner on 2026-12-22, with the five answers under [What the owner decided](#what-the-owner-decided). The open work is in [the tasks](./tasks.md). A throwaway build was measured and run in the emulator on 2026-12-22; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
 **Input**: Phase 2A of the [roadmap](../../ROADMAP.md#phase-2--live-dock-as-a-dessen-app): a small read-only deck the reader flips with no network round trip.
 
 ## Why this spec?
@@ -98,15 +98,15 @@ An agent sends an ordered list of pages in one call. A bad page refuses the whol
 - **FR-001**: A device MUST be able to hold one deck: an ordered list of one to eight pages, each a layout payload of `command`, `focus`, `agent_feed`, or `media`, with an optional name of at most 8 characters. Without one, the page is named after its layout.
 - **FR-002**: The operator CLI and an MCP client MUST be able to set, read, and clear a deck. Setting MUST check every page and MUST replace the deck in one step or not at all.
 - **FR-003**: The deck MUST follow the screen the reader shows today, which stays the first page. Setting or clearing a deck MUST NOT change the layout, the image, the playlist, the approval, or the sleep frame.
-- **FR-004**: The host MUST write each page as a screen description, version 3, of at most 1,024 bytes with its tag. A deck page MUST NOT hold a button, a page identity, or a counter.
+- **FR-004**: The host MUST write each deck page as a screen description, version 3, of at most 1,024 bytes with its tag. A deck page MUST NOT hold a button, a page identity, or a counter.
 - **FR-005**: The app MUST fetch the deck with a `GET` on the existing screen route, behind the pull token. No route and no method is added. The deck MUST NOT send anything to the host beyond that request.
 - **FR-006**: The app MUST ask for the deck only right after the host has answered a request for the screen, and MUST NOT ask while it shows live buttons. It MUST keep the deck on the card, and MUST replace it only with a complete download.
 - **FR-007**: Turning a page MUST NOT send a request, connect to Wi-Fi, or write to the card.
 - **FR-008**: With keys, Next and Previous MUST turn the page. With touch, a swipe up MUST show the next page and a swipe down the one before. A swipe right MUST be left alone: the firmware takes it as Back.
 - **FR-009**: A tap on a page, and Confirm, MUST return to the first page and ask the host.
 - **FR-010**: While the page on the panel has live buttons, no key and no swipe MUST turn the page. Whatever the host answers to an ask MUST be shown, whichever page was on the panel before.
-- **FR-011**: While a deck is set, the band of the first page and of every deck page MUST end in its place and the number of pages, such as `2/4`. The host writes it. An approval carries none.
-- **FR-012**: Each deck page MUST carry the date and time its content was last set, in the host's local time, and the corner MUST show it. While a deck is set, the first page MUST carry a date with its answer time, and the app MUST keep that with the page, so a page kept from an earlier run says how old it is. A time without a date MUST NOT be shown as the age of a page from an earlier run. When the host is away, a dated corner MUST read `No host, Dec 21, 13:42`, and MUST NOT be cut on a 480 px panel.
+- **FR-011**: While a deck is set, the band of the first page and of every deck page MUST end in its place and the number of pages, such as `2/4`. The host writes it. An approval carries none, whether it is pending or decided.
+- **FR-012**: Each deck page MUST carry the date and time its content was last set, in the host's local time, and the corner MUST show it. While a deck is set, the first page MUST carry a date with its answer time, unless it is an approval, and the app MUST keep that with the page, so a page kept from an earlier run says how old it is. A time without a date MUST NOT be shown as the age of a page from an earlier run. When the host is away, a dated corner MUST read `No host, Dec 21, 13:42`, and MUST NOT be cut on a 480 px panel.
 - **FR-013**: The app MUST check the tag of each deck page when it holds an action secret, and MUST NOT enable a button on a deck page whatever the page says.
 
 ### Non-functional requirements
@@ -169,13 +169,15 @@ Unverified, and each is a check in the plan:
 
 Taken as given: the app and the host of spec 004, a firmware with the dessen runtime, and a card with room for 8 KB.
 
-## Questions for the owner
+## What the owner decided
 
-1. **Described pages first, and no pictures?** An art page would have to be a 1-bit picture of its own, with its own download. *Recommended: yes, described pages first. An image can still be the first page.*
-2. **Swipes and keys only, without `Prev` and `Next` on the screen?** Buttons would show a touch owner what to do. They would also take 88 px from every page, and memory that is not there now. *Recommended: yes, swipes and keys. Add buttons later if the swipe is not found.*
-3. **Does a tap return to the first page?** The other choice is to refresh the page in place. Returning means an approval always has one place to appear, and costs one more flip. *Recommended: return.*
-4. **A ninth MCP tool, `dock_deck`?** The list of eight is a rule in `AGENTS.md`, not in the constitution. Without it only the CLI can set a deck, and agents are who would write most pages. *Recommended: add it.*
-5. **Spend the app's last room on this?** It leaves about 200 bytes, so the macropad would need the app made smaller first. *Recommended: yes. Build the host side now and the app right after. The deck does not depend on the app being shrunk.*
+On 2026-12-22, on the five questions this spec first asked:
+
+1. **Described pages first, no pictures.** An art page would have to be a 1-bit picture of its own, with its own download. An image can still be the first page.
+2. **Swipes and keys only, without `Prev` and `Next` on the screen.** Buttons would take 88 px from every page, and memory that is not there now. They can come later if the swipe is not found.
+3. **A tap returns to the first page.** It does not refresh the page in place. An approval then always has one place to appear, at the cost of one more flip.
+4. **A ninth MCP tool, `dock_deck`.** The list of tools in `AGENTS.md` changes with it.
+5. **The app's last room goes to the deck.** It leaves about 200 bytes, so the macropad needs the app made smaller first. The host side is built first.
 
 ## Constitution alignment
 
