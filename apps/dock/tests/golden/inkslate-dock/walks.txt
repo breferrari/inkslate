@@ -31,3 +31,5 @@ approval-no-secret approval-no-secret waiting
 full full waiting
 full-again full waiting
 approval-left approval-left waiting
+deck deck waiting
+deck-away deck-away waiting

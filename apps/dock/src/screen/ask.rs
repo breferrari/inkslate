@@ -65,10 +65,10 @@ impl Dock {
     /// Shows a page the host served, if it reads.
     #[inline(never)]
     fn take(&mut self, text: String) {
-        let Page { text, time, trust } = Page::open(text, self.settings.as_ref());
+        let mut page = Page::open(text, self.settings.as_ref());
         // The last page was not put on the card if it failed its check.
         let unkept = self.page.trust == Trust::Failed;
-        let question = describe::press(&text, 0).map(|(page, ..)| page);
+        let question = describe::press(&page.text, 0).map(|(page, ..)| page);
         let last = describe::press(&self.page.text, 0).map(|(page, ..)| page);
         if question.is_some() && question != last {
             self.focus = match self.pressable() {
@@ -76,19 +76,19 @@ impl Dock {
                 false => Focus::Opening,
             };
         }
-        self.page.time = time;
-        self.page.trust = trust;
-        self.shown = match describe::read(&text, Buttons::default()).map(|_| ()) {
+        self.shown = match describe::read(&page.text, Buttons::default()).map(|_| ()) {
             Ok(()) => {
-                if trust != Trust::Failed && (unkept || text != self.page.text) {
-                    host::keep(&text);
+                if page.trust != Trust::Failed && (unkept || page.text != self.page.text) {
+                    page.keep();
                 }
-                self.page.text = text;
+                self.page.text = page.text;
                 Shown::Page
             }
             Err(Refused::Version) => Shown::Problem(UPDATE_NEEDED),
             Err(Refused::Line) => Shown::Problem(NOT_READ),
         };
+        self.page.time = page.time;
+        self.page.trust = page.trust;
     }
 
     /// Sends the press of the button at `place`, and gives the page the host

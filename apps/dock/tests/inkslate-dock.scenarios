@@ -55,3 +55,8 @@ walk approval-forged sizes=480x800 fs=fixtures/storage/badtag net=fixtures/net e
 walk approval-no-secret sizes=480x800 fs=fixtures/storage/nosecret net=fixtures/net expect="Reject" : @Approve
 # An approval left on the card from the last run, with the host away: its buttons take no tap.
 walk approval-left sizes=480x800 fs=fixtures/storage/left expect="Kept screen" :
+
+# The deck. The host's screen is its first page, and says so in the band.
+walk deck sizes=480x800 fs=fixtures/storage/deck net=fixtures/net expect="FOCUS 1/4" :
+# Its date is kept with it, so with no host it says how old it is.
+walk deck-away sizes=480x800 fs=fixtures/storage/deck-away expect="No host, Dec 22, 13:42" :

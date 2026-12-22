@@ -33,6 +33,8 @@ impl Dock {
         let (lead, timed) = match (on_page, self.away, self.page.time.is_empty()) {
             (false, ..) | (_, false, true) => ("", false),
             (_, true, true) => ("Kept screen", false),
+            // With more words before it, a date is cut on a 480 px panel.
+            (_, true, false) if self.page.dated() => ("No host, ", true),
             (_, true, false) => ("No host, as of ", true),
             (_, false, false) => ("as of ", true),
         };

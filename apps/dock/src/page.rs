@@ -20,7 +20,8 @@ pub struct Page {
     /// The description, without the host's answer time and tag. Empty when
     /// there is none.
     pub text: String,
-    /// When the host answered, as it wrote it.
+    /// When the host answered, or when a page of the deck was set, as the
+    /// host wrote it.
     pub time: String,
     pub trust: Trust,
 }
@@ -28,14 +29,37 @@ pub struct Page {
 impl Page {
     /// The page kept on the card, or an empty one.
     pub fn kept() -> Page {
-        let text = host::kept()
-            .filter(|text| describe::read(text, Buttons::default()).is_ok())
-            .unwrap_or_default();
-        Page {
-            text,
-            time: String::new(),
-            trust: Trust::Unchecked,
+        host::kept()
+            .map(|text| Page::open(text, None))
+            .filter(Page::reads)
+            .unwrap_or(Page {
+                text: String::new(),
+                time: String::new(),
+                trust: Trust::Unchecked,
+            })
+    }
+
+    /// Whether this app can draw it.
+    pub fn reads(&self) -> bool {
+        describe::read(&self.text, Buttons::default()).is_ok()
+    }
+
+    /// Whether its time has a date: `Dec 21, 13:42`.
+    pub fn dated(&self) -> bool {
+        self.time.bytes().any(|byte| byte == b',')
+    }
+
+    /// Keeps it on the card for the next start, with its time when that has a
+    /// date: a bare one would be read as today's.
+    pub fn keep(&mut self) {
+        let length = self.text.len();
+        if self.dated() {
+            // The time was cut from this text, so there is room for it.
+            self.text.push_str("now ");
+            self.text.push_str(&self.time);
         }
+        host::keep(&self.text);
+        self.text.truncate(length);
     }
 
     /// Takes the tag and the answer time, its last lines, off a page as the
