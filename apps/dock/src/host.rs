@@ -58,6 +58,23 @@ impl Settings {
         address
     }
 
+    /// Sends a request for `path`, a POST when it has a body, and gives the
+    /// status and the body of the answer.
+    #[inline(never)]
+    fn send(&self, path: &[u8], body: &[u8]) -> Result<(u16, Vec<u8>), Error> {
+        let address = self.address(path);
+        let request = if body.is_empty() {
+            Request::get(&address)
+        } else {
+            Request::post(&address).body(body)
+        };
+        let mut room = vec![0u8; REQUEST + LONGEST];
+        let answer = request
+            .header("Authorization", &self.bearer)
+            .send(&mut room)?;
+        Ok((answer.status, answer.body.to_vec()))
+    }
+
     /// Asks the host for the screen.
     ///
     /// # Errors
@@ -69,13 +86,9 @@ impl Settings {
         if system::dsn_wifi_connect() < 0 {
             return Err(Error::Unavailable);
         }
-        let address = self.address(b"/screen");
-        let mut room = vec![0u8; REQUEST + LONGEST];
-        let answer = Request::get(&address)
-            .header("Authorization", &self.bearer)
-            .send(&mut room)?;
-        match answer.status {
-            200 => String::from_utf8(answer.body.to_vec())
+        let (status, body) = self.send(b"/screen", &[])?;
+        match status {
+            200 => String::from_utf8(body)
                 .map(Answer::Screen)
                 .map_err(|_| Error::Format),
             404 => Ok(Answer::NoScreen),
@@ -147,14 +160,9 @@ impl Settings {
         body.extend_from_slice(b"mac ");
         body.extend_from_slice(&mac);
         body.push(b'\n');
-        let address = self.address(b"/action");
-        let mut room = vec![0u8; REQUEST + LONGEST];
-        let answer = Request::post(&address)
-            .header("Authorization", &self.bearer)
-            .body(&body)
-            .send(&mut room)?;
-        match answer.status {
-            200 | 409 => String::from_utf8(answer.body.to_vec()).map_err(|_| Error::Format),
+        let (status, body) = self.send(b"/action", &body)?;
+        match status {
+            200 | 409 => String::from_utf8(body).map_err(|_| Error::Format),
             _ => Err(Error::Unavailable),
         }
     }
