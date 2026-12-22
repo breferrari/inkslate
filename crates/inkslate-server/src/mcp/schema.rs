@@ -3,7 +3,7 @@ use inkslate_render::{MAX_FEEDS, MAX_ITEMS};
 use serde_json::{Value, json};
 
 use crate::dock::MEDIA_TYPES;
-use crate::{MAX_ENTRIES, MAX_IMAGE_BYTES, MIN_INTERVAL_SECONDS};
+use crate::{MAX_DECK_PAGES, MAX_ENTRIES, MAX_IMAGE_BYTES, MIN_INTERVAL_SECONDS, PageName};
 
 const FITS: [&str; 2] = ["contain", "cover"];
 const PRESENTATIONS: [&str; 3] = ["gallery", "framed", "captioned"];
@@ -105,10 +105,39 @@ pub(super) fn list() -> Value {
             }
         },
         {
+            "name": "dock_deck",
+            "title": "Manage a deck",
+            "description": format!("Read, replace, or clear the pages that follow a reader's own \
+                screen in its dock app, where the owner flips through them with no network. Give \
+                1 to {MAX_DECK_PAGES} pages to replace the whole deck, an empty list to clear it, \
+                and no pages to read it. Each page is {{name?, layout, payload}}, with a payload as \
+                in dock_set_layout. The reader's screen and sleep frame stay as they are, and it \
+                takes the pages the next time it asks the host."),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "device_id": device_id,
+                    "pages": {
+                        "type": "array",
+                        "maxItems": MAX_DECK_PAGES,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": at_most("Drawn in capitals. The layout's name when not given.", PageName::MAX_CHARS) },
+                                "layout": { "type": "string", "enum": ["command", "focus", "agent_feed", "media"] },
+                                "payload": { "type": "object" }
+                            },
+                            "required": ["layout", "payload"]
+                        }
+                    }
+                }
+            }
+        },
+        {
             "name": "dock_status",
             "title": "Reader status",
             "description": "What a reader will show after its next sleep, its playlist position, \
-                when it last pulled a frame, and whether an approval is waiting on it.",
+                when it last pulled a frame, how many pages its deck has, and whether an approval is waiting on it.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "device_id": device_id }

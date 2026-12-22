@@ -56,7 +56,7 @@ Throwaway work on a copy of the app, outside this repository. Its results go int
 
 **Goal:** An agent can set the deck.
 
-- [ ] T178 [US4] In `crates/inkslate-server/src/mcp/`, add `dock_deck`, and the number of deck pages to `dock_status`. The list of tools in `AGENTS.md` changes in the same commit. Tests of set, read, clear, and a refused page over MCP (FR-002)
+- [x] T178 [US4] In `crates/inkslate-server/src/mcp/`, add `dock_deck`, and the number of deck pages to `dock_status`. The list of tools in `AGENTS.md` changes in the same commit. Tests of set, read, clear, and a refused page over MCP (FR-002)
 
 **Checkpoint:** An MCP client sets a deck and reads it back.
 

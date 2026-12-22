@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::{Dock, EntryRequest, ImageRequest, PlaylistRequest};
+use crate::{DeckPage, DeckRequest, Dock, EntryRequest, ImageRequest, PlaylistRequest};
 
 /// The fields every rendering tool takes besides its content.
 const TARGET_KEYS: [&str; 2] = ["device_id", "orientation"];
@@ -17,6 +17,7 @@ pub(super) fn call(dock: &Dock, name: &str, arguments: Value) -> Option<Result<V
         "dock_set_layout" => set_layout,
         "dock_set_image" => set_image,
         "dock_playlist" => playlist,
+        "dock_deck" => deck,
         "dock_status" => status,
         "dock_list_devices" => list_devices,
         "dock_ask" => ask,
@@ -123,6 +124,37 @@ fn playlist(dock: &Dock, arguments: Value) -> Result<Value, String> {
         Action::Advance => dock.advance_playlist(device).map_err(text)?,
     };
     serialized(&playlist)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeckArgs {
+    device_id: Option<DeviceId>,
+    pages: Option<Vec<DeckPage>>,
+}
+
+fn deck(dock: &Dock, arguments: Value) -> Result<Value, String> {
+    let args: DeckArgs = parse(arguments)?;
+    let device = args.device_id.as_ref();
+    let deck = match args.pages {
+        None => dock.deck(device).map_err(text)?,
+        Some(pages) if pages.is_empty() => {
+            dock.clear_deck(device).map_err(text)?;
+            None
+        }
+        Some(pages) => {
+            let request = DeckRequest { pages };
+            Some(dock.set_deck(device, request).map_err(text)?)
+        }
+    };
+    match deck {
+        Some(deck) => serialized(&deck),
+        None => {
+            let devices = dock.devices().map_err(text)?;
+            let id = &devices.resolve(device).map_err(text)?.id;
+            Ok(json!({ "device_id": id, "pages": [] }))
+        }
+    }
 }
 
 #[derive(Deserialize)]

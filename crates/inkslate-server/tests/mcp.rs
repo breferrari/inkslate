@@ -153,7 +153,7 @@ async fn stateless_era() {
         .post(&list, &[version, ("mcp-method", "tools/list")])
         .await;
     assert_eq!(body["result"]["resultType"], "complete");
-    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 8);
+    assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 9);
     assert!(body["result"]["ttlMs"].is_u64());
 
     let call = stateless(
@@ -372,6 +372,7 @@ async fn tool_list_is_fixed() {
             "dock_set_layout",
             "dock_set_image",
             "dock_playlist",
+            "dock_deck",
             "dock_status",
             "dock_list_devices",
             "dock_ask",
@@ -564,6 +565,44 @@ async fn playlist_actions() {
         host.tool_ok("dock_status", json!({})).await["playlist"]["index"],
         1
     );
+}
+
+#[tokio::test]
+async fn deck_set_read_and_cleared() {
+    let host = host();
+    let none = json!({ "device_id": "desk", "pages": [] });
+    assert_eq!(host.tool_ok("dock_deck", json!({})).await, none);
+    let mut named = focus();
+    named["name"] = "Today".into();
+    let set = host
+        .tool_ok("dock_deck", json!({ "pages": [named, focus()] }))
+        .await;
+    assert_eq!(set["pages"][0]["name"], "TODAY");
+    assert_eq!(set["pages"][1]["payload"]["target"], "Ship MCP");
+    assert!(set["set_at"].is_string());
+    assert_eq!(host.tool_ok("dock_deck", json!({})).await, set);
+    let status = host.tool_ok("dock_status", json!({})).await;
+    assert_eq!(status["deck_pages"], 2);
+    assert!(status["frame"].is_null(), "the sleep frame is not set");
+    let shelf = json!({ "device_id": "shelf" });
+    assert_eq!(host.tool_ok("dock_deck", shelf).await["pages"], json!([]));
+
+    for pages in [
+        json!([focus(), { "layout": "image", "file_path": "art.png" }]),
+        json!([focus(), { "layout": "focus", "payload": {} }]),
+        json!(vec![focus(); 9]),
+        json!([{ "name": "A long name", "layout": "focus", "payload": focus()["payload"] }]),
+    ] {
+        host.tool_error("dock_deck", json!({ "pages": pages }))
+            .await;
+    }
+    host.tool_error("dock_deck", json!({ "page": [] })).await;
+    assert_eq!(host.tool_ok("dock_deck", json!({})).await, set);
+
+    let cleared = host.tool_ok("dock_deck", json!({ "pages": [] })).await;
+    assert_eq!(cleared, none);
+    let status = host.tool_ok("dock_status", json!({})).await;
+    assert!(status.get("deck_pages").is_none());
 }
 
 #[tokio::test]

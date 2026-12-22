@@ -31,6 +31,10 @@ Read these before specifying, planning, or implementing:
 - [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan
 - [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) — the screen description, version 3, and the signed press
 - [`specs/004-agent-approvals/tasks.md`](specs/004-agent-approvals/tasks.md) — its task list
+- [`specs/005-frame-deck/spec.md`](specs/005-frame-deck/spec.md) — the local frame deck: pages the reader flips without the network
+- [`specs/005-frame-deck/plan.md`](specs/005-frame-deck/plan.md) — its plan
+- [`specs/005-frame-deck/contracts/deck.md`](specs/005-frame-deck/contracts/deck.md) — what the screen route answers with a deck
+- [`specs/005-frame-deck/tasks.md`](specs/005-frame-deck/tasks.md) — its task list
 
 ## Spec Kit workflow
 
@@ -62,8 +66,8 @@ These rules come from the constitution. A change that violates a principle needs
 - Mark profiles `upstream-documented` until physical-device testing in Step 0. Do not treat unverified gray levels, controllers, or power-detect behavior as confirmed. Use `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Serve a 2-bit BMP with native palette `0/85/170/255`.
 - Implement the host as one Rust Cargo workspace. The crates are in [`plan.md`](specs/001-smart-dock-mvp/plan.md#host-stack).
 - Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback requires an ADR in `docs/adr/NNNN-<slug>.md` with Context, Decision, and Consequences. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
-- Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`, `dock_ask`, `dock_answer`, and `dock_withdraw`. The action secret is managed with `inkslate device actions`, never over MCP.
-- The public listener has three routes per device and no others: the frame, the screen description, and `POST /d/{device_id}/action`. A press is accepted only with a valid signature under the device's action secret.
+- Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_deck`, `dock_status`, `dock_list_devices`, `dock_ask`, `dock_answer`, and `dock_withdraw`. The action secret is managed with `inkslate device actions`, never over MCP.
+- The public listener has three routes per device and no others: the frame, the screen description, and `POST /d/{device_id}/action`. The deck is an answer of the screen route, `?deck`, not a fourth. A press is accepted only with a valid signature under the device's action secret.
 - Publish the public frame pull with Tailscale Funnel on HTTPS 443. Publish tailnet MCP/CLI with `tailscale serve` on HTTPS 8443.
 - Keep secrets (Funnel tokens, Tailscale auth keys) out of git.
 
