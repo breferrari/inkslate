@@ -12,7 +12,11 @@
 //! card NEXT
 //!  text body Record the demo
 //! ```
+//!
+//! Stacks take their children as a `Vec` here and on the screen: every other
+//! iterator, each length of array included, is one more copy of `extend`.
 
+use alloc::vec;
 use alloc::vec::Vec;
 
 use xpui::prelude::*;
@@ -251,13 +255,16 @@ fn children<'a>(
                     return Err(refused);
                 }
                 let label = HStack::new(0)
-                    .extend([plate(said, (8, 4), Shape::Rect), Spacer::new().boxed()])
+                    .extend(vec![
+                        plate(said, (8, 4), Shape::Rect),
+                        Spacer::new().boxed(),
+                    ])
                     .boxed();
                 let inside = VStack::new(8)
                     .extend(children(lines, depth + 1, buttons)?)
                     .padding(12)
                     .boxed();
-                VStack::new(0).extend([label, inside]).border(3).boxed()
+                VStack::new(0).extend(vec![label, inside]).border(3).boxed()
             }
             "text" => {
                 let (style, words) = word(said);

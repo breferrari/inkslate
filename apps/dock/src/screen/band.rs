@@ -1,6 +1,7 @@
 //! The bar across the top.
 
 use alloc::string::String;
+use alloc::vec;
 
 use xpui::prelude::*;
 use xpui::{Alignment, AnyView, Edges, Font, HStack, Ink, Shape, Spacer};
@@ -57,7 +58,7 @@ impl Dock {
         };
         HStack::new(8)
             .align(Alignment::Center)
-            .extend([
+            .extend(vec![
                 Text::new(name).bold().foreground(Ink::White).boxed(),
                 Spacer::new().boxed(),
                 corner,

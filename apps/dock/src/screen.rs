@@ -125,7 +125,7 @@ impl Screen for Dock {
                     return picture;
                 }
                 return VStack::new(0)
-                    .extend([self.band(APP), picture.flexible().boxed()])
+                    .extend(vec![self.band(APP), picture.flexible().boxed()])
                     .boxed();
             }
             Shown::Problem(problem) => (APP, problem::views(problem)),
@@ -146,7 +146,7 @@ impl Screen for Dock {
             }
         };
         VStack::new(0)
-            .extend([
+            .extend(vec![
                 self.band(name),
                 VStack::new(16).extend(views).padding(16).flexible().boxed(),
             ])
