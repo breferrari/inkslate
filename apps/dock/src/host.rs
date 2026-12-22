@@ -69,7 +69,7 @@ impl Settings {
     /// status and the body of the answer. Connecting is also what puts a
     /// frame that is still owed on the panel: the request itself does not.
     #[inline(never)]
-    fn send(&self, path: &[u8], body: &[u8]) -> Result<(u16, Vec<u8>), Error> {
+    fn send(&self, path: &[u8], body: &[u8]) -> Result<(u16, Result<String, Error>), Error> {
         if system::dsn_wifi_connect() < 0 {
             return Err(Error::Unavailable);
         }
@@ -83,7 +83,8 @@ impl Settings {
         let answer = request
             .header("Authorization", &self.bearer)
             .send(&mut room)?;
-        Ok((answer.status, answer.body.to_vec()))
+        let page = String::from_utf8(answer.body.to_vec()).map_err(|_| Error::Format);
+        Ok((answer.status, page))
     }
 
     /// Asks the host for the screen.
@@ -94,11 +95,9 @@ impl Settings {
     /// [`Error::Unavailable`] when it does not answer or answers anything
     /// but a description or "none".
     pub fn screen(&self) -> Result<Answer, Error> {
-        let (status, body) = self.send(b"/screen", &[])?;
+        let (status, page) = self.send(b"/screen", &[])?;
         match status {
-            200 => String::from_utf8(body)
-                .map(Answer::Screen)
-                .map_err(|_| Error::Format),
+            200 => page.map(Answer::Screen),
             404 => Ok(Answer::NoScreen),
             401 | 403 => Err(Error::Denied),
             _ => Err(Error::Unavailable),
@@ -129,28 +128,27 @@ impl Settings {
     }
 
     /// Sends a press of `action` on the page `page`, whose counter is
-    /// `count`, and gives the page the host answers with. It is empty when
-    /// the host has none to show.
+    /// `count`, and gives the page the host answers with, and whether it
+    /// refused the press for it. The page is empty when the host has none to
+    /// show.
     ///
     /// # Errors
     ///
     /// [`Error::Unavailable`] unless the host took the press or answered
     /// that the page is no longer the one to press.
-    pub fn press(&self, page: &str, count: &str, action: &str) -> Result<String, Error> {
+    pub fn press(&self, page: &str, count: &str, action: &str) -> Result<(String, bool), Error> {
         let mut next = count.as_bytes().to_vec();
-        let mut at = next.len();
-        loop {
-            if at == 0 {
-                next.insert(0, b'1');
+        for digit in next.iter_mut().rev() {
+            if *digit != b'9' {
+                *digit += 1;
                 break;
             }
-            at -= 1;
-            if next[at] == b'9' {
-                next[at] = b'0';
-            } else {
-                next[at] += 1;
-                break;
-            }
+            *digit = b'0';
+        }
+        // Only nines give a number that starts with 0.
+        if let Some(first) = next.first_mut().filter(|digit| **digit == b'0') {
+            *first = b'1';
+            next.push(b'0');
         }
         let mut body = Vec::with_capacity(160);
         for part in [
@@ -168,9 +166,9 @@ impl Settings {
         body.extend_from_slice(b"mac ");
         body.extend_from_slice(&mac);
         body.push(b'\n');
-        let (status, body) = self.send(b"/action", &body)?;
+        let (status, page) = self.send(b"/action", &body)?;
         match status {
-            200 | 409 => String::from_utf8(body).map_err(|_| Error::Format),
+            200 | 409 => Ok((page?, status == 409)),
             _ => Err(Error::Unavailable),
         }
     }

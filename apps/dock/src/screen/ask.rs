@@ -7,7 +7,7 @@ use xpui_dessen::{Error, system};
 use super::problem::{
     GRAY_PICTURE, NO_SETTINGS, NOT_REACHED, NOT_READ, TOKEN_REFUSED, UPDATE_NEEDED,
 };
-use super::{Dock, Focus, Request, Shown, frame_path};
+use super::{Dock, Focus, Request, Shown, bit, frame_path};
 use crate::describe::{self, Buttons, Refused};
 use crate::host::{self, Answer};
 use crate::page::{Page, Trust};
@@ -18,14 +18,15 @@ impl Dock {
     /// request for the screen, and not beside a question's live buttons.
     pub(super) fn fetch(&mut self) {
         self.turned = None;
-        let pressed = match self.request.take() {
-            Some(Request::Press(place)) => self.send(place),
-            _ => None,
+        let asks = match self.request.take() {
+            Some(Request::Press(place)) => {
+                self.pressed.0 = 0;
+                self.press(place, true)
+            }
+            _ => true,
         };
-        let asks = !self.unsent && pressed.as_ref().is_none_or(String::is_empty);
-        let served = if asks { self.ask() } else { pressed };
-        if let Some(text) = served {
-            self.take(text);
+        if asks && let Some(text) = self.ask() {
+            self.take(text, None);
         }
         if let Some(settings) = &self.settings
             && asks
@@ -34,6 +35,21 @@ impl Dock {
         {
             settings.deck();
         }
+    }
+
+    /// Sends the press of the button at `place` and shows the page the host
+    /// answers with. A key's press that was refused because its page expired is
+    /// sent once more, for the new page, if `again`. Gives whether the host had no page.
+    #[inline(never)]
+    fn press(&mut self, place: u8, again: bool) -> bool {
+        let Some((text, refused)) = self.send(place) else {
+            return false;
+        };
+        if text.is_empty() {
+            return true;
+        }
+        self.take(text, (again && refused).then_some(place))
+            .is_some_and(|at| self.press(at, false))
     }
 
     /// Asks the host for the screen. Gives the page it served, or shows what
@@ -74,19 +90,34 @@ impl Dock {
         None
     }
 
-    /// Shows a page the host served, if it reads.
+    /// Shows a page the host served, if it reads. When it came with the refusal
+    /// of a press of the key at `refused`, gives the place on it to send that
+    /// press again, if the last page only expired.
     #[inline(never)]
-    fn take(&mut self, text: String) {
+    fn take(&mut self, text: String, refused: Option<u8>) -> Option<u8> {
         let mut page = Page::open(text, self.settings.as_ref());
         // The last page was not put on the card if it failed its check.
         let unkept = self.page.trust == Trust::Failed;
-        let question = describe::press(&page.text, 0).map(|(page, ..)| page);
-        let last = describe::press(&self.page.text, 0).map(|(page, ..)| page);
-        if question.is_some() && question != last {
-            self.focus = match self.pressable() {
-                true => Focus::Leaving,
-                false => Focus::Opening,
-            };
+        let mut again = None;
+        if let Some((id, count)) = describe::identity(&page.text) {
+            let last = describe::identity(&self.page.text);
+            if last.is_none_or(|(last, _)| last != id) {
+                // The identity of a macropad changes by itself, so from one
+                // to the next the focus stays, if it has a key there.
+                let macropads = self.macropad() && describe::keys(&page.text);
+                self.focus = match self.pressable() {
+                    true if macropads && describe::keeps_places(&self.page.text, &page.text) => {
+                        self.focus
+                    }
+                    true => Focus::Leaving,
+                    false => Focus::Opening,
+                };
+                // The same counter says that the press was never taken.
+                if macropads && last.is_some_and(|(_, last)| last == count) {
+                    again =
+                        refused.and_then(|at| describe::same_key(&self.page.text, at, &page.text));
+                }
+            }
         }
         self.shown = match describe::read(&page.text, Buttons::default()).map(|_| ()) {
             Ok(()) => {
@@ -101,19 +132,25 @@ impl Dock {
         };
         self.page.time = page.time;
         self.page.trust = page.trust;
+        again.filter(|_| self.pressable())
     }
 
     /// Sends the press of the button at `place`, and gives the page the host
-    /// answers with: an empty one when it has none to show.
-    #[inline(never)]
-    fn send(&mut self, place: u8) -> Option<String> {
-        let sent = match (&self.settings, describe::press(&self.page.text, place)) {
-            (Some(settings), Some((page, count, action))) => {
-                settings.press(page, count, action).ok()
+    /// answers with, an empty one when it has none to show, and whether it
+    /// refused the press.
+    fn send(&mut self, place: u8) -> Option<(String, bool)> {
+        let page = &self.page.text;
+        let sent = match (
+            &self.settings,
+            describe::identity(page),
+            describe::button_at(page, place),
+        ) {
+            (Some(settings), Some((page, count)), Some(action)) => {
+                settings.press(page, count, describe::word(action).0).ok()
             }
             _ => None,
         };
-        self.pressed = Some((place, system::dsn_time()));
+        self.pressed = (self.pressed.0 | bit(place), system::dsn_time());
         self.unsent = sent.is_none();
         self.away &= self.unsent;
         sent

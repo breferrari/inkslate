@@ -92,6 +92,7 @@ impl<'a> Lines<'a> {
         }
     }
 
+    #[inline(never)]
     fn end(&self) -> usize {
         let rest = self.text.as_bytes().get(self.at..).unwrap_or_default();
         let length = rest.iter().position(|&byte| byte == b'\n');
@@ -110,12 +111,14 @@ impl<'a> Lines<'a> {
 }
 
 /// Whether `text` describes a macropad.
+#[inline(never)]
 pub fn keys(text: &str) -> bool {
     text.starts_with(KEYS)
 }
 
 /// The first word of `said`, and what follows it.
-fn word(said: &str) -> (&str, &str) {
+#[inline(never)]
+pub fn word(said: &str) -> (&str, &str) {
     let at = said.bytes().position(|byte| byte == b' ');
     at.and_then(|at| Some((said.get(..at)?, said.get(at + 1..)?)))
         .unwrap_or((said, ""))
@@ -370,6 +373,7 @@ fn children<'a>(
 
 /// Steps over a page's identity and counter, the two lines after the band,
 /// and gives them.
+#[inline(never)]
 fn mark<'a>(lines: &mut Lines<'a>) -> Option<(&'a str, &'a str)> {
     let page = lines.peek()?.strip_prefix("page ")?;
     lines.step();
@@ -378,25 +382,55 @@ fn mark<'a>(lines: &mut Lines<'a>) -> Option<(&'a str, &'a str)> {
     Some((page, count))
 }
 
-/// The identity and counter of the page `text` describes, and the action of
-/// its button or key at `place`.
-pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
+/// The lines of `text` after the band.
+fn after_band(text: &str) -> Lines<'_> {
     let mut lines = Lines::new(text);
     lines.step();
     lines.step();
-    let (page, count) = mark(&mut lines)?;
+    lines
+}
+
+/// The identity and counter of the page `text` describes, if it has buttons.
+pub fn identity(text: &str) -> Option<(&str, &str)> {
+    mark(&mut after_band(text))
+}
+
+/// The button or key of `text` at `place`: its line from the action on.
+pub fn button_at(text: &str, place: u8) -> Option<&str> {
+    let mut lines = after_band(text);
     let mut left = place;
     while let Some(line) = lines.peek() {
         lines.step();
         let (kind, said) = word(line.trim_ascii_start());
         if matches!(kind, "button" | "key") {
             if left == 0 {
-                return Some((page, count, word(word(said).1).0));
+                return Some(word(said).1);
             }
             left -= 1;
         }
     }
     None
+}
+
+/// Whether the macropad `new` has a key at every place where `old` has one.
+pub fn keeps_places(old: &str, new: &str) -> bool {
+    (0..6).all(|at| button_at(new, at).is_some() || button_at(old, at).is_none())
+}
+
+/// Where the macropad `new` has the key that `old` has at `place`: one with the
+/// same action, taps, and label.
+pub fn same_key(old: &str, place: u8, new: &str) -> Option<u8> {
+    let key = button_at(old, place)?;
+    (0..6).find(|&at| button_at(new, at).is_some_and(|other| face(key).eq(face(other))))
+}
+
+/// A key's line from the action on, without the state, its third word.
+fn face(key: &str) -> impl Iterator<Item = u8> {
+    let mut spaces = 0;
+    key.bytes().filter(move |&byte| {
+        spaces += u32::from(byte == b' ');
+        spaces != 2
+    })
 }
 
 /// The band's name and the views of a description.

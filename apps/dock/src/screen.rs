@@ -93,9 +93,11 @@ pub struct Dock {
     away: bool,
     /// The last press got no answer.
     unsent: bool,
-    /// The place of the last button or key pressed, and when its press ended, by
-    /// the reader's clock in seconds.
-    pressed: Option<(u8, u32)>,
+    /// The places of the key last pressed, a bit for each, and when its press
+    /// ended, by the reader's clock in seconds. It has two when the press was sent
+    /// again for a page that has the key elsewhere: where it is, and where the tap
+    /// was.
+    pressed: (u32, u32),
     focus: Focus,
 }
 
@@ -110,7 +112,7 @@ impl Default for Dock {
             armed: None,
             away: false,
             unsent: false,
-            pressed: None,
+            pressed: (0, 0),
             focus: Focus::Kept,
         }
     }
@@ -122,7 +124,8 @@ impl Dock {
         matches!(self.shown, Shown::Page)
             && self.turned.is_none()
             && self.page.trust == Trust::Verified
-            && describe::press(&self.page.text, 0).is_some()
+            && describe::identity(&self.page.text).is_some()
+            && describe::button_at(&self.page.text, 0).is_some()
     }
 
     /// Whether the host's screen is a macropad, live or not.
@@ -133,8 +136,8 @@ impl Dock {
     /// Whether a tap on the key at `place` may have been made while its last
     /// press was out.
     fn late(&self, place: u8) -> bool {
-        self.pressed
-            .is_some_and(|(last, at)| last == place && system::dsn_time().wrapping_sub(at) < LATE)
+        let (places, at) = self.pressed;
+        places & bit(place) != 0 && system::dsn_time().wrapping_sub(at) < LATE
     }
 
     /// What a key or a swipe asks for that turns the page `by` places, or
@@ -167,6 +170,11 @@ impl Dock {
             }
         }
     }
+}
+
+/// The bit of a key's place. A macropad has six.
+fn bit(place: u8) -> u32 {
+    1u32.wrapping_shl(u32::from(place))
 }
 
 /// Where the host's picture is kept on the card.

@@ -130,6 +130,19 @@ walk macropad-tapped-beside sizes=480x800 board=touch fs=fixtures/storage/macrop
 walk macropad-lost sizes=480x800 board=touch fs=fixtures/storage/macropad-lost net=fixtures/net expect="No answer" : @"Desk Lamp"
 walk macropad-lost-asked sizes=480x800 board=buttons fs=fixtures/storage/macropad-lost net=fixtures/net expect="as of 13:42" : c c n
 walk macropad-running sizes=480x800 board=touch fs=fixtures/storage/macropad-running net=fixtures/net expect="RUNNING" : @"Desk Lamp"
+# A press for a page that expired is sent once more, and no third time. The focus stays on its key.
+walk macropad-expired sizes=480x800 fs=fixtures/storage/macropad-expired net=fixtures/net expect="as of 13:42" : @"Desk Lamp"
+# It was sent again for the key's new place: just after it, that place takes two taps, and so does the one that was tapped.
+walk macropad-expired-moved sizes=480x800 board=touch fs=fixtures/storage/macropad-expired-moved net=fixtures/net expect="Tap again" : @"Desk Lamp" @"Desk Lamp"
+walk macropad-expired-tapped sizes=480x800 board=touch fs=fixtures/storage/macropad-expired-moved net=fixtures/net expect="Tap again" : @"Desk Lamp" @"In Call, DND"
+# It is not sent again when it was taken, or when the key has another label or other taps: one tap on the key sends.
+walk macropad-expired-taken sizes=480x800 board=touch fs=fixtures/storage/macropad-expired-taken net=fixtures/net expect="Desk Lamp" : @"Desk Lamp" @"Desk Lamp"
+walk macropad-expired-label sizes=480x800 board=touch fs=fixtures/storage/macropad-expired-label net=fixtures/net expect="Desk Lamps" : @"Desk Lamp" @"Desk Lamps"
+walk macropad-expired-taps sizes=480x800 board=touch fs=fixtures/storage/macropad-expired-taps net=fixtures/net expect="Deploy Staging" : @"Deploy Staging" @"Tap again" @"Deploy Staging"
+# The key is gone: the focus goes to the first one.
+walk macropad-expired-gone sizes=480x800 fs=fixtures/storage/macropad-expired-gone net=fixtures/net expect="Focus 25m" : @"Desk Lamp"
+# The new page does not verify.
+walk macropad-expired-forged sizes=480x800 fs=fixtures/storage/macropad-expired-forged net=fixtures/net expect="Not verified" : @"Desk Lamp"
 # A question in the answer to a press opens with nothing armed.
 walk macropad-question sizes=480x800 board=buttons fs=fixtures/storage/macropad-question net=fixtures/net expect="Reject" : c c
 walk macropad-question-armed sizes=480x800 board=touch fs=fixtures/storage/macropad-question net=fixtures/net expect="Tap again" : @"Desk Lamp" @Approve

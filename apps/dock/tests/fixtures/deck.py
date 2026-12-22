@@ -141,9 +141,9 @@ reader("deck-forged")
 host("full", feed("AGENT FEED", "19:11", LONG), deck(full))
 reader("full")
 
-def macropad(keys, across=2, count=41, place="", now="13:42"):
+def macropad(keys, across=2, count=41, place="", now="13:42", page="9f2c41d07a3be518"):
     """A macropad of `keys`, each its action, taps, state, and label, `across` in a row."""
-    text = f"inkslate 4\nband MACROPAD{place}\npage 9f2c41d07a3be518\ncount {count}\n"
+    text = f"inkslate 4\nband MACROPAD{place}\npage {page}\ncount {count}\n"
     for at in range(0, len(keys), across):
         row = keys[at:at + across]
         text += "h 12\n"
@@ -215,3 +215,22 @@ host("macropad-old", signed(untagged(six).replace("inkslate 4", "inkslate 3")), 
 reader("macropad-old")
 host("macropad-button", signed(untagged(six).replace(" key line focus 2 -", " button line focus")), NONE)
 reader("macropad-button")
+
+# The page a press was for is no longer good: the host refuses it with the page as
+# it is. Each file here answers every press, so the press sent again is refused too.
+def expired(device, keys, count=41):
+    host(device, six, NONE)
+    answer(device, macropad(keys, count=count, page="03d8b7e6f5a4c192"), 409)
+    reader(device)
+
+focus, deploy, ci, lamp, dnd, track = keys("OFF")
+expired("macropad-expired", keys("OFF"))
+expired("macropad-expired-moved", [focus, lamp, ci, dnd, deploy, track])
+# Not the same press any more: it was taken, or the key's label or taps changed, or it is gone.
+expired("macropad-expired-taken", [focus, lamp, ci, dnd, deploy, track], count=42)
+expired("macropad-expired-label", [focus, ("lamp", 1, "OFF", "Desk Lamps"), ci, dnd, deploy, track])
+expired("macropad-expired-taps", [focus, lamp, ci, dnd, ("deploy", 1, "-", "Deploy Staging"), track])
+expired("macropad-expired-gone", [focus])
+expired("macropad-expired-forged", keys("OFF"))
+answer("macropad-expired-forged",
+    macropad(keys("OFF"), page="03d8b7e6f5a4c192").replace("lamp 1 OFF", "lamp 1 ON"), 409)
