@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -15,10 +15,27 @@ pub struct DataLock {
 /// Waits for the lock file at `path`, creating it when missing. The file
 /// stays: deleting it would let two holders lock two different files.
 pub(crate) fn acquire(path: &Path) -> Result<DataLock> {
+    let file = open(path)?;
+    file.lock().map_err(|e| Error::io(path, e))?;
+    Ok(DataLock { _file: file })
+}
+
+/// As [`acquire`], without waiting: `None` when another holds the file. The
+/// system lets go of it when its holder ends, however that happens.
+pub(crate) fn try_acquire(path: &Path) -> Result<Option<DataLock>> {
+    let file = open(path)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(DataLock { _file: file })),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(Error::io(path, e)),
+    }
+}
+
+fn open(path: &Path) -> Result<File> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     }
-    let file = File::options()
+    File::options()
         .write(true)
         .create(true)
         .truncate(false)
@@ -29,9 +46,7 @@ pub(crate) fn acquire(path: &Path) -> Result<DataLock> {
             ErrorKind::PermissionDenied => File::open(path),
             _ => Err(e),
         })
-        .map_err(|e| Error::io(path, e))?;
-    file.lock().map_err(|e| Error::io(path, e))?;
-    Ok(DataLock { _file: file })
+        .map_err(|e| Error::io(path, e))
 }
 
 #[cfg(test)]
@@ -57,6 +72,17 @@ mod tests {
                 });
             }
         });
+    }
+
+    #[test]
+    fn taken_lock_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.lock");
+        let held = try_acquire(&path).unwrap();
+        assert!(held.is_some());
+        assert!(try_acquire(&path).unwrap().is_none());
+        drop(held);
+        assert!(try_acquire(&path).unwrap().is_some());
     }
 
     #[cfg(unix)]

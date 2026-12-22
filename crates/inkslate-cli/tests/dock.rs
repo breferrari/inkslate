@@ -402,3 +402,20 @@ fn serve_reports_taken_port() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("cannot listen on 127.0.0.1"));
 }
+
+#[test]
+fn one_host_for_a_folder() {
+    let (sandbox, _) = Sandbox::with_desk();
+    let mut first = Server::start(&sandbox);
+    let refused = sandbox.run(&["serve", "--port", "0"]);
+    assert!(!refused.status.success());
+    let reason = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        reason.contains("another inkslate serve already uses"),
+        "{reason}"
+    );
+
+    first.child.kill().unwrap();
+    first.child.wait().unwrap();
+    Server::start(&sandbox);
+}

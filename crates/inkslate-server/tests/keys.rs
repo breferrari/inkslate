@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use inkslate_core::{
     Action, ActionCommand, ActionLabel, ActionName, ActionRegistry, NewApproval, Taps,
 };
-use inkslate_server::{Dock, MacropadChange, RunLimits};
+use inkslate_server::{Dock, Error, MacropadChange, RunLimits};
 
 /// Long enough for any command here that is meant to end.
 const LIMITS: RunLimits = RunLimits {
@@ -347,9 +347,7 @@ async fn restart_runs_nothing_again() {
     let first = host.send(press.clone()).await;
     assert_eq!(Host::state(&text(first).await), "RUNNING");
 
-    let next = host.open(LIMITS);
-    assert_eq!(next.abandon_runs().unwrap(), [name("lamp")]);
-    assert!(next.abandon_runs().unwrap().is_empty());
+    let _next = host.open(LIMITS).take_host().unwrap();
     let again = host.send(press).await;
     assert_eq!(again.status(), StatusCode::CONFLICT);
     assert_eq!(Host::state(&text(again).await), "UNKNOWN");
@@ -368,7 +366,7 @@ async fn damaged_states_run_nothing() {
     assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!((host.runs(), host.mark().await.1), (0, count));
 
-    assert!(host.dock.abandon_runs().unwrap().is_empty());
+    let _next = host.dock.take_host().unwrap();
     assert_eq!(host.send(press).await.status(), StatusCode::OK);
     assert_eq!(host.runs(), 1);
 }
@@ -430,4 +428,21 @@ fn removal_beats_a_waiting_press() {
     });
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(host.runs(), 0);
+}
+
+#[tokio::test]
+async fn second_host_refused() {
+    let host = Host::with_lamp(quick_answer(), slow_lamp);
+    let first = host.dock.take_host().unwrap();
+    let (page, _) = host.mark().await;
+    host.send(host.press(&page, "lamp", 1)).await;
+
+    let refused = host.open(LIMITS).take_host().unwrap_err();
+    assert!(matches!(refused, Error::HostRunning(_)), "{refused}");
+    let during = host.send(host.press(&page, "lamp", 2)).await;
+    assert_eq!(during.status(), StatusCode::CONFLICT);
+    assert_eq!(host.settled().await, "ON");
+    assert_eq!(host.runs(), 1);
+    drop(first);
+    assert!(host.open(LIMITS).take_host().is_ok());
 }

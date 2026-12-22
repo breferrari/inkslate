@@ -124,6 +124,16 @@ impl DataDir {
         }
     }
 
+    /// Holds the data directory for a host that serves it. `None` when
+    /// another host does.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the lock file cannot be opened or locked.
+    pub fn lock_host(&self) -> Result<Option<DataLock>> {
+        lock::try_acquire(&self.root.join("serve.lock"))
+    }
+
     /// Holds a reader's slot, for a change to more than one of its files or
     /// one that depends on what a file holds. Waits for the present holder,
     /// so a thread that asks twice waits forever.

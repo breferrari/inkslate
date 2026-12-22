@@ -1,9 +1,9 @@
-use inkslate_core::{Action, ActionName, RunId};
+use inkslate_core::{Action, ActionName, DataLock, RunId};
 
 use super::run::{Run, log_press};
 use super::{Dock, Screen, Slot};
 use crate::sign::{self, TAG_DIGITS};
-use crate::{Result, log};
+use crate::{Error, Result, log};
 
 /// The first line of a press: the format's name and version.
 const PRESS_VERSION: &str = "press 1";
@@ -190,14 +190,33 @@ impl Dock {
         })
     }
 
-    /// Marks every command that was running when the last host stopped as
-    /// one whose end is not known, and names their actions. None is started
-    /// again. For the start of a host, before it takes a press.
+    /// Takes the data directory for a host, until the lock is dropped. Every
+    /// command that was running when the last host stopped is marked as one
+    /// whose end is not known, and none is started again.
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Core`] when the record cannot be read or written.
-    pub fn abandon_runs(&self) -> Result<Vec<ActionName>> {
+    /// [`Error::HostRunning`] when another host has it, whose commands still
+    /// run, and [`Error::Core`] when the lock file cannot be used.
+    pub fn take_host(&self) -> Result<DataLock> {
+        let Some(lock) = self.data.lock_host()? else {
+            return Err(Error::HostRunning(self.data.root().to_path_buf()));
+        };
+        match self.abandon_runs() {
+            Ok(names) => {
+                for name in names {
+                    log::line(format_args!(
+                        "press  {name}: the last host stopped during it"
+                    ));
+                }
+            }
+            // Their keys then take no press, and the readers are still served.
+            Err(e) => log::error(e),
+        }
+        Ok(lock)
+    }
+
+    fn abandon_runs(&self) -> Result<Vec<ActionName>> {
         if let Some(damage) = self.data.mend_action_states()? {
             log::error(damage);
         }

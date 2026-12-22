@@ -1,5 +1,6 @@
 use std::fmt;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use inkslate_core::DeviceId;
 
@@ -25,6 +26,8 @@ pub enum Error {
     DeviceChanged(DeviceId),
     /// An approval cannot be asked, read, or withdrawn.
     Approval(String),
+    /// Another host serves this data directory.
+    HostRunning(PathBuf),
     /// A listener could not take its address.
     Bind {
         /// The address asked for.
@@ -50,6 +53,12 @@ impl fmt::Display for Error {
                 f,
                 "device {id} was changed while its frame was rendered; try again"
             ),
+            Self::HostRunning(root) => write!(
+                f,
+                "another inkslate serve already uses {}; stop it first, \
+                 or set INKSLATE_DATA_DIR to another folder",
+                root.display()
+            ),
             Self::Bind { address, source } => write!(f, "cannot listen on {address}: {source}"),
             Self::Serve(e) => write!(f, "the listener stopped: {e}"),
         }
@@ -66,6 +75,7 @@ impl std::error::Error for Error {
             | Self::Deck(_)
             | Self::Macropad(_)
             | Self::Approval(_)
+            | Self::HostRunning(_)
             | Self::DeviceChanged(_) => None,
             Self::Bind { source, .. } | Self::Serve(source) => Some(source),
         }
