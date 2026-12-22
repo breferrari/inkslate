@@ -30,3 +30,4 @@ approval-forged approval-forged waiting
 approval-no-secret approval-no-secret waiting
 full full waiting
 full-again full waiting
+approval-left approval-left waiting

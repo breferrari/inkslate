@@ -1,4 +1,8 @@
 //! The inkslate host: where it is, and what it has for this reader.
+//!
+//! A path takes 256 bytes of stack, and twice that while it is made. What
+//! holds one stays out of line, or it is in the frame of a caller that goes on
+//! to read a page.
 
 use alloc::string::String;
 use alloc::vec;
@@ -37,6 +41,7 @@ pub struct Settings {
 
 impl Settings {
     /// The settings, or `None` without a `dock` file that has an address.
+    #[inline(never)]
     pub fn load() -> Option<Settings> {
         let mut text = [0u8; 512];
         let length = system::dsn_fs_read(&files::config("dock").ok()?, &mut text);
@@ -216,6 +221,7 @@ pub fn one_bit(path: &[u8]) -> bool {
 }
 
 /// The description kept on the card from the last time it was read.
+#[inline(never)]
 pub fn kept() -> Option<String> {
     let path = files::cache("screen").ok()?;
     let mut text = vec![0u8; LONGEST];
@@ -225,6 +231,7 @@ pub fn kept() -> Option<String> {
 }
 
 /// Keeps `text` on the card for the next start.
+#[inline(never)]
 pub fn keep(text: &str) {
     if let Ok(path) = files::cache("screen") {
         system::dsn_fs_write(&path, text.as_bytes());

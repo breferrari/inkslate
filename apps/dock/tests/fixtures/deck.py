@@ -53,7 +53,18 @@ def host(device, screen, deck=None):
     if deck is not None:
         write(f"net/dock.test/d/{device}/screen%3Fdeck", deck)
 
+def served(device):
+    """A page another script's host served."""
+    with open(os.path.join(out, f"net/dock.test/d/{device}/screen")) as file:
+        return file.read()
+
+def untagged(page):
+    return page[:-TAG_LINE]
+
 LONG = [("release-watch", "14:10"), ("ci-runner", "13:52"), ("inbox", "13:05")]
 
 host("full", feed("AGENT FEED", "19:11", LONG))
 reader("full")
+
+# An approval left on the card from the last run is not to be answered.
+reader("left", "nowhere", screen=untagged(served("approval")).rsplit("now ", 1)[0])

@@ -53,3 +53,5 @@ walk approval-stale sizes=480x800 fs=fixtures/storage/stale net=fixtures/net exp
 # A page whose tag does not verify, and a reader with no secret: no button works.
 walk approval-forged sizes=480x800 fs=fixtures/storage/badtag net=fixtures/net expect="Not verified" : @Approve
 walk approval-no-secret sizes=480x800 fs=fixtures/storage/nosecret net=fixtures/net expect="Reject" : @Approve
+# An approval left on the card from the last run, with the host away: its buttons take no tap.
+walk approval-left sizes=480x800 fs=fixtures/storage/left expect="Kept screen" :
