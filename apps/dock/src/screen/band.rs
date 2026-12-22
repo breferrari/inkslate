@@ -25,6 +25,10 @@ impl Dock {
             (None, Some(words)) if on_page => return (words.into(), true),
             _ => {}
         }
+        // The band is over a picture only to say this.
+        if matches!(self.shown, Shown::Picture) {
+            return ("No host".into(), true);
+        }
         let (lead, timed) = match (on_page, self.away, self.page.time.is_empty()) {
             (false, ..) | (_, false, true) => ("", false),
             (_, true, true) => ("Kept screen", false),

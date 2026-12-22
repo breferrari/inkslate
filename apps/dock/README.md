@@ -36,7 +36,7 @@ Without it the app works as before and no button takes a tap. `inkslate device a
 - When the host has a picture instead, the frame, if it is 1-bit (`--mode mono1`). A picture in grays is not drawn; the sleep screen still shows it.
 - The last screen it read, at once on start, before it asks the host.
 
-A tap, or Confirm, asks the host again.
+A tap, or Confirm, asks the host again. If the host does not answer, what is shown stays and the corner says `No host`. A picture has no corner, so the bar is drawn over its top until the host answers.
 
 ### Buttons
 

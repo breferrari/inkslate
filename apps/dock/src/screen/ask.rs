@@ -7,7 +7,7 @@ use xpui_dessen::Error;
 use super::problem::{
     GRAY_PICTURE, NO_SETTINGS, NOT_REACHED, NOT_READ, TOKEN_REFUSED, UPDATE_NEEDED,
 };
-use super::{Dock, Request, Shown, frame_path};
+use super::{Dock, Focus, Request, Shown, frame_path};
 use crate::describe::{self, Buttons, Refused};
 use crate::host::{self, Answer};
 use crate::page::{Page, Trust};
@@ -68,6 +68,14 @@ impl Dock {
         let Page { text, time, trust } = Page::open(text, self.settings.as_ref());
         // The last page was not put on the card if it failed its check.
         let unkept = self.page.trust == Trust::Failed;
+        let question = describe::press(&text, 0).map(|(page, ..)| page);
+        let last = describe::press(&self.page.text, 0).map(|(page, ..)| page);
+        if question.is_some() && question != last {
+            self.focus = match self.pressable() {
+                true => Focus::Leaving,
+                false => Focus::Opening,
+            };
+        }
         self.page.time = time;
         self.page.trust = trust;
         self.shown = match describe::read(&text, Buttons::default()).map(|_| ()) {

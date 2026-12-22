@@ -45,6 +45,8 @@ pub struct Buttons {
     pub armed: Option<u8>,
     /// The button whose press is on its way to the host.
     pub sending: Option<u8>,
+    /// The focus goes to the first button, when it is on none.
+    pub opening: bool,
 }
 
 /// Why a description was not read.
@@ -191,7 +193,12 @@ fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     } else {
         ButtonStyle::Bordered
     };
-    Button::new(label, Msg::Act(place)).style(look).boxed()
+    let button = Button::new(label, Msg::Act(place)).style(look);
+    if buttons.opening && place == 0 {
+        button.default_focus().boxed()
+    } else {
+        button.boxed()
+    }
 }
 
 /// The components at `depth`, each with the deeper lines under it.

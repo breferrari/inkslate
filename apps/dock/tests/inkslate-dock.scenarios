@@ -36,13 +36,15 @@ walk approval-disarmed sizes=480x800 fs=fixtures/storage/approval net=fixtures/n
 # The second tap sends the press, and the host's answer is shown.
 walk approval-approved sizes=480x800 fs=fixtures/storage/approval net=fixtures/net expect="APPROVED" : @Approve @"Tap again"
 # With keys alone: Next moves to Approve, and Confirm taps it.
-walk approval-keys sizes=480x800 board=buttons fs=fixtures/storage/approval net=fixtures/net expect="APPROVED" : n n c c
+walk approval-keys sizes=480x800 board=buttons fs=fixtures/storage/approval net=fixtures/net expect="APPROVED" : n c c
 # Moving off an armed button disarms it: back on it, one Confirm only arms.
 walk approval-moved sizes=480x800 board=buttons fs=fixtures/storage/approval net=fixtures/net expect="Tap again" : n n c n p c
 # A signed page without a button: Confirm asks the host again, which still has the approval.
 walk approved-keys sizes=480x800 board=buttons fs=fixtures/storage/approval net=fixtures/net expect="Reject" : n n c c c
 # The host does not take the press: the page keeps its buttons.
 walk approval-unsent sizes=480x800 fs=fixtures/storage/unsent net=fixtures/net expect="Not sent" : @Approve @"Tap again"
+# With keys, the focus stays on the button that was not sent, so trying again presses the same one.
+walk approval-unsent-keys sizes=480x800 board=buttons fs=fixtures/storage/unsent net=fixtures/net expect="Tap again" : n c c c
 # The press is for a page the host no longer has: its current page is shown.
 walk approval-stale sizes=480x800 fs=fixtures/storage/stale net=fixtures/net expect="Live dock on dessen" : @Approve @"Tap again"
 # A page whose tag does not verify, and a reader with no secret: no button works.
