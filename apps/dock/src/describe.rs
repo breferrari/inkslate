@@ -12,7 +12,11 @@
 //! card NEXT
 //!  text body Record the demo
 //! ```
+//!
+//! Stacks take their children as a `Vec` here and on the screen: every other
+//! iterator, each length of array included, is one more copy of `extend`.
 
+use alloc::vec;
 use alloc::vec::Vec;
 
 use xpui::prelude::*;
@@ -56,8 +60,8 @@ pub struct Buttons {
 pub enum Refused {
     /// Not a description, or one of a version this app does not read.
     Version,
-    /// A line this app does not understand, counted from 1.
-    Line(usize),
+    /// A line this app does not understand.
+    Line,
 }
 
 /// The lines of a description, found a byte at a time: the standard line
@@ -65,8 +69,6 @@ pub enum Refused {
 struct Lines<'a> {
     text: &'a str,
     at: usize,
-    /// The line that starts at `at`, counted from 1.
-    line: usize,
     /// How many cards and buttons have been read so far.
     cards: u8,
     buttons: u8,
@@ -77,7 +79,6 @@ impl<'a> Lines<'a> {
         Lines {
             text,
             at: 0,
-            line: 1,
             cards: 0,
             buttons: 0,
         }
@@ -97,7 +98,6 @@ impl<'a> Lines<'a> {
 
     fn step(&mut self) {
         self.at = self.end() + 1;
-        self.line += 1;
     }
 }
 
@@ -123,6 +123,12 @@ fn number(said: &str) -> Option<u32> {
 fn pair(said: &str) -> Option<(u32, u32)> {
     let (first, second) = word(said);
     Some((number(first)?, number(second)?))
+}
+
+/// `view` as the one type this app outlines and fills. The toolkit's code for an outline
+/// or a fill is copied for every type of view it goes on.
+fn same_type<'a>(view: impl View<Msg> + 'a) -> impl View<Msg> + 'a {
+    view.padding(0)
 }
 
 /// Small bold words in paper on an ink plate of this shape.
@@ -193,8 +199,7 @@ fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     };
     let text = Text::new(label).foreground(ink);
     let text = if buttons.live { text.bold() } else { text };
-    let capsule = text
-        .frame(NATURAL.height(BUTTON).max_width(INFINITY))
+    let capsule = same_type(text.frame(NATURAL.height(BUTTON).max_width(INFINITY)))
         .background(Shape::Capsule, paint);
     if !buttons.live {
         return capsule.boxed();
@@ -229,7 +234,7 @@ fn children<'a>(
         if indent != depth {
             break;
         }
-        let refused = Refused::Line(lines.line);
+        let refused = Refused::Line;
         lines.step();
         let (kind, said) = word(rest);
         made.push(match kind {
@@ -251,13 +256,18 @@ fn children<'a>(
                     return Err(refused);
                 }
                 let label = HStack::new(0)
-                    .extend([plate(said, (8, 4), Shape::Rect), Spacer::new().boxed()])
+                    .extend(vec![
+                        plate(said, (8, 4), Shape::Rect),
+                        Spacer::new().boxed(),
+                    ])
                     .boxed();
                 let inside = VStack::new(8)
                     .extend(children(lines, depth + 1, buttons)?)
                     .padding(12)
                     .boxed();
-                VStack::new(0).extend([label, inside]).border(3).boxed()
+                same_type(VStack::new(0).extend(vec![label, inside]))
+                    .border(3)
+                    .boxed()
             }
             "text" => {
                 let (style, words) = word(said);
@@ -272,15 +282,17 @@ fn children<'a>(
             }
             "digits" => {
                 let (hours, minutes) = pair(said).ok_or(refused)?;
-                let tens = (hours >= 10).then(|| digit(hours / 10));
-                HStack::new(10)
-                    .extend(tens.into_iter().chain([
-                        digit(hours % 10),
-                        squares(2, 2, DOT, DIGIT * 2 / 3 - DOT / 2, true),
-                        digit(minutes / 10 % 10),
-                        digit(minutes % 10),
-                    ]))
-                    .boxed()
+                let mut row = HStack::new(10);
+                if hours >= 10 {
+                    row = row.push(digit(hours / 10));
+                }
+                row.extend(vec![
+                    digit(hours % 10),
+                    squares(2, 2, DOT, DIGIT * 2 / 3 - DOT / 2, true),
+                    digit(minutes / 10 % 10),
+                    digit(minutes % 10),
+                ])
+                .boxed()
             }
             "squares" => match pair(said) {
                 Some((done, total)) if total <= MAX_SQUARES => squares(
@@ -336,7 +348,7 @@ pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
     let mut left = place;
     while let Some(line) = lines.peek() {
         lines.step();
-        if let Some(said) = line.trim_start().strip_prefix("button ") {
+        if let Some(said) = line.trim_ascii_start().strip_prefix("button ") {
             if left == 0 {
                 return Some((page, count, word(word(said).1).0));
             }
@@ -362,13 +374,13 @@ pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, M
     let band = lines
         .peek()
         .and_then(|line| line.strip_prefix("band "))
-        .ok_or(Refused::Line(2))?;
+        .ok_or(Refused::Line)?;
     lines.step();
     let marked = mark(&mut lines).is_some();
     buttons.live &= marked;
     let views = children(&mut lines, 0, &buttons)?;
     match lines.peek() {
-        Some(_) => Err(Refused::Line(lines.line)),
+        Some(_) => Err(Refused::Line),
         None => Ok((band, views)),
     }
 }

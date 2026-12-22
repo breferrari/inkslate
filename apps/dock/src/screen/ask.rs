@@ -87,7 +87,7 @@ impl Dock {
                 Shown::Page
             }
             Err(Refused::Version) => Shown::Problem(UPDATE_NEEDED),
-            Err(Refused::Line(_)) => Shown::Problem(NOT_READ),
+            Err(Refused::Line) => Shown::Problem(NOT_READ),
         };
     }
 

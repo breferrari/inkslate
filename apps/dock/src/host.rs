@@ -58,6 +58,23 @@ impl Settings {
         address
     }
 
+    /// Sends a request for `path`, a POST when it has a body, and gives the
+    /// status and the body of the answer.
+    #[inline(never)]
+    fn send(&self, path: &[u8], body: &[u8]) -> Result<(u16, Vec<u8>), Error> {
+        let address = self.address(path);
+        let request = if body.is_empty() {
+            Request::get(&address)
+        } else {
+            Request::post(&address).body(body)
+        };
+        let mut room = vec![0u8; REQUEST + LONGEST];
+        let answer = request
+            .header("Authorization", &self.bearer)
+            .send(&mut room)?;
+        Ok((answer.status, answer.body.to_vec()))
+    }
+
     /// Asks the host for the screen.
     ///
     /// # Errors
@@ -69,13 +86,9 @@ impl Settings {
         if system::dsn_wifi_connect() < 0 {
             return Err(Error::Unavailable);
         }
-        let address = self.address(b"/screen");
-        let mut room = vec![0u8; REQUEST + LONGEST];
-        let answer = Request::get(&address)
-            .header("Authorization", &self.bearer)
-            .send(&mut room)?;
-        match answer.status {
-            200 => String::from_utf8(answer.body.to_vec())
+        let (status, body) = self.send(b"/screen", &[])?;
+        match status {
+            200 => String::from_utf8(body)
                 .map(Answer::Screen)
                 .map_err(|_| Error::Format),
             404 => Ok(Answer::NoScreen),
@@ -132,29 +145,24 @@ impl Settings {
             }
         }
         let mut body = Vec::with_capacity(160);
-        for (name, value) in [
-            ("press", b"1".as_slice()),
-            ("page", page.as_bytes()),
-            ("action", action.as_bytes()),
-            ("count", &next),
+        for part in [
+            b"press 1\npage ",
+            page.as_bytes(),
+            b"\naction ",
+            action.as_bytes(),
+            b"\ncount ",
+            &next,
+            b"\n",
         ] {
-            body.extend_from_slice(name.as_bytes());
-            body.push(b' ');
-            body.extend_from_slice(value);
-            body.push(b'\n');
+            body.extend_from_slice(part);
         }
         let mac = sign(&self.key, &body);
         body.extend_from_slice(b"mac ");
         body.extend_from_slice(&mac);
         body.push(b'\n');
-        let address = self.address(b"/action");
-        let mut room = vec![0u8; REQUEST + LONGEST];
-        let answer = Request::post(&address)
-            .header("Authorization", &self.bearer)
-            .body(&body)
-            .send(&mut room)?;
-        match answer.status {
-            200 | 409 => String::from_utf8(answer.body.to_vec()).map_err(|_| Error::Format),
+        let (status, body) = self.send(b"/action", &body)?;
+        match status {
+            200 | 409 => String::from_utf8(body).map_err(|_| Error::Format),
             _ => Err(Error::Unavailable),
         }
     }
@@ -184,17 +192,17 @@ fn sha(data: &[u8]) -> [u8; 32] {
 /// most 64 bytes.
 #[inline(never)]
 fn sign(key: &[u8], message: &[u8]) -> Vec<u8> {
-    let mut inner = vec![0x36u8; 64];
-    let mut outer = vec![0x5cu8; 64];
-    for (at, byte) in key.iter().take(64).enumerate() {
-        inner[at] ^= byte;
-        outer[at] ^= byte;
-    }
-    inner.extend_from_slice(message);
-    outer.extend_from_slice(&sha(&inner));
-    drop(inner);
+    let pad = |with: u8, message: &[u8]| {
+        let mut block = vec![with; 64];
+        for (slot, byte) in block.iter_mut().zip(key) {
+            *slot ^= byte;
+        }
+        block.extend_from_slice(message);
+        sha(&block)
+    };
+    let digest = pad(0x5c, &pad(0x36, message));
     let mut hex = Vec::with_capacity(64);
-    for byte in sha(&outer) {
+    for byte in digest {
         hex.push(b"0123456789abcdef"[usize::from(byte >> 4)]);
         hex.push(b"0123456789abcdef"[usize::from(byte & 15)]);
     }

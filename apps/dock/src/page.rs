@@ -49,12 +49,17 @@ impl Page {
 
 /// Takes the host's answer time, its last line, off a description.
 fn answered(text: &mut String) -> String {
-    let end = text.trim_end_matches('\n').len();
-    let start = text.as_bytes()[..end]
-        .iter()
+    let bytes = text.as_bytes().iter();
+    let end = bytes
+        .clone()
+        .rposition(|&byte| byte != b'\n')
+        .map_or(0, |at| at + 1);
+    let start = bytes
+        .take(end)
         .rposition(|&byte| byte == b'\n')
         .map_or(0, |at| at + 1);
-    let Some(time) = text[start..end].strip_prefix("now ") else {
+    let last = text.get(start..end).unwrap_or_default();
+    let Some(time) = last.strip_prefix("now ") else {
         return String::new();
     };
     let time = time.into();
