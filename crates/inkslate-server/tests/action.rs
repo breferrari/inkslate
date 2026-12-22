@@ -3,57 +3,21 @@
 
 mod common;
 
-use std::ops::Deref;
 use std::time::Duration;
 
+use common::signed::{ACTION, FRAME, Host, desk};
 use common::{bytes, text};
 
 use axum::body::Body;
-use axum::http::{Method, Request, Response, StatusCode};
-use hmac::{Hmac, Mac};
+use axum::http::{Method, Request, StatusCode};
 
-use inkslate_core::{ApprovalState, DeviceId, DeviceRegistry, NewApproval, ProfileRegistry, hex};
+use inkslate_core::{ApprovalState, DeviceRegistry, NewApproval, ProfileRegistry};
 use inkslate_render::{FocusPayload, Layout, MAX_DESCRIPTION_BYTES, Output};
 use inkslate_server::{Error, ImageRequest, PlaylistRequest};
-use sha2::Sha256;
 
 use tower::ServiceExt;
 
-const SCREEN: &str = "/d/desk/screen";
-const FRAME: &str = "/d/desk/frame.bmp";
-const ACTION: &str = "/d/desk/action";
-
-/// A dock and the action secret of its reader.
-struct Host {
-    base: common::Host,
-    secret: String,
-}
-
-impl Deref for Host {
-    type Target = common::Host;
-
-    fn deref(&self) -> &common::Host {
-        &self.base
-    }
-}
-
 impl Host {
-    fn new() -> Self {
-        let host = Self::without_actions();
-        let profiles = ProfileRegistry::builtin().unwrap();
-        let mut devices = DeviceRegistry::load(&host.data.devices_file(), &profiles).unwrap();
-        let secret = devices.enable_actions(&desk()).unwrap().expose().to_owned();
-        devices.save(&host.data.devices_file()).unwrap();
-        Self { secret, ..host }
-    }
-
-    fn without_actions() -> Self {
-        Self {
-            base: common::Host::desk(),
-            secret: String::new(),
-        }
-    }
-
     fn set_focus(&self) {
         let payload = FocusPayload {
             session: "Deep work".into(),
@@ -89,73 +53,6 @@ impl Host {
     fn state(&self) -> ApprovalState {
         self.dock.approval(None, None).unwrap().unwrap().state
     }
-
-    fn sign(&self, signed: &str) -> String {
-        let mut mac = Hmac::<Sha256>::new_from_slice(self.secret.as_bytes()).unwrap();
-        mac.update(signed.as_bytes());
-        hex(&mac.finalize().into_bytes())
-    }
-
-    fn press(&self, page: &str, action: &str, count: u64) -> String {
-        let signed = format!("press 1\npage {page}\naction {action}\ncount {count}\n");
-        let mac = self.sign(&signed);
-        format!("{signed}mac {mac}\n")
-    }
-
-    async fn get(&self, uri: &str) -> Response<Body> {
-        let request = Request::builder()
-            .method(Method::GET)
-            .uri(uri)
-            .header("authorization", format!("Bearer {}", self.tokens[0]))
-            .body(Body::empty())
-            .unwrap();
-        self.pull_router(1000).oneshot(request).await.unwrap()
-    }
-
-    async fn post(&self, token: Option<&str>, body: String) -> Response<Body> {
-        let mut builder = Request::builder().method(Method::POST).uri(ACTION);
-        if let Some(token) = token {
-            builder = builder.header("authorization", format!("Bearer {token}"));
-        }
-        let request = builder.body(Body::from(body)).unwrap();
-        self.pull_router(1000).oneshot(request).await.unwrap()
-    }
-
-    async fn send(&self, body: String) -> Response<Body> {
-        self.post(Some(&self.tokens[0]), body).await
-    }
-
-    async fn screen(&self) -> String {
-        text(self.get(SCREEN).await).await
-    }
-
-    /// The page id and the counter of the page the reader is served.
-    async fn mark(&self) -> (String, u64) {
-        let screen = self.screen().await;
-        let line = |name: &str| {
-            screen
-                .lines()
-                .find_map(|line| line.strip_prefix(name))
-                .unwrap_or_else(|| panic!("no {name:?} line in {screen:?}"))
-                .to_owned()
-        };
-        (line("page "), line("count ").parse().unwrap())
-    }
-
-    /// Whether the last line of a served page is its tag.
-    fn tagged(&self, served: &str) -> bool {
-        let Some(at) = served.len().checked_sub(69) else {
-            return false;
-        };
-        let (body, last) = served.split_at(at);
-        last.strip_prefix("tag ")
-            .and_then(|tag| tag.strip_suffix('\n'))
-            == Some(&self.sign(body))
-    }
-}
-
-fn desk() -> DeviceId {
-    DeviceId::new("desk").unwrap()
 }
 
 fn question(limit_secs: Option<u64>) -> NewApproval {

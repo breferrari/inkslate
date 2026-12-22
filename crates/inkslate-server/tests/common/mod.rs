@@ -2,6 +2,8 @@
 //! its own steps to [`Host`].
 #![allow(dead_code)]
 
+pub mod signed;
+
 use std::fs;
 use std::sync::Arc;
 

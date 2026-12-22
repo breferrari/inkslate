@@ -38,6 +38,7 @@ pub use profile::{
     DeviceProfile, Inputs, Mcu, Orientations, PowerDetect, ProfileRegistry, Size,
     VerificationStatus,
 };
+pub use random::random_id;
 pub use secret::ActionSecret;
 pub use store::DataDir;
 pub use token::PullToken;

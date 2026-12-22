@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::random::random;
-use crate::{Error, Result, hex};
+use crate::random::random_id;
+use crate::{Error, Result};
 
 /// The time limit of an approval that names none, in seconds.
 pub const DEFAULT_LIMIT_SECS: u64 = 15 * 60;
@@ -149,7 +149,7 @@ impl Approval {
     /// [`Error::InvalidApproval`] as [`Approval::new`], and
     /// [`Error::Random`] when the operating system cannot supply randomness.
     pub fn ask(new: NewApproval, now: u64) -> Result<Self> {
-        Self::new(hex(&random::<8>()?), new, now)
+        Self::new(random_id()?, new, now)
     }
 
     /// The name the asker reads its outcome by.

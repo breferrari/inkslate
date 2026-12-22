@@ -1,7 +1,7 @@
 //! The dock's operations and its network listeners.
 //!
 //! [`Dock`] is what the CLI and the listeners both call: set a layout or an
-//! image, manage a playlist or a deck, ask for an approval, hand a reader its frame.
+//! image, manage a playlist, a deck, or a macropad, ask for an approval, hand a reader its frame.
 //! [`serve`] runs the listeners on localhost: the public pull listener, which
 //! serves a frame, a screen description, and one action route behind a bearer
 //! token, and optionally the MCP endpoint for the tailnet.
@@ -18,8 +18,9 @@ mod pull;
 mod sign;
 
 pub use dock::{
-    Deck, DeckPage, DeckRequest, Dock, EntryRequest, ImageRequest, MAX_DECK_PAGES, MAX_ENTRIES,
-    MIN_INTERVAL_SECONDS, Outcome, PageName, Playlist, PlaylistRequest, Status, Tick,
+    ActionView, Deck, DeckPage, DeckRequest, Dock, EntryRequest, ImageRequest, MAX_DECK_PAGES,
+    MAX_ENTRIES, MAX_KEYS, MIN_INTERVAL_SECONDS, Macropad, MacropadChange, Outcome, PageName,
+    Playlist, PlaylistRequest, Status, Tick,
 };
 pub use error::{Error, Result};
 pub use listen::{ServeConfig, serve};

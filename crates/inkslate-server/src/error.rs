@@ -19,6 +19,8 @@ pub enum Error {
     Playlist(String),
     /// A deck or one of its pages is invalid.
     Deck(String),
+    /// A macropad is invalid, or the reader cannot have one.
+    Macropad(String),
     /// A reader's registration changed while its frame was being rendered.
     DeviceChanged(DeviceId),
     /// An approval cannot be asked, read, or withdrawn.
@@ -42,6 +44,7 @@ impl fmt::Display for Error {
             Self::Image(reason) => write!(f, "cannot use the image: {reason}"),
             Self::Playlist(reason) => write!(f, "playlist: {reason}"),
             Self::Deck(reason) => write!(f, "deck: {reason}"),
+            Self::Macropad(reason) => write!(f, "macropad: {reason}"),
             Self::Approval(reason) => write!(f, "approval: {reason}"),
             Self::DeviceChanged(id) => write!(
                 f,
@@ -61,6 +64,7 @@ impl std::error::Error for Error {
             Self::Image(_)
             | Self::Playlist(_)
             | Self::Deck(_)
+            | Self::Macropad(_)
             | Self::Approval(_)
             | Self::DeviceChanged(_) => None,
             Self::Bind { source, .. } | Self::Serve(source) => Some(source),

@@ -2,6 +2,7 @@ mod approval;
 mod count;
 mod deck;
 mod image;
+mod macropad;
 mod playlist;
 mod press;
 mod status;
@@ -22,6 +23,7 @@ pub use approval::Outcome;
 pub use deck::{Deck, DeckPage, DeckRequest, MAX_DECK_PAGES, PageName};
 pub use image::ImageRequest;
 pub(crate) use image::MEDIA_TYPES;
+pub use macropad::{ActionView, MAX_KEYS, Macropad, MacropadChange};
 pub use playlist::{
     EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
 };
@@ -146,7 +148,7 @@ impl Dock {
 
     /// Renders a layout for a reader, or for the primary when none is named,
     /// and stores the frame for its next pull. The reader's playlist, if it
-    /// has one, is removed so the frame stays.
+    /// has one, is removed so the frame stays, and so is its macropad.
     ///
     /// # Errors
     ///
@@ -167,7 +169,7 @@ impl Dock {
 
     /// Renders a caller's image for a reader, or for the primary when none is
     /// named, and stores the frame for its next pull. The reader's playlist,
-    /// if it has one, is removed so the frame stays.
+    /// if it has one, is removed so the frame stays, and so is its macropad.
     ///
     /// # Errors
     ///
@@ -187,7 +189,8 @@ impl Dock {
     }
 
     /// Stores the gray calibration chart as a reader's frame, or the
-    /// primary's when none is named, and removes the reader's playlist.
+    /// primary's when none is named, and removes the reader's playlist and
+    /// macropad.
     ///
     /// # Errors
     ///
@@ -268,7 +271,8 @@ impl Dock {
         source.load(&self.data).map(Some)
     }
 
-    /// Publishes a frame set on its own, in place of the reader's playlist.
+    /// Publishes a frame set on its own, in place of the reader's playlist and
+    /// macropad.
     fn replace(
         &self,
         device: &Device,
@@ -277,7 +281,9 @@ impl Dock {
     ) -> Result<FrameMeta> {
         let slot = self.hold_rendered(device)?;
         self.drop_playlist(&slot)?;
-        self.publish(&slot, rendered, data_updated_at)
+        let meta = self.publish(&slot, rendered, data_updated_at)?;
+        self.drop_macropad(&slot)?;
+        Ok(meta)
     }
 
     fn publish(
@@ -371,9 +377,9 @@ impl Dock {
         self.screen(device)
     }
 
-    /// What a reader's screen is now: its pending approval, or else the
-    /// description of the layout last set, as the first page when the reader
-    /// has a deck. `None` when nothing is set, an image is, or the
+    /// What a reader's screen is now: its pending approval, or else its
+    /// macropad, or else the description of the layout last set. The last two
+    /// are the first page when the reader has a deck. `None` when nothing is set, an image is, or the
     /// description is of an earlier version.
     fn screen(&self, device: &Device) -> Result<Option<Screen>> {
         let now = clock::unix_now();
@@ -381,11 +387,11 @@ impl Dock {
             let time = clock::hour_minute(now);
             return Ok(Some(Screen { text, time }));
         }
-        let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
-        let Some(text) = stored
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .filter(|text| text.lines().next() == Some(DESCRIPTION_VERSION))
-        else {
+        let first = match self.macropad_page(device)? {
+            Some(text) => Some(text),
+            None => self.layout_page(device)?,
+        };
+        let Some(text) = first else {
             return Ok(None);
         };
         Ok(Some(match readable_or_logged(self.stored_deck(device))? {
@@ -398,6 +404,13 @@ impl Dock {
                 time: clock::hour_minute(now),
             },
         }))
+    }
+
+    fn layout_page(&self, device: &Device) -> Result<Option<String>> {
+        let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
+        Ok(stored
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .filter(|text| text.lines().next() == Some(DESCRIPTION_VERSION)))
     }
 
     /// A reader's screen as it would be served now.

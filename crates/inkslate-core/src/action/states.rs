@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{ActionName, KeyState};
-use crate::random::random;
-use crate::{Error, Result, hex};
+use crate::random::random_id;
+use crate::{Error, Result};
 
 /// One run of an action's command, told apart from every other.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,7 +104,7 @@ impl ActionStates {
         if self.is_running(name) {
             return Err(Error::InvalidAction(format!("{name} is running")));
         }
-        let run = RunId(hex(&random::<8>()?));
+        let run = RunId(random_id()?);
         self.press(name, now);
         self.0.entry(name.clone()).or_default().run = Some(run.clone());
         Ok(run)

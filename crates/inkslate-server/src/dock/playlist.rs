@@ -130,7 +130,8 @@ fn inline_file(index: usize) -> String {
 }
 
 impl Dock {
-    /// Replaces a reader's playlist and shows its first entry.
+    /// Replaces a reader's playlist and shows its first entry, in place of a
+    /// macropad.
     ///
     /// Every entry is rendered once here, so a bad entry is refused now
     /// rather than at a later tick.
@@ -211,6 +212,7 @@ impl Dock {
         let frame = first
             .map(|rendered| self.publish(&slot, &rendered, &state.set_at))
             .transpose()?;
+        self.drop_macropad(&slot)?;
         Ok(view(device, &state, frame))
     }
 
