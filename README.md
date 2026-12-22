@@ -137,6 +137,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) | What version 3 adds: buttons, a page's tag, and the signed press |
 | [`specs/005-frame-deck/spec.md`](specs/005-frame-deck/spec.md) | The local frame deck: pages the reader flips without the network (built, with its [plan](specs/005-frame-deck/plan.md) and [tasks](specs/005-frame-deck/tasks.md)) |
 | [`specs/005-frame-deck/contracts/deck.md`](specs/005-frame-deck/contracts/deck.md) | What the screen route answers for a deck, and how one is set |
+| [`specs/006-macropad/spec.md`](specs/006-macropad/spec.md) | The macropad: keys on the reader that run commands the operator added (approved, not built) |
 | [`apps/dock/README.md`](apps/dock/README.md) | The reader app: settings, tools, checks, and running it without a reader |
 | [`plugins/inkslate/README.md`](plugins/inkslate/README.md) | Setting up a reader for the sleep frame, with the Funnel command |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |

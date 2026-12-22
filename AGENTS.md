@@ -35,6 +35,7 @@ Read these before specifying, planning, or implementing:
 - [`specs/005-frame-deck/plan.md`](specs/005-frame-deck/plan.md) — its plan
 - [`specs/005-frame-deck/contracts/deck.md`](specs/005-frame-deck/contracts/deck.md) — what the screen route answers with a deck
 - [`specs/005-frame-deck/tasks.md`](specs/005-frame-deck/tasks.md) — its task list
+- [`specs/006-macropad/spec.md`](specs/006-macropad/spec.md) — the macropad: keys on the reader that run the operator's commands
 
 ## Spec Kit workflow
 
