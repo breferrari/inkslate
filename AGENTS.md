@@ -39,6 +39,7 @@ Read these before specifying, planning, or implementing:
 - [`specs/006-macropad/plan.md`](specs/006-macropad/plan.md) — its plan
 - [`specs/006-macropad/contracts/macropad.md`](specs/006-macropad/contracts/macropad.md) — the screen description, version 4, and what a press runs
 - [`specs/006-macropad/tasks.md`](specs/006-macropad/tasks.md) — its task list
+- [`specs/007-now-playing/spec.md`](specs/007-now-playing/spec.md) — Now Playing in the dock app, with its cover and buttons (draft)
 
 ## Spec Kit workflow
 
