@@ -22,7 +22,7 @@ pub use bmp::{
 };
 pub use canvas::{Canvas, Rect, Tone};
 pub use describe::{
-    ACTION_APPROVE, ACTION_REJECT, Component, DESCRIPTION_VERSION, Description,
+    ACTION_APPROVE, ACTION_REJECT, Component, DESCRIPTION_VERSION, Description, Key,
     MAX_DESCRIPTION_BYTES, PageMark, PillKind, TextRole, first_of_deck,
 };
 pub use error::{Error, Result};

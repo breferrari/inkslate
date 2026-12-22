@@ -1,12 +1,21 @@
 use std::fmt::Write as _;
 
-use inkslate_core::{Approval, ApprovalState};
+use inkslate_core::{
+    ActionLabel, ActionName, Approval, ApprovalState, KeyState, Orientation, Taps,
+};
 
 use crate::Layout;
 use crate::layout::{AgentFeedPayload, CommandPayload, FocusPayload, MediaPayload, clock_time};
 
 /// The first line of a description: the format's name and version.
 pub const DESCRIPTION_VERSION: &str = "inkslate 3";
+
+/// The first line of a macropad's description. Every other page has
+/// [`DESCRIPTION_VERSION`].
+const MACROPAD_VERSION: &str = "inkslate 4";
+
+/// The band of a macropad.
+const MACROPAD: &str = "MACROPAD";
 
 /// The most bytes a served description holds.
 pub const MAX_DESCRIPTION_BYTES: usize = 1024;
@@ -94,13 +103,28 @@ pub enum Component {
     Pill(PillKind, String),
     /// A button: how it is drawn, the action a press sends, and its label.
     Button(PillKind, String, String),
+    /// A key of a macropad.
+    Key(Key),
     /// A line across.
     Rule,
     /// The room that is left in a stack.
     Spacer,
 }
 
-/// What ties a press to the page its button was on.
+/// A macropad's key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Key {
+    /// The action a press names.
+    pub action: ActionName,
+    /// What the key is called.
+    pub label: ActionLabel,
+    /// How many taps send its press.
+    pub taps: Taps,
+    /// What it says of its action. A key is solid when it says `ON`.
+    pub state: Option<KeyState>,
+}
+
+/// What ties a press to the page its button or key was on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageMark {
     /// The page's identity: 16 lowercase hex digits.
@@ -111,13 +135,15 @@ pub struct PageMark {
 
 /// A screen as the reader app lays it out, in place of a finished frame.
 ///
-/// Its text form is the screen description contract, version 3, without the
-/// answer time and the tag a server adds as the last lines.
+/// Its text form is the screen description contract, version 4 for a macropad
+/// and 3 for the rest, without the answer time and the tag a server adds as
+/// the last lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Description {
     /// The name in the band across the top.
     pub band: String,
-    /// The page's identity and press counter, on a page with buttons.
+    /// The page's identity and press counter, on a page with buttons or
+    /// keys.
     pub page: Option<PageMark>,
     /// The screen's parts, top to bottom.
     pub parts: Vec<Component>,
@@ -190,6 +216,19 @@ impl Description {
         }
     }
 
+    /// Describes a macropad: `keys` in rows of two on a portrait reader and of
+    /// three on a landscape one. Without a `page` no key can be pressed.
+    #[must_use]
+    pub fn macropad(keys: &[Key], orientation: Orientation, page: Option<PageMark>) -> Description {
+        let columns = if orientation.is_landscape() { 3 } else { 2 };
+        let rows = keys.chunks(columns).map(|row| {
+            let mut cells: Vec<Component> = row.iter().cloned().map(Component::Key).collect();
+            cells.resize(columns, Component::Spacer);
+            Component::Row(12, cells)
+        });
+        Description::new(MACROPAD, page, rows.collect())
+    }
+
     fn new(band: &str, page: Option<PageMark>, mut parts: Vec<Component>) -> Description {
         parts.iter_mut().for_each(|part| cut(part, MAX_WORDS_BYTES));
         Description {
@@ -217,7 +256,12 @@ impl Description {
     #[must_use]
     pub fn to_text(&self) -> String {
         let band = words(&self.band).unwrap_or_default();
-        let mut text = format!("{DESCRIPTION_VERSION}\nband {band}\n");
+        let version = if self.parts.iter().any(has_key) {
+            MACROPAD_VERSION
+        } else {
+            DESCRIPTION_VERSION
+        };
+        let mut text = format!("{version}\nband {band}\n");
         if let Some(page) = &self.page {
             let _ = writeln!(text, "page {}\ncount {}", page.id, page.count);
         }
@@ -264,6 +308,16 @@ fn short_band(band: &str) -> &str {
     if band == NOW_PLAYING { "PLAYING" } else { band }
 }
 
+fn has_key(component: &Component) -> bool {
+    match component {
+        Component::Key(_) => true,
+        Component::Column(_, children)
+        | Component::Row(_, children)
+        | Component::Card(_, children) => children.iter().any(has_key),
+        _ => false,
+    }
+}
+
 fn write_component(text: &mut String, component: &Component, depth: usize) {
     let indent = " ".repeat(depth);
     let children = match component {
@@ -304,6 +358,22 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
             if let Some(label) = words(label) {
                 let _ = writeln!(text, "{indent}button {} {action} {label}", kind.name());
             }
+            return;
+        }
+        Component::Key(key) => {
+            let on = key.state.as_ref().is_some_and(KeyState::is_on);
+            let style = if on { PillKind::Fill } else { PillKind::Line };
+            let label = words(key.label.as_str()).unwrap_or_default();
+            // A character the font lacks can become several.
+            let label: String = label.chars().take(ActionLabel::MAX_CHARS).collect();
+            let _ = writeln!(
+                text,
+                "{indent}key {} {} {} {} {label}",
+                style.name(),
+                key.action,
+                key.taps.count(),
+                key.state.as_ref().map_or("-", KeyState::as_str),
+            );
             return;
         }
         Component::Rule => {
@@ -368,7 +438,11 @@ fn cut(component: &mut Component, most: usize) {
         Component::Text(_, said) | Component::Pill(_, said) | Component::Button(_, _, said) => {
             clip(said, most);
         }
-        Component::Rule | Component::Spacer | Component::Digits(..) | Component::Squares(..) => {}
+        Component::Key(_)
+        | Component::Rule
+        | Component::Spacer
+        | Component::Digits(..)
+        | Component::Squares(..) => {}
     }
 }
 
@@ -712,6 +786,75 @@ mod tests {
         assert!(text.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
         assert!(text.contains(&format!(" text bold {question}\n")), "{text}");
         assert!(text.contains("...\n"), "a cut text says so: {text}");
+    }
+
+    fn key(action: &str, taps: Taps, state: &str, label: &str) -> Key {
+        Key {
+            action: ActionName::new(action).unwrap(),
+            label: ActionLabel::new(label).unwrap(),
+            taps,
+            state: KeyState::new(state).ok(),
+        }
+    }
+
+    fn four_keys() -> [Key; 4] {
+        [
+            key("focus", Taps::Two, "", "Focus 25m"),
+            key("deploy", Taps::Two, "", "Deploy Staging"),
+            key("ci", Taps::Two, "PASS", "CI Status"),
+            key("lamp", Taps::One, "ON", "Desk Lamp"),
+        ]
+    }
+
+    #[test]
+    fn macropad_described() {
+        let text = Description::macropad(&four_keys(), Orientation::Portrait, mark()).to_text();
+        assert_eq!(
+            text,
+            "inkslate 4\nband MACROPAD\npage 9f2c41d07a3be518\ncount 41\nh 12\n key line focus 2 - Focus 25m\n key line deploy 2 - Deploy Staging\nh 12\n key line ci 2 PASS CI Status\n key fill lamp 1 ON Desk Lamp\n"
+        );
+        let bare = Description::macropad(&four_keys(), Orientation::Portrait, None).to_text();
+        assert!(bare.starts_with("inkslate 4\nband MACROPAD\nh 12\n"));
+    }
+
+    #[test]
+    fn short_rows_filled() {
+        let rows = |count: usize, orientation| {
+            let text = Description::macropad(&four_keys()[..count], orientation, None).to_text();
+            text.lines()
+                .skip(2)
+                .map(|line| line.split_whitespace().next().unwrap())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(rows(1, Orientation::Portrait), "h key spacer");
+        assert_eq!(rows(3, Orientation::Portrait), "h key key h key spacer");
+        assert_eq!(
+            rows(4, Orientation::LandscapeCw),
+            "h key key key h key spacer spacer"
+        );
+        assert_eq!(rows(3, Orientation::LandscapeCcw), "h key key key");
+    }
+
+    #[test]
+    fn largest_macropad_fits() {
+        for letter in ["\u{10348}", "…", "W"] {
+            let largest = key(&"a".repeat(24), Taps::Two, "ABCDEFGH", &letter.repeat(16));
+            let mark = Some(PageMark {
+                id: "9f2c41d07a3be518".into(),
+                count: u64::MAX,
+            });
+            let keys = vec![largest; 6];
+            let text = Description::macropad(&keys, Orientation::Portrait, mark).to_text();
+            let first = first_of_deck(&text, 9);
+            assert!(first.len() + DECK_SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
+            assert!(first.contains("\nband MACROPAD 1/9\n"));
+            assert_eq!(first.lines().count(), text.lines().count());
+            for line in text.lines().filter(|line| line.contains("key ")) {
+                let label = line.rsplit(' ').next().unwrap();
+                assert_eq!(label.chars().count(), 16);
+            }
+        }
     }
 
     #[test]
