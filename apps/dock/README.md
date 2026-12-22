@@ -120,7 +120,7 @@ printf 'http://10.0.2.2:8788/d/<device_id>\n<pull_token>\n<action_secret>\n' > s
 inkslate serve &
 eink-qemu run <firmware> --machine x4pro --wifi --out out \
   --put stage/inkslate-dock=/plugins --put build/emulator/card/.crosspoint=/ \
-  ready wait-quiet:4 shot:page touch:232,770 wait-quiet:3 touch:232,770 wait-quiet:6 shot:answer
+  ready wait-quiet:4 shot:page touch:355,740 wait-quiet:3 touch:355,740 wait-quiet:6 shot:answer
 ```
 
 `build/emulator/card/.crosspoint` is there after one `dsn run`. Use a host data directory made for the test (`INKSLATE_DATA_DIR`), keep `stage/` out of git, and stop the host afterwards.

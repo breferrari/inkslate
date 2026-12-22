@@ -35,7 +35,7 @@ Rules for the dock app:
 - **Every tap is answered in one place.** A tap away from a control asks the host again. The corner turns to `Asking...`, then to the new time, whether or not the screen changed. When the host does not answer, the screen stays and the corner inverts to `No host, as of 13:42`.
 - **An action does not pretend to have worked.** A pressed control reads `Sent...` until the host answers, and changes nothing if it does not. The reader drops input while a request is out.
 - **What cannot be undone takes two taps.** Approve turns into `Tap again to approve`. A tap anywhere else cancels.
-- **Controls sit low and large.** Buttons are 56 px tall at the bottom of the panel, where a thumb lands and a docked reader does not tip. The main one is filled.
+- **Controls sit low and large.** Buttons are 88 px tall at the bottom of the panel, where a thumb lands and a docked reader does not tip. The main one is filled.
 - **Readers with keys only** get a second outline on the focused control and one line that names the keys.
 
 Rules for the sleep frame. It may stand for hours or days:
@@ -146,7 +146,7 @@ Approving takes two taps. After an answer the screen says `APPROVED` or `REJECTE
 
 The sleep frame is `WAITING`: the same request, with `Wake the reader to answer` in place of the buttons.
 
-As built, it differs from the capture in four ways. A request carries at most three facts and three change lines, with no file name row. The buttons are the toolkit's capsules at their natural width, side by side at the bottom left, not full-width with `Approve` twice as wide. The button in focus has a ring around it, and an armed one reads `Tap again`. The answered screen says `Approved at 19:16` under the question, and is shown once: the next refresh returns to the layout underneath. On a page that fails its check, and on a reader without a secret, the buttons are disabled: the same capsule in a dotted grey outline, with no fill. The owner asked for the shape to stay and something else to say disabled.
+As built, it differs from the capture in four ways. A request carries at most three facts and three change lines, with no file name row. The buttons are capsules that share the row equally, not with `Approve` twice as wide. The button in focus has a ring around it, and an armed one reads `Tap again`. The answered screen says `Approved at 19:16` under the question, and is shown once: the next refresh returns to the layout underneath. On a page that fails its check, and on a reader without a secret, the buttons are disabled: the same capsule in a dotted grey outline, with no fill. The owner asked for the shape to stay and something else to say disabled.
 
 ### Macropad
 
@@ -185,7 +185,7 @@ High-contrast e-ink, built from what the reader's toolkit draws.
 | Rule | 1 px ink | Between rows |
 | Pill | 26 px capsule | Filled means look at this. Outlined means fine |
 | Digits | Seven-segment, from filled rectangles | The number a screen is about |
-| Button | 56 px tall, 10 px corners | Filled for the main action, outlined otherwise |
+| Button | 88 px tall capsule | Filled for the main action, outlined otherwise |
 | Picture | Host-rendered, dithered | Art and covers only |
 
 There are no gray fills in the interface. A dither behind text ghosts on the panel and reads badly in the reader's dark mode.

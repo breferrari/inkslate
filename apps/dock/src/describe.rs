@@ -17,8 +17,8 @@ use alloc::vec::Vec;
 
 use xpui::prelude::*;
 use xpui::{
-    Alignment, AnyView, Button, ButtonStyle, Canvas, Divider, Edges, Font, HStack, Ink, NATURAL,
-    Paint, Pen, Rect, SegmentDigits, Shape, Size, Spacer, Theme, ThemeMetric, VStack,
+    Alignment, AnyView, Canvas, Description, Divider, Edges, Font, HStack, INFINITY, Ink, NATURAL,
+    Paint, Pen, Rect, SegmentDigits, Shape, Size, Spacer, VStack,
 };
 
 use crate::screen::Msg;
@@ -35,6 +35,8 @@ const SQUARE_GAP: i32 = 10;
 const DIGIT: i32 = 72;
 /// The side of one dot between hours and minutes.
 const DOT: i32 = 12;
+/// The height of a button.
+const BUTTON: i32 = 88;
 
 /// How a page's buttons are drawn.
 #[derive(Clone, Copy, Default)]
@@ -169,7 +171,8 @@ fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<
 }
 
 /// The button at `place`, from its line after the word `button`: live when the page's
-/// tag verified, and else the same capsule in a grey outline that takes no tap.
+/// tag verified, and else the same capsule in a grey outline that takes no tap. The
+/// buttons of a row share its width.
 #[inline(never)]
 fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     let (style, said) = word(said);
@@ -180,20 +183,28 @@ fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     } else {
         word(said).1
     };
-    if !buttons.live {
-        let height = Theme::metric(ThemeMetric::HeaderHeight);
-        return Text::new(label)
-            .padding_edges(Edges::HORIZONTAL, height / 2)
-            .frame(NATURAL.height(height))
-            .background(Shape::Capsule, Paint::Stroke(2, Ink::Grey))
-            .boxed();
-    }
-    let look = if style == "fill" {
-        ButtonStyle::Prominent
+    let filled = buttons.live && style == "fill";
+    let (ink, paint) = if filled {
+        (Ink::White, Paint::Fill(Ink::Black))
+    } else if buttons.live {
+        (Ink::Black, Paint::Stroke(2, Ink::Black))
     } else {
-        ButtonStyle::Bordered
+        (Ink::Black, Paint::Stroke(2, Ink::Grey))
     };
-    let button = Button::new(label, Msg::Act(place)).style(look);
+    let text = Text::new(label).foreground(ink);
+    let text = if buttons.live { text.bold() } else { text };
+    let capsule = text
+        .frame(NATURAL.height(BUTTON).max_width(INFINITY))
+        .background(Shape::Capsule, paint);
+    if !buttons.live {
+        return capsule.boxed();
+    }
+    let button = capsule
+        .on_tap(Msg::Act(place))
+        .focus_ring()
+        .shape(Shape::Capsule)
+        .reported(false)
+        .describe(Description::new("button", label).focus());
     if buttons.opening && place == 0 {
         button.default_focus().boxed()
     } else {

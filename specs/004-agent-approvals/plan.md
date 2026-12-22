@@ -62,13 +62,15 @@ Checked on 2026-12-21 by tasks T122 to T127, before anything was built:
 | Verifying a tag fits | Sized, not run. Adding verification of a page's tag to the throwaway build cost 272 bytes: 54,864 to 55,136. That build also draws its digits by hand, which is unproven, so the honest figure for this plan is about 56,500 of 61,440. Version 3's new lines and the corner's new states are not in it. The heap peak was not measured, because that build's test run hangs. T151 measures the real app |
 | The `hash` call takes a whole page | From the firmware's source: it hashes the bytes it is given and sets no limit of its own. The app must hold the page and a 64-byte block in one buffer, about 1,100 bytes of heap for a moment |
 | A request gives up by itself | From the firmware's source: each socket step waits up to 60 seconds. Input is dropped meanwhile, except Back, which cancels. On the reader on 2026-12-21, a stopped host behind a running Funnel answered at once and the app said `No host` in a few seconds. A host that is off entirely was not timed |
-| Keys move between buttons | Not run. No firmware for a board without touch was at hand, so SC-006 stays open. The toolkit's change log says keys reach every control. It also says a focused control is filled with light gray, which prints as solid ink on the X4 Pro's panel, so the focused button must be looked at on a reader, and the toolkit's ring style is the fallback |
+| Keys move between buttons | Yes, run on 2026-12-22 on the X3 firmware in the emulator: Down and Up moved the focus, and Confirm twice sent the press. The toolkit's change log says keys reach every control. It also says a focused control is filled with light gray, which prints as solid ink on the X4 Pro's panel, so the focused button must be looked at on a reader, and the toolkit's ring style is the fallback |
 | A walk can cover a press | Yes. The test runner answers a request from the fixture at its address whatever the method, as the runtime's own network test does with a POST. The answer is fixed for each address, so one walk can press once |
 | The emulator reaches this machine | Yes. With `http://10.0.2.2:8788/d/{device_id}` in the settings file, the app on the real X4 Pro firmware in the emulator fetched and drew the host's page. The app accepts a plain `http` address. The settings file is staged by calling the emulator directly, because `dsn run` rebuilds the app's folder |
 
 Built on 2026-12-21, the app asks for 58,432 of 61,440 bytes: code 48,252, a heap of 5,120 with a peak of 4,064, and a stack of 2,304 with a peak of 1,860. That is 7,616 more than before this feature, and about 1,800 more than the checks estimated, most of it the toolkit's button and focus. 3,008 bytes are left. The stack peak is lower than before, because a page is now read after the request that fetched it has returned.
 
-Nothing failed. Two things stay open and are named in the tasks: keys alone on a board without touch, and how a focused button looks on the panel.
+On 2026-12-22, with buttons of the app's own at 88 px, it asks for 59,488, and 1,952 are left.
+
+Nothing failed. One thing stays open: how a focused button looks on the panel.
 
 If the app comes out over 61,440 bytes, things leave in this order: the 1-bit picture fallback's message screen folds into the other problem screens, then `Reject` loses its second tap, then the owner is asked.
 

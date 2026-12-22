@@ -21,10 +21,10 @@ approval-armed approval-armed waiting
 approval-disarmed approval-disarmed waiting
 approval-approved approval-approved waiting
 approval-keys approval-approved waiting
+approval-moved approval-armed waiting
+approved-keys approval waiting
 approval-unsent approval-unsent waiting
+approval-unsent-keys approval-armed waiting
 approval-stale signed waiting
 approval-forged approval-forged waiting
 approval-no-secret approval-no-secret waiting
-approval-moved approval-armed waiting
-approved-keys approval waiting
-approval-unsent-keys approval-armed waiting

@@ -31,7 +31,7 @@ An app whose settings hold an action secret verifies `tag` before it draws. When
 
 ### Two taps
 
-A live button is a capsule. The first tap, or Confirm on a reader with keys, arms it: its label reads `Tap again`. A second tap on it sends the press. Until the host answers, the corner and the pressed button both say `Sending...`, and every button is drawn disabled. Any other tap or key disarms it. Next and Prev move between buttons, and the first one holds the focus when a new page of buttons is drawn.
+A live button is a capsule, and the buttons of a row share its width. The first tap, or Confirm on a reader with keys, arms it: its label reads `Tap again`. A second tap on it sends the press. Until the host answers, the corner and the pressed button both say `Sending...`, and every button is drawn disabled. Any other tap or key disarms it. Next and Prev move between buttons, and the first one holds the focus when a new page of buttons is drawn.
 
 ## A press
 
