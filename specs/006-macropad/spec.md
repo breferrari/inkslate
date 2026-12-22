@@ -98,6 +98,9 @@ The reader shows six keys. The owner taps `Desk Lamp`. The lamp turns on, and th
 - **FR-009**: The app MUST send a one-tap key's press on the first tap and arm a two-tap key. A page that does not verify MUST have no key that takes a tap.
 - **FR-010**: On a macropad, swipes and Up and Down MUST turn the deck's pages. Left and Right MUST move between keys.
 - **FR-011**: The press counter MUST be one per reader, shared by approvals and the macropad, and MUST NOT go down when either is cleared.
+- **FR-013**: A press MUST expire. A macropad's page is good for at most 10 minutes, so that a press held back on the network cannot run a command later. The app MUST NOT ask the owner to press again because of it.
+- **FR-014**: One data folder MUST have at most one running host. A second one MUST refuse to start.
+- **FR-015**: An action whose command runs MUST NOT be removed. An action added under a name used before MUST NOT inherit a key or a state.
 - **FR-012**: The host MUST log each press with the action's name and how it ended, and MUST NOT log the command or its output.
 
 ### Non-functional requirements
@@ -152,6 +155,7 @@ Not run: the Picco, landscape, and a press with a slow answer.
 
 - **Whoever holds the reader can press its keys.** A lost reader can run every action on its macropad until its secret is rotated with `inkslate device actions`. An action should be something the owner accepts from anyone standing at the desk.
 - **Whoever holds the card has the action secret**, and can sign a press from anywhere that reaches the public address. The same limits apply: only the actions on that reader's macropad.
+- **A press can be held back for up to 10 minutes** by someone on the reader's Wi-Fi, and then delivered. It runs what the owner pressed, once.
 - **An agent can set a false state**, such as `PASS`. It cannot change what a key is called or does.
 
 ## What the owner decided

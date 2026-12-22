@@ -38,7 +38,15 @@ Needs only the contract.
 - [ ] T212 [US1] The widest labels at 480 px and at 800x480
 - [ ] T213 [US1] An app from before this spec shows its update screen, and answers an approval (NFR-004)
 
-## M5: To close
+## M5: What the security review found
+
+- [ ] T217 [US2] Let a macropad's page expire, and take only the next counter (FR-013)
+- [ ] T218 [US2] Send a press once more in the app when its page only expired
+- [ ] T219 [US2] One host for each data folder (FR-014)
+- [ ] T220 [US2] Refuse to remove a running action, and clear what an old one left before a name is used again (FR-015)
+- [ ] T221 [US2] Sync the folder after a file is replaced, create the data folder for its owner only, and take no reserved state from a command
+
+## M6: To close
 
 - [ ] T214 [US2] A security review of M1 and M2, and its findings fixed
 - [ ] T215 Update `README.md`, `ROADMAP.md`, the documents under `docs/`, spec 002's User Story 4, and `apps/dock/README.md`
