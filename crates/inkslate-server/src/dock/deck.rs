@@ -140,6 +140,7 @@ impl Dock {
             if let Layout::Media(payload) = &mut page.content {
                 payload.artwork_path = None;
                 payload.artwork_base64 = None;
+                payload.keys.clear();
             }
         }
         let slot = self.hold(&device.id)?;

@@ -1,5 +1,5 @@
 use inkslate_core::{Device, DeviceId, FrameMeta};
-use inkslate_render::{Fit, Layout, Output, Presentation};
+use inkslate_render::{Fit, Layout, MAX_MEDIA_KEYS, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -116,6 +116,16 @@ enum StoredFile {
     Slot(String),
 }
 
+impl State {
+    /// The layouts among its entries.
+    pub(super) fn layouts_mut(&mut self) -> impl Iterator<Item = &mut Layout> {
+        self.entries.iter_mut().filter_map(|entry| match entry {
+            Entry::Layout { content } => Some(content),
+            Entry::Image(_) => None,
+        })
+    }
+}
+
 impl Entry {
     fn name(&self) -> &'static str {
         match self {
@@ -196,6 +206,11 @@ impl Dock {
         }
 
         let slot = self.hold_rendered(device)?;
+        for entry in &request.entries {
+            if let EntryRequest::Layout(Layout::Media(payload)) = entry {
+                self.check_keys(&slot.device, &payload.keys, MAX_MEDIA_KEYS)?;
+            }
+        }
         self.drop_playlist(&slot)?;
         for (name, bytes) in inline {
             self.data.write_slot_file(&device.id, &name, bytes)?;
@@ -361,7 +376,7 @@ impl Dock {
         Ok(self.data.read_slot_json(&device.id, STATE_FILE)?)
     }
 
-    fn save(&self, slot: &Slot, state: &State) -> Result<()> {
+    pub(super) fn save(&self, slot: &Slot, state: &State) -> Result<()> {
         Ok(self
             .data
             .write_slot_json(&slot.device.id, STATE_FILE, state)?)

@@ -130,7 +130,7 @@ impl Dock {
         let devices = self.devices()?;
         let slot = self.hold(&devices.resolve(device)?.id)?;
         if let Some(keys) = &change.keys {
-            self.check_keys(&slot.device, keys)?;
+            self.check_keys(&slot.device, keys, MAX_KEYS)?;
         }
         if change.states.is_empty() {
             self.keep_keys(&slot, change.keys.as_deref())?;
@@ -197,7 +197,7 @@ impl Dock {
     }
 
     /// Forgets the state of an action that was removed, and takes its key off
-    /// every macropad. For a removal, and before a name is used again, in case
+    /// every macropad and every page. For a removal, and before a name is used again, in case
     /// the last removal was cut short.
     ///
     /// # Errors
@@ -215,6 +215,7 @@ impl Dock {
                 Err(Error::Core(inkslate_core::Error::UnknownDevice(_))) => continue,
                 held => held?,
             };
+            self.drop_page_key(&slot, name)?;
             let Some(mut stored) = readable_or_logged(self.stored_macropad(device))? else {
                 continue;
             };
@@ -232,6 +233,18 @@ impl Dock {
         let Some(pad) = self.pad(device)? else {
             return Ok(None);
         };
+        let (keys, mark) = self.keys_now(device, pad)?;
+        Ok(Some(
+            Description::macropad(&keys, device.orientation, mark).to_text(),
+        ))
+    }
+
+    /// The keys of a page as they are now, and what ties a press to it.
+    pub(super) fn keys_now(
+        &self,
+        device: &Device,
+        pad: Pad,
+    ) -> Result<(Vec<Key>, Option<PageMark>)> {
         let page = pad.page_at(self.now());
         let states = readable_or_logged(self.data.action_states().map(Some))?.unwrap_or_default();
         let keys: Vec<Key> = pad
@@ -251,17 +264,30 @@ impl Dock {
             }),
             None => None,
         };
-        Ok(Some(
-            Description::macropad(&keys, device.orientation, mark).to_text(),
-        ))
+        Ok((keys, mark))
+    }
+
+    /// The keys a press may name: the macropad's, or else those of the
+    /// layout last set.
+    pub(super) fn pressable(&self, device: &Device) -> Result<Option<Pad>> {
+        match self.pad(device)? {
+            Some(pad) => Ok(Some(pad)),
+            None => self.page_pad(device),
+        }
     }
 
     /// A reader's macropad with the actions that are still there. `None` when
     /// it has none, or it cannot be read.
-    pub(super) fn pad(&self, device: &Device) -> Result<Option<Pad>> {
+    fn pad(&self, device: &Device) -> Result<Option<Pad>> {
         let Some(Stored { page, keys }) = readable_or_logged(self.stored_macropad(device))? else {
             return Ok(None);
         };
+        self.pad_of(page, &keys)
+    }
+
+    /// `keys` with the actions that are still there, for a page derived from
+    /// `page`. `None` when none is.
+    pub(super) fn pad_of(&self, page: String, keys: &[ActionName]) -> Result<Option<Pad>> {
         let registry = readable_or_logged(self.registry().map(Some))?.unwrap_or_default();
         let actions: Vec<Action> = keys
             .iter()
@@ -292,7 +318,13 @@ impl Dock {
         })
     }
 
-    fn check_keys(&self, device: &Device, keys: &[ActionName]) -> Result<()> {
+    /// Checks the keys of a page that may have `most` of them. None is fine.
+    pub(super) fn check_keys(
+        &self,
+        device: &Device,
+        keys: &[ActionName],
+        most: usize,
+    ) -> Result<()> {
         if keys.is_empty() {
             return Ok(());
         }
@@ -302,9 +334,9 @@ impl Dock {
                 id = device.id
             )));
         }
-        if keys.len() > MAX_KEYS {
+        if keys.len() > most {
             return Err(Error::Macropad(format!(
-                "give 1 to {MAX_KEYS} keys, got {}",
+                "give 1 to {most} keys, got {}",
                 keys.len()
             )));
         }

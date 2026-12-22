@@ -4,15 +4,18 @@ use inkslate_core::{
     ActionLabel, ActionName, Approval, ApprovalState, KeyState, Orientation, Taps,
 };
 
-use crate::Layout;
 use crate::layout::{AgentFeedPayload, CommandPayload, FocusPayload, MediaPayload, clock_time};
+use crate::{Cover, Layout};
 
 /// The first line of a description: the format's name and version.
 pub const DESCRIPTION_VERSION: &str = "inkslate 3";
 
-/// The first line of a macropad's description. Every other page has
-/// [`DESCRIPTION_VERSION`].
-const MACROPAD_VERSION: &str = "inkslate 4";
+/// The first line of a description with keys and no picture: a macropad's, for
+/// one.
+const KEYS_VERSION: &str = "inkslate 4";
+
+/// The first line of a description with a picture, with or without keys.
+const PICTURE_VERSION: &str = "inkslate 5";
 
 /// The band of a macropad.
 const MACROPAD: &str = "MACROPAD";
@@ -43,6 +46,11 @@ const MAX_WORDS_BYTES: usize = 240;
 
 /// The fewest bytes a text is cut to when a description is too long.
 const MIN_WORDS_BYTES: usize = 15;
+
+/// The most bytes the title and each other text of a Now Playing page with a
+/// cover or keys hold.
+const MAX_TITLE_BYTES: usize = 64;
+const MAX_LINE_BYTES: usize = 48;
 
 /// How a text is set on the reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,8 +111,10 @@ pub enum Component {
     Pill(PillKind, String),
     /// A button: how it is drawn, the action a press sends, and its label.
     Button(PillKind, String, String),
-    /// A key of a macropad.
+    /// A key of a macropad or a Now Playing page.
     Key(Key),
+    /// The page's cover: its side in pixels, and its identity.
+    Picture(u32, String),
     /// A line across.
     Rule,
     /// The room that is left in a stack.
@@ -135,8 +145,8 @@ pub struct PageMark {
 
 /// A screen as the reader app lays it out, in place of a finished frame.
 ///
-/// Its text form is the screen description contract, version 4 for a macropad
-/// and 3 for the rest, without the answer time and the tag a server adds as
+/// Its text form is the screen description contract, version 5 with a cover, 4
+/// with keys, and 3 for the rest, without the answer time and the tag a server adds as
 /// the last lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Description {
@@ -158,6 +168,46 @@ impl Description {
     #[must_use]
     pub fn of(layout: &Layout) -> Description {
         Self::fitted(layout, band(layout), SERVED_BYTES)
+    }
+
+    /// Describes a Now Playing page that has a cover or is to have keys. Its
+    /// texts are cut, so that they push neither off the panel. The keys are
+    /// added when it is served, by [`with_keys`].
+    #[must_use]
+    pub fn now_playing(
+        payload: &MediaPayload,
+        cover: Option<&Cover>,
+        orientation: Orientation,
+    ) -> Description {
+        let payload = MediaPayload {
+            title: marked(&payload.title, MAX_TITLE_BYTES),
+            artist: marked(&payload.artist, MAX_LINE_BYTES),
+            album: marked(&payload.album, MAX_LINE_BYTES),
+            source: marked(&payload.source, MAX_LINE_BYTES),
+            ..payload.clone()
+        };
+        let words = Component::Column(6, media_words(&payload));
+        let state = media_state(&payload);
+        let picture = cover.map(|cover| Component::Picture(cover.side, cover.id.clone()));
+        let parts = match picture {
+            Some(picture) if orientation.is_landscape() => {
+                let mut beside = vec![words];
+                beside.extend(state);
+                vec![Component::Row(
+                    16,
+                    vec![picture, Component::Column(16, beside)],
+                )]
+            }
+            picture => picture
+                .map(|picture| {
+                    Component::Row(0, vec![Component::Spacer, picture, Component::Spacer])
+                })
+                .into_iter()
+                .chain([words])
+                .chain(state)
+                .collect(),
+        };
+        Description::new(NOW_PLAYING, None, parts)
     }
 
     /// Describes a layout as a page of a deck, the `place`th of `pages`,
@@ -256,14 +306,16 @@ impl Description {
     #[must_use]
     pub fn to_text(&self) -> String {
         let band = words(&self.band).unwrap_or_default();
-        let version = if self.parts.iter().any(has_key) {
-            MACROPAD_VERSION
+        let version = if self.parts.iter().any(|part| has(part, &is_picture)) {
+            PICTURE_VERSION
+        } else if self.parts.iter().any(|part| has(part, &is_key)) {
+            KEYS_VERSION
         } else {
             DESCRIPTION_VERSION
         };
         let mut text = format!("{version}\nband {band}\n");
         if let Some(page) = &self.page {
-            let _ = writeln!(text, "page {}\ncount {}", page.id, page.count);
+            write_mark(&mut text, page);
         }
         for part in &self.parts {
             write_component(&mut text, part, 0);
@@ -308,14 +360,59 @@ fn short_band(band: &str) -> &str {
     if band == NOW_PLAYING { "PLAYING" } else { band }
 }
 
-fn has_key(component: &Component) -> bool {
-    match component {
-        Component::Key(_) => true,
-        Component::Column(_, children)
-        | Component::Row(_, children)
-        | Component::Card(_, children) => children.iter().any(has_key),
-        _ => false,
+fn is_key(component: &Component) -> bool {
+    matches!(component, Component::Key(_))
+}
+
+fn is_picture(component: &Component) -> bool {
+    matches!(component, Component::Picture(..))
+}
+
+/// Whether `component` or one under it is `wanted`.
+fn has(component: &Component, wanted: &dyn Fn(&Component) -> bool) -> bool {
+    wanted(component)
+        || match component {
+            Component::Column(_, children)
+            | Component::Row(_, children)
+            | Component::Card(_, children) => children.iter().any(|child| has(child, wanted)),
+            _ => false,
+        }
+}
+
+/// Whether `stored` is a layout's description as this version writes one.
+#[must_use]
+pub fn is_current(stored: &str) -> bool {
+    matches!(
+        stored.lines().next(),
+        Some(DESCRIPTION_VERSION | PICTURE_VERSION)
+    )
+}
+
+/// A stored Now Playing description with a row of `keys` at its foot.
+/// Without a `page` none can be pressed.
+#[must_use]
+pub fn with_keys(stored: &str, keys: &[Key], page: Option<&PageMark>) -> String {
+    let mut text = String::with_capacity(MAX_DESCRIPTION_BYTES);
+    for (at, line) in stored.lines().enumerate() {
+        let line = match at {
+            0 if line == DESCRIPTION_VERSION => KEYS_VERSION,
+            _ => line,
+        };
+        let _ = writeln!(text, "{line}");
+        if at == 1
+            && let Some(page) = page
+        {
+            write_mark(&mut text, page);
+        }
     }
+    let row = keys.iter().cloned().map(Component::Key).collect();
+    write_component(&mut text, &Component::Spacer, 0);
+    write_component(&mut text, &Component::Row(12, row), 0);
+    text
+}
+
+fn write_mark(text: &mut String, page: &PageMark) {
+    let _ = writeln!(text, "page {}\ncount {}", page.id, page.count);
 }
 
 fn write_component(text: &mut String, component: &Component, depth: usize) {
@@ -374,6 +471,10 @@ fn write_component(text: &mut String, component: &Component, depth: usize) {
                 key.taps.count(),
                 key.state.as_ref().map_or("-", KeyState::as_str),
             );
+            return;
+        }
+        Component::Picture(side, id) => {
+            let _ = writeln!(text, "{indent}picture {side} {id}");
             return;
         }
         Component::Rule => {
@@ -439,6 +540,7 @@ fn cut(component: &mut Component, most: usize) {
             clip(said, most);
         }
         Component::Key(_)
+        | Component::Picture(..)
         | Component::Rule
         | Component::Spacer
         | Component::Digits(..)
@@ -636,18 +738,27 @@ fn agent_feed(payload: &AgentFeedPayload) -> Vec<Component> {
 }
 
 fn media(payload: &MediaPayload) -> Vec<Component> {
-    let mut parts = vec![
+    let mut parts = media_words(payload);
+    parts.extend(media_state(payload));
+    parts
+}
+
+fn media_words(payload: &MediaPayload) -> Vec<Component> {
+    vec![
         small(&payload.source),
         text(TextRole::Bold, &payload.title),
         text(TextRole::Body, &payload.artist),
         small(&payload.album),
-    ];
-    match payload.is_playing {
-        Some(true) => parts.push(Component::Pill(PillKind::Line, "PLAYING".into())),
-        Some(false) => parts.push(Component::Pill(PillKind::Line, "PAUSED".into())),
-        None => {}
-    }
-    parts
+    ]
+}
+
+fn media_state(payload: &MediaPayload) -> Option<Component> {
+    let state = if payload.is_playing? {
+        "PLAYING"
+    } else {
+        "PAUSED"
+    };
+    Some(Component::Pill(PillKind::Line, state.into()))
 }
 
 #[cfg(test)]
@@ -970,6 +1081,85 @@ mod tests {
             text_of(&Layout::Media(media)),
             "inkslate 3\nband NOW PLAYING\ntext small Apple Music\ntext bold Night Ferry\ntext body Harbor Line\ntext small Low Tide\npill line PAUSED\n"
         );
+    }
+
+    fn cover() -> Cover {
+        Cover {
+            id: "q3Zk".into(),
+            side: 256,
+            bmp: Vec::new(),
+        }
+    }
+
+    fn media_key(name: &str, label: &str) -> Key {
+        Key {
+            action: ActionName::new(name).unwrap(),
+            label: ActionLabel::new(label).unwrap(),
+            taps: Taps::One,
+            state: None,
+        }
+    }
+
+    #[test]
+    fn cover_and_keys_described() {
+        let media: MediaPayload =
+            serde_json::from_str(r#"{"title":"Night Ferry","is_playing":true}"#).unwrap();
+        let cover = cover();
+        let stored =
+            Description::now_playing(&media, Some(&cover), Orientation::Portrait).to_text();
+        assert_eq!(
+            stored,
+            "inkslate 5\nband NOW PLAYING\nh 0\n spacer\n picture 256 q3Zk\n spacer\nv 6\n text bold Night Ferry\npill line PLAYING\n"
+        );
+        let mark = PageMark {
+            id: "9f2c41d07a3be518".into(),
+            count: 41,
+        };
+        let served = with_keys(&stored, &[media_key("next", "Next")], Some(&mark));
+        assert!(
+            served.starts_with(
+                "inkslate 5\nband NOW PLAYING\npage 9f2c41d07a3be518\ncount 41\nh 0\n"
+            )
+        );
+        assert!(served.ends_with("PLAYING\nspacer\nh 12\n key line next 1 - Next\n"));
+
+        let wide = Description::now_playing(&media, Some(&cover), Orientation::LandscapeCw);
+        assert!(wide.to_text().contains(
+            "h 16\n picture 256 q3Zk\n v 16\n  v 6\n   text bold Night Ferry\n  pill line PLAYING\n"
+        ));
+        let plain = Description::now_playing(&media, None, Orientation::Portrait).to_text();
+        assert!(plain.starts_with("inkslate 3\n") && is_current(&plain) && is_current(&stored));
+        assert!(with_keys(&plain, &[media_key("next", "Next")], None).starts_with("inkslate 4\n"));
+    }
+
+    #[test]
+    fn longest_media_page_fits() {
+        let long = "\u{1f3b5}".repeat(100);
+        let media = MediaPayload {
+            title: long.clone(),
+            artist: long.clone(),
+            album: long.clone(),
+            source: long,
+            artwork_base64: None,
+            artwork_path: None,
+            progress_sec: None,
+            duration_sec: None,
+            is_playing: Some(true),
+            keys: Vec::new(),
+        };
+        let label = "\u{1f3b5}".repeat(ActionLabel::MAX_CHARS);
+        let key = Key {
+            state: Some(KeyState::new("QUEUED12").unwrap()),
+            ..media_key(&"n".repeat(24), &label)
+        };
+        let mark = PageMark {
+            id: "0".repeat(16),
+            count: u64::MAX,
+        };
+        let stored =
+            Description::now_playing(&media, Some(&cover()), Orientation::LandscapeCw).to_text();
+        let served = with_keys(&stored, &[key.clone(), key.clone(), key], Some(&mark));
+        assert!(served.len() + DECK_SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
     }
 
     #[test]

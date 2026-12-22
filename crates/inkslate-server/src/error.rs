@@ -47,7 +47,7 @@ impl fmt::Display for Error {
             Self::Image(reason) => write!(f, "cannot use the image: {reason}"),
             Self::Playlist(reason) => write!(f, "playlist: {reason}"),
             Self::Deck(reason) => write!(f, "deck: {reason}"),
-            Self::Macropad(reason) => write!(f, "macropad: {reason}"),
+            Self::Macropad(reason) => write!(f, "keys: {reason}"),
             Self::Approval(reason) => write!(f, "approval: {reason}"),
             Self::DeviceChanged(id) => write!(
                 f,

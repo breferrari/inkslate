@@ -1,5 +1,5 @@
 use inkslate_core::{ActionName, Approval, DEFAULT_LIMIT_SECS, KeyState, MAX_LIMIT_SECS};
-use inkslate_render::{MAX_FEEDS, MAX_ITEMS};
+use inkslate_render::{MAX_FEEDS, MAX_ITEMS, MAX_MEDIA_KEYS};
 use serde_json::{Value, json};
 
 use crate::dock::MEDIA_TYPES;
@@ -32,7 +32,9 @@ pub(super) fn list() -> Value {
                 focus {{session, target, progress?, sessions?: {{done, total}}, next?, \
                 starts?, ends? (each HH:MM, 24-hour)}}; \
                 agent_feed {{items: [{{sender, timestamp, summary}}] (max {MAX_ITEMS})}}; \
-                media {{title, artist?, album?, source?, artwork_path? | artwork_base64?}}."),
+                media {{title, artist?, album?, source?, artwork_path? | artwork_base64?, is_playing?, \
+                keys?: [names of 1 to {MAX_MEDIA_KEYS} actions the operator added, as buttons in the reader's app; \
+                dock_macropad lists the names]}}."),
             "inputSchema": {
                 "type": "object",
                 "properties": {

@@ -3,18 +3,19 @@ mod count;
 mod deck;
 mod image;
 mod macropad;
+mod page_keys;
 mod playlist;
 mod press;
 mod run;
 mod status;
 
 use inkslate_core::{
-    DataDir, DataLock, Device, DeviceId, DeviceRegistry, FrameMeta, ProfileRegistry, PullOutcome,
-    PullRecord, hex,
+    ActionName, DataDir, DataLock, Device, DeviceId, DeviceRegistry, FrameMeta, ProfileRegistry,
+    PullOutcome, PullRecord, hex,
 };
 use inkslate_render::{
-    Content, DESCRIPTION_VERSION, Description, Frame, ImageContent, Layout, MediaPayload, Output,
-    Picture, Renderer, Target, first_of_deck,
+    Content, Cover, Description, Frame, ImageContent, Layout, MAX_MEDIA_KEYS, MediaPayload, Output,
+    Picture, Renderer, Target, first_of_deck, with_keys,
 };
 use sha2::{Digest, Sha256};
 
@@ -35,6 +36,8 @@ pub use status::Status;
 const CHART: &str = "chart";
 pub(crate) const IMAGE: &str = "image";
 const SCREEN_FILE: &str = "screen.txt";
+
+const COVER_FILE: &str = "cover.bmp";
 
 /// The dock's operations, shared by the CLI and the listeners.
 ///
@@ -63,6 +66,21 @@ struct Rendered {
     show_stamp: bool,
     /// The description the reader's app is served, or `None` for a picture.
     screen: Option<String>,
+    /// The keys of its page, stored with the description.
+    keys: Vec<ActionName>,
+    /// The cover its description names.
+    cover: Option<Vec<u8>>,
+}
+
+/// What the pull listener answers a request for a page's cover.
+#[derive(Debug)]
+pub(crate) enum ServedCover {
+    /// An unknown reader or a wrong token.
+    Denied,
+    /// The page has none.
+    Absent,
+    /// The file.
+    Bmp(Vec<u8>),
 }
 
 /// What the pull listener answers a request for a screen description.
@@ -226,6 +244,8 @@ impl Dock {
             layout: CHART,
             show_stamp: false,
             screen: None,
+            keys: Vec::new(),
+            cover: None,
         };
         self.replace(device, &rendered, &clock::now().utc)
     }
@@ -241,18 +261,35 @@ impl Dock {
             Layout::Media(payload) => self.artwork(payload)?,
             _ => None,
         };
+        let target = self.target(device)?;
+        let keys = match layout {
+            Layout::Media(payload) => payload.keys.clone(),
+            _ => Vec::new(),
+        };
+        let cover = match &artwork {
+            Some(picture) => {
+                Cover::new(picture, target.layout_size, !keys.is_empty(), output.dither)?
+            }
+            None => None,
+        };
+        let described = match layout {
+            Layout::Media(payload) if cover.is_some() || !keys.is_empty() => {
+                Description::now_playing(payload, cover.as_ref(), device.orientation)
+            }
+            _ => Description::of(layout),
+        };
         let content = Content {
             layout: layout.clone(),
             stamp: Some(stamp.to_owned()),
             artwork,
         };
         Ok(Rendered {
-            frame: self
-                .renderer
-                .render(&content, &self.target(device)?, output)?,
+            frame: self.renderer.render(&content, &target, output)?,
             layout: layout.name(),
             show_stamp: true,
-            screen: Some(Description::of(layout).to_text()),
+            screen: Some(described.to_text()),
+            keys,
+            cover: cover.map(|cover| cover.bmp),
         })
     }
 
@@ -277,6 +314,8 @@ impl Dock {
             layout: IMAGE,
             show_stamp: request.show_stamp,
             screen: None,
+            keys: Vec::new(),
+            cover: None,
         })
     }
 
@@ -303,6 +342,7 @@ impl Dock {
         data_updated_at: &str,
     ) -> Result<FrameMeta> {
         let slot = self.hold_rendered(device)?;
+        self.check_keys(&slot.device, &rendered.keys, MAX_MEDIA_KEYS)?;
         self.drop_playlist(&slot)?;
         let meta = self.publish(&slot, rendered, data_updated_at)?;
         self.drop_macropad(&slot)?;
@@ -336,7 +376,12 @@ impl Dock {
         // the frame until everything is there.
         self.data.remove_slot_file(&device.id, SCREEN_FILE)?;
         self.data.write_frame(&device.id, &frame.bmp)?;
+        match &rendered.cover {
+            Some(bmp) => self.data.write_slot_file(&device.id, COVER_FILE, bmp)?,
+            None => self.data.remove_slot_file(&device.id, COVER_FILE)?,
+        }
         if let Some(text) = &rendered.screen {
+            let text = page_keys::stored(text, &rendered.keys);
             self.data
                 .write_slot_file(&device.id, SCREEN_FILE, text.as_bytes())?;
         }
@@ -430,10 +475,14 @@ impl Dock {
     }
 
     fn layout_page(&self, device: &Device) -> Result<Option<String>> {
-        let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
-        Ok(stored
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .filter(|text| text.lines().next() == Some(DESCRIPTION_VERSION)))
+        let Some((text, _)) = self.stored_page(device)? else {
+            return Ok(None);
+        };
+        let Some(pad) = self.page_pad(device)? else {
+            return Ok(Some(text));
+        };
+        let (keys, mark) = self.keys_now(device, pad)?;
+        Ok(Some(with_keys(&text, &keys, mark.as_ref())))
     }
 
     /// A reader's screen as it would be served now.
@@ -482,6 +531,17 @@ impl Dock {
             device: device.clone(),
             rendered_at,
         }))
+    }
+
+    /// The cover of the page of the reader named `device_id`, if `token` is
+    /// its pull token.
+    pub(crate) fn pull_cover(&self, device_id: &str, token: &str) -> Result<ServedCover> {
+        let devices = self.devices()?;
+        let Some(device) = devices.authenticate(device_id, token) else {
+            return Ok(ServedCover::Denied);
+        };
+        let cover = self.data.read_slot_file(&device.id, COVER_FILE)?;
+        Ok(cover.map_or(ServedCover::Absent, ServedCover::Bmp))
     }
 
     fn target(&self, device: &Device) -> Result<Target> {

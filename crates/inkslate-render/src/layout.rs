@@ -20,7 +20,7 @@ pub use command::{CommandPayload, Feed, MAX_FEEDS, UpNext};
 pub(crate) use focus::clock_time;
 pub use focus::{FocusPayload, MAX_SESSIONS, Sessions};
 pub use image::{ImageContent, Presentation};
-pub use media::MediaPayload;
+pub use media::{MAX_MEDIA_KEYS, MediaPayload};
 
 /// A layout and the content it shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

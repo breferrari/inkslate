@@ -1,8 +1,12 @@
+use inkslate_core::ActionName;
 use serde::{Deserialize, Serialize};
 
 use super::painter::Painter;
 use super::parts::Face;
 use crate::Picture;
+
+/// The most keys a Now Playing page holds.
+pub const MAX_MEDIA_KEYS: usize = 3;
 
 /// Content of the Now Playing layout: the last played track.
 ///
@@ -38,6 +42,10 @@ pub struct MediaPayload {
     /// Whether the track was playing when the payload was sent.
     #[serde(default)]
     pub is_playing: Option<bool>,
+    /// The actions of the page's keys in the reader's app, by name, in order:
+    /// at most [`MAX_MEDIA_KEYS`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<ActionName>,
 }
 
 pub(super) fn draw(

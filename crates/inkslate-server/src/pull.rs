@@ -10,13 +10,16 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 
-use crate::dock::{Pressed, ServedFrame, ServedScreen};
+use crate::dock::{Pressed, ServedCover, ServedFrame, ServedScreen};
 use crate::limit::RateLimiter;
 use crate::listen::guarded;
 use crate::{Dock, Result, log};
 
 /// The query that asks the screen route for the reader's deck.
 const DECK_QUERY: &str = "deck";
+
+/// The query that asks the frame route for the cover of the reader's page.
+const COVER_QUERY: &str = "cover";
 
 const BEARER: &str = "bearer ";
 
@@ -47,7 +50,8 @@ struct PullState {
     limiter: Arc<RateLimiter>,
 }
 
-/// The public pull listener: `GET` and `HEAD` on `/d/{device_id}/frame.bmp`
+/// The public pull listener: `GET` and `HEAD` on `/d/{device_id}/frame.bmp`,
+/// with `?cover` for the picture on the reader's page,
 /// and `/d/{device_id}/screen`, with `?deck` for the pages that follow the
 /// screen, and `POST` on `/d/{device_id}/action`, each
 /// behind a bearer token, and nothing else.
@@ -77,12 +81,36 @@ async fn guard(State(state): State<PullState>, request: Request, next: Next) -> 
 async fn frame(
     State(state): State<PullState>,
     Path(device_id): Path<String>,
+    RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> Response {
+    if query.as_deref() == Some(COVER_QUERY) {
+        return cover(state, device_id, &headers).await;
+    }
     let pulled = with_token(&headers, move |token| state.dock.pull(&device_id, token)).await;
     match pulled {
         Ok(Some(served)) => frame_response(served),
         Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(status) => status.into_response(),
+    }
+}
+
+async fn cover(state: PullState, device_id: String, headers: &HeaderMap) -> Response {
+    let pulled = with_token(headers, move |token| {
+        state.dock.pull_cover(&device_id, token)
+    })
+    .await;
+    match pulled {
+        Ok(ServedCover::Bmp(bmp)) => (
+            [
+                (CONTENT_TYPE, HeaderValue::from_static("image/bmp")),
+                (CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            ],
+            bmp,
+        )
+            .into_response(),
+        Ok(ServedCover::Absent) => StatusCode::NOT_FOUND.into_response(),
+        Ok(ServedCover::Denied) => StatusCode::UNAUTHORIZED.into_response(),
         Err(status) => status.into_response(),
     }
 }

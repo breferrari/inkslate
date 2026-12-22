@@ -133,7 +133,7 @@ impl Dock {
             if fresh && held.approval.id() == press.page {
                 return self.decide(&slot, held, &press, now).map(Taken::Answered);
             }
-        } else if let Some(pad) = self.pad(device)?
+        } else if let Some(pad) = self.pressable(device)?
             && fresh
             && pad.takes(press.page, now)
         {

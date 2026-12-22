@@ -8,6 +8,7 @@
 
 mod bmp;
 mod canvas;
+mod cover;
 mod describe;
 mod error;
 mod font;
@@ -21,16 +22,18 @@ pub use bmp::{
     encoded_len_1bit,
 };
 pub use canvas::{Canvas, Rect, Tone};
+pub use cover::Cover;
 pub use describe::{
     ACTION_APPROVE, ACTION_REJECT, Component, DESCRIPTION_VERSION, Description, Key,
-    MAX_DESCRIPTION_BYTES, PageMark, PillKind, TextRole, first_of_deck,
+    MAX_DESCRIPTION_BYTES, PageMark, PillKind, TextRole, first_of_deck, is_current, with_keys,
 };
 pub use error::{Error, Result};
 pub use font::{Align, Fonts, TextStyle, Weight};
 pub use frame::{Frame, Rotation, Target};
 pub use layout::{
     AgentFeedPayload, CommandPayload, Content, Feed, FeedItem, FocusPayload, ImageContent, Layout,
-    MAX_FEEDS, MAX_ITEMS, MAX_SESSIONS, MediaPayload, Presentation, Renderer, Sessions, UpNext,
+    MAX_FEEDS, MAX_ITEMS, MAX_MEDIA_KEYS, MAX_SESSIONS, MediaPayload, Presentation, Renderer,
+    Sessions, UpNext,
 };
 pub use picture::{Fit, MAX_PICTURE_SIDE, Picture};
 pub use quantize::{Dither, Mode, Output};
