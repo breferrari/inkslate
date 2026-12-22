@@ -336,7 +336,7 @@ pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
     let mut left = place;
     while let Some(line) = lines.peek() {
         lines.step();
-        if let Some(said) = line.trim_start().strip_prefix("button ") {
+        if let Some(said) = line.trim_ascii_start().strip_prefix("button ") {
             if left == 0 {
                 return Some((page, count, word(word(said).1).0));
             }
