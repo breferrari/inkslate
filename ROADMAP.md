@@ -21,7 +21,7 @@ What has run on a reader, as of 2026-12-21:
 | Approvals | An approval and a rejection, each read back on the host | `Approve` worked. `Reject` took no tap, which is open as `T160` in the [approval tasks](specs/004-agent-approvals/tasks.md) |
 | `WAITING` sleep frame | Seen in the emulator only | Not tried |
 
-The other readers are untested. The macropad and the frame deck are designed and not built.
+The other readers are untested. The macropad is designed and not built. The frame deck is built on the host, and the app does not flip it yet.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
@@ -107,7 +107,7 @@ The requirements, acceptance scenarios, and open questions are in [`specs/002-li
 **Three primitives.** The interactive dock stays small. Phase 1 remains host-rendered sleep snapshots. Phase 2 adds two device behaviors on top of that same host renderer.
 
 1. **Phase 1 snapshots.** Layouts `command`, `focus`, `agent_feed`, `media`, and `image` already cover a daily brief, a do-not-disturb desk sign, agent status, and glanceable reference cards. Those uses are caller-supplied payloads. They do not add daemon features.
-2. **Phase 2A — Local Frame Deck.** The host pre-renders a small read-only deck, for example Today, Agenda with drill-down detail cards, Agent and CI feed with expand, Reading Queue, Ambient Art, and Focus with a light device-side countdown overlay. Page keys or taps flip between those frames on the reader with no network round-trip. The deck has no write channel.
+2. **Phase 2A — Local Frame Deck.** The host pre-renders a small read-only deck, for example Today, Agenda with drill-down detail cards, Agent and CI feed with expand, Reading Queue, Ambient Art, and Focus with a light device-side countdown overlay. Page keys or taps flip between those frames on the reader with no network round-trip. The deck has no write channel. [Spec 005](specs/005-frame-deck/spec.md) takes its first increment: one to eight pages in the existing layouts. Its host side was built on 2026-12-22, and its app side is open. Detail cards, art, and the countdown are not in it.
 3. **Phase 2B — Declarative Macropad.** One host-rendered grid of labeled, stateful keys covers the interactive cases. Touch readers use 2×3 or 3×4 targets on 480×800. Button-only readers show a soft-key label row above the physical buttons, and page keys flip macropad pages. The same grid serves Agent Approvals, a media controller, task triage, home or lab toggles, meeting quick replies, and a habit check-in. Agent Approvals is the flagship first page, for example Approve, Show Diff, or Reject on “Merge PR #142?”.
 
 **Hardened action channel:**

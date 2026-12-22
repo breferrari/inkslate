@@ -11,7 +11,7 @@ See [`docs/decisions.md`](../../docs/decisions.md#interactive-dock-primitives) a
 
 ## Current status
 
-[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. It is built, and it drew all four layouts on a reader on 2026-12-21. How those screens look, and how the app answers a tap, is now the subject of [`003-one-design`](../003-one-design/spec.md). The action channel and Agent Approvals were built by [`004-agent-approvals`](../004-agent-approvals/spec.md), which answers open questions 5, 6, 8 to 13 for that page and amends FR-008. The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
+[`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) cover a first increment, described screens. It is built, and it drew all four layouts on a reader on 2026-12-21. How those screens look, and how the app answers a tap, is now the subject of [`003-one-design`](../003-one-design/spec.md). The action channel and Agent Approvals were built by [`004-agent-approvals`](../004-agent-approvals/spec.md), which answers open questions 5, 6, 8 to 13 for that page and amends FR-008. The deck, User Story 2, is the subject of [`005-frame-deck`](../005-frame-deck/spec.md), which answers questions 7 and 13 for it. Its host side is built and its app side is not. The rest of this spec waits on the open questions that are still unanswered. The runtime contract and its reasoning live in [`docs/architecture.md`](../../docs/architecture.md#phase-2-device-runtime--dessen-app). This spec states what the feature must do and how to tell that it does.
 
 ## Problem statement
 
@@ -42,6 +42,8 @@ The owner docks the reader and starts the dock app. The current host frame appea
 4. **Given** the dock is running, **When** the owner uses the documented exit input, **Then** the reader returns to normal CrossPoint reading.
 
 ### User Story 2 — The owner flips a local deck (Priority: P1)
+
+[Spec 005](../005-frame-deck/spec.md) replaces this story with requirements of its own. In it a tap and Confirm do ask the host, and only flipping sends nothing.
 
 The owner presses a page key or swipes. The reader shows the next pre-rendered frame at once.
 
@@ -106,7 +108,7 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 - **FR-002**: The host MUST decide what every screen shows. It MUST render every picture and every sleep frame. The device app MAY lay out and draw a screen the host describes, from the fixed component vocabulary in [Proposal: described screens](#proposal-described-screens). It MAY draw a clock or an active countdown over a host frame. It MUST NOT fetch content from anywhere but the host.
 - **FR-003**: The dock MUST refresh on a documented interval or host signal without requiring the reader to sleep.
 - **FR-004**: The dock MUST provide a documented input that returns to the reader, on touch and on button-only boards.
-- **FR-005**: The host MUST be able to render a deck of read-only frames for a device, and the device app MUST store that deck locally.
+- **FR-005**: The host MUST be able to render a deck of read-only frames for a device, and the device app MUST store that deck locally. [Spec 005](../005-frame-deck/spec.md) makes the pages described screens, which the app draws, not rendered pictures.
 - **FR-006**: Deck navigation MUST work with no network connection and MUST NOT send any request.
 - **FR-007**: The host MUST render a macropad page from a declared list of keys, each with an `action_id`, a label, and a state, and MUST produce the action map for that page.
 - **FR-008**: Presses MUST use `POST /d/{device_id}/action`, gated by the device's pull token in an `Authorization: Bearer` header. The frame GET MUST stay read-only. *Amended on 2026-12-21 by [spec 004](../004-agent-approvals/spec.md): this first asked for a separate `action_token`. The signature of FR-009 is what authorizes a press, so the second token was dropped.*
@@ -171,13 +173,13 @@ The owner opens a page of six keys, such as focus timer, deploy, lamp, and next 
 4. Has the runtime landed in a stable CrossPoint release? If not, is the fork fallback needed, and who maintains it?
 5. How is `action_secret` provisioned onto the SD card, and how is it rotated without a window where presses fail? Answered by [spec 004](../004-agent-approvals/spec.md): `inkslate device actions enable` prints it once and the owner puts it on the third line of the app's settings file. Rotation has a window: buttons are off from `rotate` until the new secret is on the card, and the app says `Not verified` meanwhile.
 6. Where does the press counter persist on the reader, and how does the host recover when a reader is reset? Answered by spec 004: nowhere on the reader. The host keeps it and sends it in each signed page, so a reset reader needs no recovery.
-7. How many deck frames fit in each board’s storage and memory budget?
+7. How many deck frames fit in each board’s storage and memory budget? Answered by [spec 005](../005-frame-deck/spec.md): eight described pages after the reader's own, 1,024 bytes each on the card, with one in memory at a time.
 8. Does HMAC-SHA256 plus the HTTP client fit the 64 KB app budget on ESP32-C3 boards? Measured on 2026-12-21 in a throwaway build, not run: yes. The app with a button, a two-tap confirm, and a signed press asked for 56,240 of 61,440 bytes. The runtime has SHA-256 and a POST with a body. See [spec 003](../003-one-design/spec.md).
 9. Which MCP tools carry approvals and macropad pages? The MVP fixes the MCP surface at five tools, so adding any is a constitution and `AGENTS.md` change. Answered by spec 004 for approvals: `dock_ask`, `dock_answer`, and `dock_withdraw`. The constitution names no tool list, so only `AGENTS.md` and the MVP spec changed. Macropad pages are still open.
 10. One `action_secret` signs both host-to-device frame tags and device-to-host presses. The plan must separate the two uses, for example with derived keys or a distinct label in each signed message, so a tag can never be replayed as a press. Answered by spec 004: a page's signed text begins `inkslate 3` and a press's begins `press 1`.
 11. A frame tag has no freshness input, so an old, validly tagged approval page could be replayed. The plan must bind each page to something that expires, such as a page counter or a host nonce echoed in the press. Answered by spec 004: each page has an id the press must name, a counter the press must exceed, and an approval has a time limit. A replayed old page can be shown, and a press from it is refused.
 12. How does the tag travel? A BMP cannot carry it. It needs a response header or a sidecar file, and the runtime must expose that to the app. Answered by spec 004 for described screens: the tag is the last line of the description. Pictures are still untagged, and no picture carries a button.
-13. The constitution allows Phase 2 one token-gated action route. The deck, the action map, and the next-state frame also need fetching. The plan must say whether those ride on the existing frame GET or need a constitution amendment. Answered by spec 004 for approvals: the page rides on the screen route, and the answer to a press carries the next page. The deck is still open.
+13. The constitution allows Phase 2 one token-gated action route. The deck, the action map, and the next-state frame also need fetching. The plan must say whether those ride on the existing frame GET or need a constitution amendment. Answered by spec 004 for approvals: the page rides on the screen route, and the answer to a press carries the next page. Answered by spec 005 for the deck: it rides on the screen route, as `?deck`.
 
 ## Runtime findings (2026-12-21)
 

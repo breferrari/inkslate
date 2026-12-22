@@ -107,7 +107,7 @@ flowchart TB
 | Dither pipeline | Turn a photo the way its Exif data says, resize, grayscale, dither with `Device.gray_levels` or the `panel_variant` perceptual table, encode a 2-bit BMP with native levels `0/85/170/255`, rotate only when orientation differs from `sleep_screen_size` |
 | Frame store | Per-device BMP plus metadata (device id, profile id, layout, orientation, timestamps, hash) |
 | CLI | Local and tailnet operator commands, including CLI-only device and token management |
-| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, `dock_list_devices`, and for approvals `dock_ask`, `dock_answer`, and `dock_withdraw` |
+| MCP server | Streamable HTTP on the tailnet for `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_deck`, `dock_status`, `dock_list_devices`, and for approvals `dock_ask`, `dock_answer`, and `dock_withdraw` |
 | Funnel endpoint | Token-gated GET of one device’s latest frame and its description, and one signed POST for a button press |
 | SD plugin | Phase 0–1 device-side fetch at `sleep.enter` |
 | `dessen` dock app | Phase 2 `/plugins/` `.bin`: Wi-Fi, HTTPS frame download, draw, input, return to reader |
@@ -208,7 +208,7 @@ Phase 2 keeps picture rendering on the host and adds a described screen and two 
 
 **Changes at the same time.** The CLI, the MCP listener, the scheduler, and a press can all change one reader. Each change holds that reader's lock file, `{device_id}.slot.lock` in the data directory, while it writes the slot. A change to the devices file holds `devices.lock`. The locks work between processes, and the system lets go of them when a process ends. A pull takes no lock, so it never waits for one: each file is replaced in one step, so a pull reads a whole file. The frame and its metadata are two files, and the metadata holds the hash of its frame. A pull that finds another frame's metadata leaves out the `x-inkslate-rendered-at` header. `dock_status` and `dock_playlist` take the lock to read, so they never see a change half made. If the host stopped between the two files, `dock_status` leaves the frame out and says so under `problems`, until content is next set.
 
-**Phase 2A, Local Frame Deck.** The host pre-renders a small deck of read-only frames and the `dessen` app stores them locally. Page keys or taps flip Today, Agenda detail, Agent and CI feed, Reading Queue, Ambient Art, and Focus without a network round-trip. Focus may draw a light countdown overlay on the host frame. The deck never posts an action.
+**Phase 2A, Local Frame Deck.** The host side is built, by [spec 005](../specs/005-frame-deck/spec.md) and [its contract](../specs/005-frame-deck/contracts/deck.md). The app side is not, so no reader flips pages yet. A deck is one to eight described screens that follow the reader's own. The host keeps their payloads in `deck.json` in the frame slot, set whole with `inkslate deck set` or `dock_deck`. `GET /d/{device_id}/screen?deck` answers with every page at once, each filled to 1,024 bytes, so the app can save the answer to its card and read one page at a time. Each page carries its place, the date its content was set, and its own tag. While a deck is set, the reader's own screen carries `1/N` and a dated answer time. A reader without a deck is served what it was before. The deck never posts an action, and does not change the sleep frame.
 
 **Phase 2B, Declarative Macropad.** The host renders a grid of labeled, stateful keys and returns the action map for the active page. Touch readers use 2×3 or 3×4 targets. Button-only readers use a soft-key label row, and page keys change macropad pages. Agent Approvals is the flagship page. The same grid covers media transport, task triage, home or lab toggles, meeting quick replies, and habit check-ins.
 
@@ -302,7 +302,7 @@ Until the Phase 2 `dessen` dock app exists, Phase 0–1 frames appear as the sle
 
 | Profile inputs | Action |
 | --- | --- |
-| Page or side keys | Previous / next frame on the local deck; previous / next macropad page |
+| Page or side keys | Previous / next page of the local deck, not built in the app yet; previous / next macropad page |
 | Documented escape key or long-press | Return to reader |
 | Frontlight control, if `has_frontlight` | Toggle frontlight |
 | Touch, if present | Tap targets on the active macropad or approval page; buttons remain sufficient |
@@ -323,7 +323,7 @@ X4 Pro reference mapping: side Page L/R previous/next; long-press Home returns t
 | MCP streamable HTTP | Tailnet only (`tailscale serve`) | Tailnet identity; optional local token |
 | CLI | Localhost or tailnet | Same as MCP |
 | Frame GET | Public Funnel HTTPS on port 443 | Bearer token in the `Authorization` header on `/d/{device_id}/frame.bmp`, constant-time compare |
-| Screen GET | The same listener and port | The same bearer token on `/d/{device_id}/screen`. `404` only after the token passes |
+| Screen GET | The same listener and port | The same bearer token on `/d/{device_id}/screen`, and on the same route with `?deck`, which answers `none` without a deck. `404` only after the token passes |
 | Frame and screen GET methods | `GET` / `HEAD` only | Reject `POST`, `PUT`, `DELETE` |
 | Plugin config | SD card `config.json` | Holds Funnel base URL and that device’s pull token |
 

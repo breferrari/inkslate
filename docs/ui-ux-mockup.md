@@ -6,7 +6,7 @@ Agent-readable design specification for the inkslate dock. GitHub shows these PN
 
 Related documents: [architecture](architecture.md), [decisions](decisions.md), [hardware and firmware](hardware-and-firmware.md), [MVP spec](../specs/001-smart-dock-mvp/spec.md), [live dock spec](../specs/002-live-dock/spec.md), [one design spec](../specs/003-one-design/spec.md), [MVP frame layouts](frame-layouts-mvp.md).
 
-> **Status, 2026-12-21.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The owner then compared each layout awake and asleep on that reader and accepted all four. Agent Approvals is built on both sides by [spec 004](../specs/004-agent-approvals/spec.md), and the owner approved and rejected requests with it on an X4 Pro on 2026-12-21. Not built on either side: the cover, new-item marks, the transport buttons on Now Playing, Macropad, and Frame Deck. A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
+> **Status, 2026-12-22.** This document and the simulator show one design for both faces of the dock. Both renderers draw its four layouts: Command, Focus, Agent Feed, and Now Playing. The app in [`apps/dock/`](../apps/dock) draws them from the host's description, and the host renders the same screens as sleep frames. The app was checked on an X4 Pro in dark mode. The owner then compared each layout awake and asleep on that reader and accepted all four. Agent Approvals is built on both sides by [spec 004](../specs/004-agent-approvals/spec.md), and the owner approved and rejected requests with it on an X4 Pro on 2026-12-21. Not built on either side: the cover, new-item marks, the transport buttons on Now Playing, and Macropad. Frame Deck is built on the host only, by [spec 005](../specs/005-frame-deck/spec.md). A pill is drawn outlined only, because no payload says a feed needs a look. Command is built without the digits and the `THEN` line shown below: its card is labelled `NEXT` and holds the event in words. Its requirements are in [spec 003](../specs/003-one-design/spec.md). The look it replaced is in [MVP frame layouts](frame-layouts-mvp.md).
 
 <a id="two-faces"></a>
 
@@ -76,7 +76,7 @@ Left to right: Command, AI Art, Focus, Agent Feed, and Now Playing as `LAST PLAY
 <img src="mockup/previews/frame-deck.png" width="13.5%" alt="Frame deck in the dock app">
 </p>
 
-Left to right: Command, Focus, Agent Feed with its new-item marks, Now Playing with transport buttons, Agent Approvals, Macropad, and Frame Deck. Agent Approvals is built. The transport buttons, Macropad, and Frame Deck are later increments of [spec 002](../specs/002-live-dock/spec.md).
+Left to right: Command, Focus, Agent Feed with its new-item marks, Now Playing with transport buttons, Agent Approvals, Macropad, and Frame Deck. Agent Approvals is built. The transport buttons and Macropad are later increments of [spec 002](../specs/002-live-dock/spec.md). Frame Deck is [spec 005](../specs/005-frame-deck/spec.md), built on the host only.
 
 **Landscape**
 
@@ -161,6 +161,8 @@ The tiles are plain because the app has about 1 KB of memory to spare. Key numbe
 ### Frame Deck
 
 One page of a deck in a card: its label in the corner, `1 of 5` opposite, a bold title, and up to three ruled lines. `Prev` and `Next` sit at the bottom with page dots between them. The sleep frame keeps the card and the dots.
+
+[Spec 005](../specs/005-frame-deck/spec.md) builds something plainer. A page is one of the layouts, with its name and place in the band, such as `CI 2/4`, and the date its content was set in the corner. There is no `Prev`, no `Next`, and no row of dots: keys and swipes up and down flip. The deck does not change the sleep frame.
 
 ### Agent Feed
 
@@ -277,7 +279,8 @@ Missing RTC omits the large clock source label and falls back to host time. Miss
 | `dock_set_layout` | `Command`, `Focus`, `Agent Feed`, `Now Playing` | Persist a caller-supplied layout payload, dither, and store that device’s BMP |
 | `dock_set_image` | `AI Art` and raw images | Accept `file_path` or `image_base64`, plus presentation, caption, title, and `show_stamp` in one call. `show_stamp` defaults to false |
 | `dock_playlist` | Layout modes, plus stored images | Ordered rotation for that device. A host scheduler tick renders the next item into the frame slot |
-| `dock_status` | All | Report device id, profile id, layout, orientation, panel variant, hash, last render, last device pull |
+| `dock_deck` | `Command`, `Focus`, `Agent Feed`, `Now Playing` | Read, replace, or clear the one to eight pages that follow the reader's screen in the app |
+| `dock_status` | All | Report device id, profile id, layout, orientation, panel variant, hash, last render, last device pull, and the number of deck pages |
 | `dock_list_devices` | All | Read-only device list. No pull tokens |
 
 Every tool takes an optional `device_id` and defaults to the primary registered device. Unknown ids are rejected. Callers do not need to know `profile_id` or the panel chip. Tools do not assume X4 Pro geometry. Device add, list, set-primary, remove, and token rotation are CLI-only. Layout content and images come from the caller. The daemon does not fetch or generate external sources. A reader frame GET does not advance the playlist.

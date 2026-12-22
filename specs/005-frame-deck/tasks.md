@@ -108,7 +108,7 @@ Blocks nothing. To run with the other open reader checks.
 
 ## B8 — Documents
 
-- [ ] T193 [P] With the host side: `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/ui-ux-mockup.md`, `ROADMAP.md`, the MVP spec's list of tools, and spec 002's User Story 2, FR-005, and questions 7 and 13. Each says what is built and that the app does not flip yet
+- [x] T193 [P] With the host side: `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/ui-ux-mockup.md`, `ROADMAP.md`, the MVP spec's list of tools, and spec 002's User Story 2, FR-005, and questions 7 and 13. Each says what is built and that the app does not flip yet
 - [ ] T194 With the app: the same documents and `apps/dock/README.md`, for the finished deck. Set the status lines of this spec and plan
 
 ---

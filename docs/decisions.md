@@ -93,7 +93,7 @@ Phase 2 does not assume TLS becomes verified. A `dessen` app can add frame integ
 
 ## Control surface
 
-MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, and since [spec 004](../specs/004-agent-approvals/spec.md) `dock_ask`, `dock_answer`, and `dock_withdraw`. Device, token, and action-secret management stays on the operator CLI: `inkslate device add|list|set-primary|remove|rotate-token` and `inkslate device actions enable|rotate|disable`. An MCP agent on the tailnet cannot rotate a pull token, delete a device, turn a reader's buttons on, or read a secret into agent context.
+MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_status`, and `dock_list_devices`, and since [spec 004](../specs/004-agent-approvals/spec.md) `dock_ask`, `dock_answer`, and `dock_withdraw`, and since [spec 005](../specs/005-frame-deck/spec.md) `dock_deck`. Device, token, and action-secret management stays on the operator CLI: `inkslate device add|list|set-primary|remove|rotate-token` and `inkslate device actions enable|rotate|disable`. An MCP agent on the tailnet cannot rotate a pull token, delete a device, turn a reader's buttons on, or read a secret into agent context.
 
 Approvals got three tools of their own because an agent has to read the outcome back, and none of the five returns one. An agent can ask and withdraw. It must name the approval it means by id, because two agents can use one reader, and one must not read the other's `approved`. It cannot answer: only a press signed by the reader does that.
 
@@ -128,7 +128,7 @@ Step 0 uses the SDK palette table for the probed controller, and a gray-chart ph
 
 Phase 1 stays a set of host-rendered snapshots. The layouts already specified cover a daily brief, a desk sign, agent status, and reference cards when the caller supplies those payloads. Phase 2 does not add a pile of one-off device apps. It adds two primitives.
 
-**Local Frame Deck (Phase 2A).** The host pre-renders a short read-only deck. The reader flips those frames locally. There is no write channel on this path. Agenda drill-down, feed expand, reading queue, ambient art, and a focus countdown overlay are deck frames, not new network protocols.
+**Local Frame Deck (Phase 2A).** The host sends a short read-only deck. The reader flips its pages locally. There is no write channel on this path. [Spec 005](../specs/005-frame-deck/spec.md) decided on 2026-12-22 that the pages are described screens, not pictures: one takes 1 KB where a picture takes 48 KB, and the app draws them already. They are flipped with keys and swipes, without buttons on the screen, and a tap returns to the first page and asks the host. The deck rides on the screen route, so the public listener keeps three routes. The host side is built and the app side is not.
 
 **Declarative Macropad (Phase 2B).** The host renders one grid of labeled, stateful keys. That grid is the interactive surface for Agent Approvals, media control, task triage, home or lab toggles, meeting replies, and habit check-ins. Agent Approvals is the first page to ship: a pending decision with Approve, Show Diff, and Reject.
 
