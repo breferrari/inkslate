@@ -15,7 +15,10 @@ impl Dock {
         let turned = self.turned.as_ref().map(|(_, page)| page);
         let on_page = turned.is_some() || matches!(self.shown, Shown::Page);
         let page = turned.unwrap_or(&self.page);
-        let warned = if self.unsent {
+        let warned = if self.unsent && self.macropad() {
+            // Its command may have run.
+            Some("No answer")
+        } else if self.unsent {
             Some("Not sent")
         } else if page.trust == Trust::Failed {
             Some("Not verified")

@@ -75,6 +75,8 @@ macropad-confirm macropad-confirm waiting
 macropad-confirm-twice macropad-confirm-twice waiting
 macropad-disarmed macropad-confirm waiting
 macropad-tapped-beside macropad-armed waiting
+macropad-lost macropad-lost waiting
+macropad-lost-asked macropad waiting
 macropad-running macropad-running waiting
 macropad-question macropad-question waiting
 macropad-question-armed approval-armed waiting

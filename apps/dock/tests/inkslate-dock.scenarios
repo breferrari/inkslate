@@ -122,6 +122,9 @@ walk macropad-confirm-twice sizes=480x800 board=buttons fs=fixtures/storage/macr
 # Any other tap or key disarms it: back on it, one tap only arms.
 walk macropad-disarmed sizes=480x800 board=buttons fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : c n c
 walk macropad-tapped-beside sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : @"Deploy Staging" t240,780 @"Deploy Staging"
+# A press without an answer may have run its command. Without a deck, Down asks the host.
+walk macropad-lost sizes=480x800 board=touch fs=fixtures/storage/macropad-lost net=fixtures/net expect="No answer" : @"Desk Lamp"
+walk macropad-lost-asked sizes=480x800 board=buttons fs=fixtures/storage/macropad-lost net=fixtures/net expect="as of 13:42" : c c n
 walk macropad-running sizes=480x800 board=touch fs=fixtures/storage/macropad-running net=fixtures/net expect="RUNNING" : @"Desk Lamp"
 # A question in the answer to a press opens with nothing armed.
 walk macropad-question sizes=480x800 board=buttons fs=fixtures/storage/macropad-question net=fixtures/net expect="Reject" : c c
