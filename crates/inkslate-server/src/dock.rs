@@ -1,4 +1,5 @@
 mod approval;
+mod deck;
 mod image;
 mod playlist;
 mod status;
@@ -9,7 +10,7 @@ use inkslate_core::{
 };
 use inkslate_render::{
     Content, DESCRIPTION_VERSION, Description, Frame, ImageContent, Layout, MediaPayload, Output,
-    Picture, Renderer, Target,
+    Picture, Renderer, Target, first_of_deck,
 };
 use sha2::{Digest, Sha256};
 
@@ -17,6 +18,7 @@ use crate::{Error, ImageSource, Result, clock, log, sign};
 
 pub use approval::Outcome;
 pub(crate) use approval::Pressed;
+pub use deck::{Deck, DeckPage, DeckRequest, MAX_DECK_PAGES, PageName};
 pub use image::ImageRequest;
 pub(crate) use image::MEDIA_TYPES;
 pub use playlist::{
@@ -64,6 +66,13 @@ pub(crate) enum ServedScreen {
     Absent,
     /// The description.
     Text(String),
+}
+
+/// A reader's screen now, without its last lines.
+struct Screen {
+    text: String,
+    /// The answer time as the reader is to show it.
+    time: String,
 }
 
 /// A frame as the pull listener serves it.
@@ -332,7 +341,7 @@ impl Dock {
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(ServedScreen::Denied);
         };
-        let Some(text) = self.screen_text(device)? else {
+        let Some(Screen { text, time }) = self.screen(device)? else {
             return Ok(ServedScreen::Absent);
         };
         let record = PullRecord {
@@ -341,27 +350,43 @@ impl Dock {
             hash: sha256_hex(text.as_bytes()),
         };
         let _ = self.data.write_pull(&device.id, &record);
-        Ok(ServedScreen::Text(sign::served(device, &text)))
+        Ok(ServedScreen::Text(sign::served(device, &text, &time)))
     }
 
-    /// What a reader's screen is now, as it is stored: its pending approval,
-    /// or else the description of the layout last set. `None` when nothing
-    /// is set, an image is, or the description is of an earlier version.
-    fn screen_text(&self, device: &Device) -> Result<Option<String>> {
-        if let Some(page) = self.waiting_page(device)? {
-            return Ok(Some(page));
+    /// What a reader's screen is now: its pending approval, or else the
+    /// description of the layout last set, as the first page when the reader
+    /// has a deck. `None` when nothing is set, an image is, or the
+    /// description is of an earlier version.
+    fn screen(&self, device: &Device) -> Result<Option<Screen>> {
+        let now = clock::unix_now();
+        if let Some(text) = self.waiting_page(device)? {
+            let time = clock::hour_minute(now);
+            return Ok(Some(Screen { text, time }));
         }
         let stored = self.data.read_slot_file(&device.id, SCREEN_FILE)?;
-        Ok(stored
+        let Some(text) = stored
             .and_then(|bytes| String::from_utf8(bytes).ok())
-            .filter(|text| text.lines().next() == Some(DESCRIPTION_VERSION)))
+            .filter(|text| text.lines().next() == Some(DESCRIPTION_VERSION))
+        else {
+            return Ok(None);
+        };
+        Ok(Some(match readable_or_logged(self.stored_deck(device))? {
+            Some(deck) => Screen {
+                text: first_of_deck(&text, deck.pages.len() + 1),
+                time: clock::dated(now),
+            },
+            None => Screen {
+                text,
+                time: clock::hour_minute(now),
+            },
+        }))
     }
 
     /// A reader's screen as it would be served now.
     fn screen_now(&self, device: &Device) -> Result<Option<String>> {
         Ok(self
-            .screen_text(device)?
-            .map(|text| sign::served(device, &text)))
+            .screen(device)?
+            .map(|Screen { text, time }| sign::served(device, &text, &time)))
     }
 
     /// The frame for the reader named `device_id`, if `token` is its pull

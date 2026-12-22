@@ -245,9 +245,9 @@ impl Dock {
         held.approval.settle(state, now)?;
         held.count = press.count;
         self.keep(&slot, &held)?;
-        let decided =
-            Description::approval(&held.approval, state, &clock::hour_minute(now), None).to_text();
-        Ok(Pressed::Accepted(sign::served(device, &decided)))
+        let time = clock::hour_minute(now);
+        let decided = Description::approval(&held.approval, state, &time, None).to_text();
+        Ok(Pressed::Accepted(sign::served(device, &decided, &time)))
     }
 
     /// The page of a reader's pending approval, as it is stored: without the

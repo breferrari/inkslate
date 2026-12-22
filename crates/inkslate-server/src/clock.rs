@@ -30,10 +30,16 @@ pub(crate) fn unix_now() -> u64 {
 
 /// `HH:MM` in the host's timezone for a time in Unix seconds.
 pub(crate) fn hour_minute(unix: u64) -> String {
-    instant(unix)
-        .to_zoned(jiff::tz::TimeZone::system())
-        .strftime("%H:%M")
-        .to_string()
+    local(unix).strftime("%H:%M").to_string()
+}
+
+/// `MMM DD, HH:MM` in the host's timezone for a time in Unix seconds.
+pub(crate) fn dated(unix: u64) -> String {
+    local(unix).strftime("%b %d, %H:%M").to_string()
+}
+
+fn local(unix: u64) -> Zoned {
+    instant(unix).to_zoned(jiff::tz::TimeZone::system())
 }
 
 /// A time in Unix seconds as RFC 3339 UTC.
@@ -77,6 +83,7 @@ mod tests {
         assert_eq!(utc(0), "1970-01-01T00:00:00Z");
         assert_eq!(utc(1_798_000_000), "2026-12-23T04:26:40Z");
         assert_eq!(hour_minute(unix_now()).len(), 5);
+        assert_eq!(dated(1_798_000_000).len(), "Dec 23, 04:26".len());
         assert_eq!(utc(u64::MAX), Timestamp::MAX.to_string());
     }
 

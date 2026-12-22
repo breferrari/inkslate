@@ -3,8 +3,6 @@ use inkslate_core::{ActionSecret, Device, hex};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
-use crate::clock;
-
 /// The digits of a tag or a press's signature: HMAC-SHA256 in lowercase hex.
 pub(crate) const TAG_DIGITS: usize = 64;
 
@@ -21,10 +19,10 @@ pub(crate) fn verifies(secret: &ActionSecret, signed: &[u8], claimed: &str) -> b
     tag(secret, signed).is_some_and(|ours| ours.as_bytes().ct_eq(claimed.as_bytes()).into())
 }
 
-/// A stored description as a reader gets it: with the time of the answer,
-/// and with a tag when the reader has an action secret.
-pub(crate) fn served(device: &Device, stored: &str) -> String {
-    let mut text = format!("{stored}now {}\n", clock::hour_minute(clock::unix_now()));
+/// A stored description as a reader gets it: with `time` as its age, and
+/// with a tag when the reader has an action secret.
+pub(crate) fn served(device: &Device, stored: &str, time: &str) -> String {
+    let mut text = format!("{stored}now {time}\n");
     let tag = device
         .action_secret
         .as_ref()

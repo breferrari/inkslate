@@ -26,6 +26,9 @@ pub struct Status {
     pub last_screen_pull: Option<PullRecord>,
     /// Its playlist, when one is set.
     pub playlist: Option<Playlist>,
+    /// How many pages of its deck follow its own screen, when one is set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deck_pages: Option<usize>,
     /// The last approval asked on it, when one was.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<Outcome>,
@@ -62,6 +65,8 @@ impl Dock {
         let last_screen_pull = readable(self.data.read_screen_pull(&device.id), &mut problems)?;
         let playlist = readable(self.load(device), &mut problems)?
             .map(|state| playlist::view(device, &state, frame.clone()));
+        let deck_pages =
+            readable(self.stored_deck(device), &mut problems)?.map(|deck| deck.pages.len());
         let approval = readable(self.last_outcome(device), &mut problems)?;
         Ok(Status {
             device_id: device.id.clone(),
@@ -73,6 +78,7 @@ impl Dock {
             last_pull,
             last_screen_pull,
             playlist,
+            deck_pages,
             approval,
             problems,
         })

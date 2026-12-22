@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, RawQuery, Request, State};
 use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, ETAG};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
@@ -14,6 +14,9 @@ use crate::dock::{Pressed, ServedFrame, ServedScreen};
 use crate::limit::RateLimiter;
 use crate::listen::guarded;
 use crate::{Dock, Result, log};
+
+/// The query that asks the screen route for the reader's deck.
+const DECK_QUERY: &str = "deck";
 
 const BEARER: &str = "bearer ";
 
@@ -45,7 +48,8 @@ struct PullState {
 }
 
 /// The public pull listener: `GET` and `HEAD` on `/d/{device_id}/frame.bmp`
-/// and `/d/{device_id}/screen`, and `POST` on `/d/{device_id}/action`, each
+/// and `/d/{device_id}/screen`, with `?deck` for the pages that follow the
+/// screen, and `POST` on `/d/{device_id}/action`, each
 /// behind a bearer token, and nothing else.
 pub fn pull_router(dock: Arc<Dock>, config: PullConfig) -> Router {
     let state = PullState {
@@ -86,8 +90,12 @@ async fn frame(
 async fn screen(
     State(state): State<PullState>,
     Path(device_id): Path<String>,
+    RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> Response {
+    if query.as_deref() == Some(DECK_QUERY) {
+        return deck(state, device_id, &headers).await;
+    }
     let pulled = with_token(&headers, move |token| {
         state.dock.pull_screen(&device_id, token)
     })
@@ -96,6 +104,18 @@ async fn screen(
         Ok(ServedScreen::Text(text)) => page(StatusCode::OK, text),
         Ok(ServedScreen::Absent) => StatusCode::NOT_FOUND.into_response(),
         Ok(ServedScreen::Denied) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(status) => status.into_response(),
+    }
+}
+
+async fn deck(state: PullState, device_id: String, headers: &HeaderMap) -> Response {
+    let pulled = with_token(headers, move |token| {
+        state.dock.pull_deck(&device_id, token)
+    })
+    .await;
+    match pulled {
+        Ok(Some(text)) => page(StatusCode::OK, text),
+        Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
         Err(status) => status.into_response(),
     }
 }
