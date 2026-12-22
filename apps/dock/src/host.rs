@@ -184,17 +184,17 @@ fn sha(data: &[u8]) -> [u8; 32] {
 /// most 64 bytes.
 #[inline(never)]
 fn sign(key: &[u8], message: &[u8]) -> Vec<u8> {
-    let mut inner = vec![0x36u8; 64];
-    let mut outer = vec![0x5cu8; 64];
-    for (at, byte) in key.iter().take(64).enumerate() {
-        inner[at] ^= byte;
-        outer[at] ^= byte;
-    }
-    inner.extend_from_slice(message);
-    outer.extend_from_slice(&sha(&inner));
-    drop(inner);
+    let pad = |with: u8, message: &[u8]| {
+        let mut block = vec![with; 64];
+        for (slot, byte) in block.iter_mut().zip(key) {
+            *slot ^= byte;
+        }
+        block.extend_from_slice(message);
+        sha(&block)
+    };
+    let digest = pad(0x5c, &pad(0x36, message));
     let mut hex = Vec::with_capacity(64);
-    for byte in sha(&outer) {
+    for byte in digest {
         hex.push(b"0123456789abcdef"[usize::from(byte >> 4)]);
         hex.push(b"0123456789abcdef"[usize::from(byte & 15)]);
     }
