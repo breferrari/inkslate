@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-22  
-**Status**: Approved by the owner on 2026-12-22, with the five answers under [What the owner decided](#what-the-owner-decided). The open work is in [the tasks](./tasks.md). A throwaway build was measured and run in the emulator on 2026-12-22; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
+**Status**: Approved by the owner on 2026-12-22, with the five answers under [What the owner decided](#what-the-owner-decided). Built on the host and in the app, and SC-001 to SC-008 passed the same day. One exception stands: a name of seven or eight of the widest letters, such as `WWWWWWWW`, cuts the time in the corner on a 480 px panel when the host is away (FR-012). The owner kept the limit of 8. The open work is in [the tasks](./tasks.md). A throwaway build was measured and run in the emulator on 2026-12-22; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
 **Input**: Phase 2A of the [roadmap](../../ROADMAP.md#phase-2--live-dock-as-a-dessen-app): a small read-only deck the reader flips with no network round trip.
 
 ## Why this spec?

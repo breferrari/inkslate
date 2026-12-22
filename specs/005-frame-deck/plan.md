@@ -80,6 +80,8 @@ Measured on 2026-12-22 in a throwaway copy of the app, with `dsn report` and `ds
 - **Two mistakes to avoid.** The first copy reached all 2,304 bytes of stack, because the compiler put the download and the page turn into the caller's frame. Both must stay out of line. Copying the page to add its date took the heap to 4,864 and ran a smaller heap out of memory. The date must be put back into the page's own buffer.
 - **208 bytes is thin.** The copy is a sketch, and the finished app may be larger or smaller.
 
+**As built on 2026-12-22:** the app asks for 59,216 bytes, and 2,224 are left. The app was made 2,720 bytes smaller first, so the heap and the stack keep their 5,120 and 2,304, over peaks of 4,520 and 1,876. Nothing below had to be cut.
+
 If it does not fit, things leave in this order:
 
 1. The first page's kept date: about 240 bytes. A kept first page then says `Kept screen`, as today, and the owner is told that FR-012 is not met for it.

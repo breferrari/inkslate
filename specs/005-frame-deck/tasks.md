@@ -1,7 +1,7 @@
 # Tasks: Local Frame Deck
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/deck.md](./contracts/deck.md)  
-**Status**: The owner approved the spec and the plan on 2026-12-22. The host side, B1 to B4, is built. B0 and the app are open.
+**Status**: The owner approved the spec and the plan on 2026-12-22. Built, and run on real firmware in the emulator the same day. Open: the comparison in T169, and T192 on readers.
 
 Task ids continue from [spec 004](../004-agent-approvals/tasks.md), whose last is T165. `[P]` marks a task that touches other files than its neighbours and can run beside them. `[US1]` to `[US4]` name the user story a task serves.
 
@@ -17,12 +17,12 @@ A pass on real CrossPoint firmware in the emulator closes a task. What only a pa
 
 Throwaway work on a copy of the app, outside this repository. Its results go into `specs/005-frame-deck/plan.md`. The host's sections B1 to B3 do not wait for it. No task of B5 starts before it is done.
 
-- [ ] T166 [US1] Run the copy with X4 Pro and X3 firmware in the emulator against the host of B2, with a deck of four pages. Every page draws, and its tag verifies
-- [ ] T167 [US2] Stop a host half way through the deck's body, in the emulator. The deck from before is whole after it
-- [ ] T168 [US1] Swipe down from the top edge, from near it, and in the middle, on the X4 Pro and the Picco firmware. Record which of them the firmware keeps for itself
-- [ ] T169 [US1] Measure how long the deck's request takes beside the screen's, in the emulator against a host on this machine. If it is longer than the screen's own, say so before B5
-- [ ] T170 [US2] Look at the band at 480 px with the widest name of eight letters, `9/9`, and `No host, Dec 28, 20:48`, on X4 Pro firmware, and at 800x480. If the corner is cut, shorten the limit on names in the contract and the host
-- [ ] T171 Size the copy again on the app as it then is, with two full pages of 1,024 bytes. Record what it asks for and both peaks
+- [x] T166 [US1] Run the copy with X4 Pro and X3 firmware in the emulator against the host of B2, with a deck of four pages. Every page draws, and its tag verifies. On 2026-12-22, in the emulator: on the finished app, X4 Pro and X3 firmware, every page drew and verified
+- [x] T167 [US2] Stop a host half way through the deck's body, in the emulator. The deck from before is whole after it. On 2026-12-22, in the emulator: the deck from before was whole after it. The firmware repeats a cut download about 20 times in two seconds, which takes a third of the host's default limit of 60 requests a minute
+- [x] T168 [US1] Swipe down from the top edge, from near it, and in the middle, on the X4 Pro and the Picco firmware. Record which of them the firmware keeps for itself. On 2026-12-22, in the emulator: on both boards a swipe that starts in the top 100 px opens the firmware's control panel. One from 150 px down turns the page
+- [ ] T169 [US1] Measure how long the deck's request takes beside the screen's, in the emulator against a host on this machine. If it is longer than the screen's own, say so before B5. On 2026-12-22, in the emulator: the deck's request took about 80 ms on the X4 Pro and the X3, and 50 ms on the Picco. The screen's own was not timed on the reader, so the two are not compared. T192 times both over Funnel
+- [x] T170 [US2] Look at the band at 480 px with the widest name of eight letters, `9/9`, and `No host, Dec 28, 20:48`, on X4 Pro firmware, and at 800x480. If the corner is cut, shorten the limit on names in the contract and the host. On 2026-12-22, in the emulator: at 480 px, seven or eight of the widest letters, such as `WWWWWWWW`, cut the time from `No host, Dec 28, 20:48`. Six fit, and so do `CALENDAR`, `HOMEWORK`, and `SHOPPING`. The owner kept the limit of 8 and accepted the exception
+- [x] T171 Size the copy again on the app as it then is, with two full pages of 1,024 bytes. Record what it asks for and both peaks. Replaced by T186: the finished app was sized, not a copy
 
 **Checkpoint:** The plan's table of assumptions is rewritten as measured, and the owner is told of anything that failed.
 
@@ -74,13 +74,13 @@ Throwaway work on a copy of the app, outside this repository. Its results go int
 
 Waits for B0, and for the app to be free of other work.
 
-- [ ] T180 In `apps/dock/tests/`, add a walk with a description of exactly 1,024 bytes, asked for twice. The longest today is 738 bytes, and hides 280 bytes of heap. Set the heap's budget by it
-- [ ] T181 [US1] In `apps/dock/src/host.rs`, download the deck to the card and read one page of it. Keep both out of line, so their buffers are not in the caller's stack
-- [ ] T182 [US1] In `apps/dock/src/screen.rs`, turn pages with keys and with swipes up and down, in a ring, passing over a page that does not read. A tap and Confirm return to the first page and ask. A swipe right is not used (FR-007 to FR-009)
-- [ ] T183 [US3] Turn no page while a button is live, and ask for no deck then. A deck page's buttons are dead. Walks: a question under Next and under a swipe, and an approval page put in the deck (FR-010, FR-013)
-- [ ] T184 [US2] Show a deck page's date in the corner, keep the first page's `now` line with it when it has a date, and write `No host,` before a date. Put the line back into the page's own buffer: a copy took the heap past its limit (FR-012)
-- [ ] T185 Walks for a page whose tag fails, a deck without a network, both ends of the ring, a full page in both places, landscape, and keys alone. Open every new reference screen
-- [ ] T186 Set the heap and the stack to at least 10 % over their peaks, update the budget, and record the numbers in the plan. If the app asks for more than 61,440 bytes, cut in the plan's order
+- [x] T180 In `apps/dock/tests/`, add a walk with a description of exactly 1,024 bytes, asked for twice. The longest today is 738 bytes, and hides 280 bytes of heap. Set the heap's budget by it
+- [x] T181 [US1] In `apps/dock/src/host.rs`, download the deck to the card and read one page of it. Keep both out of line, so their buffers are not in the caller's stack
+- [x] T182 [US1] In `apps/dock/src/screen.rs`, turn pages with keys and with swipes up and down, in a ring, passing over a page that does not read. A tap and Confirm return to the first page and ask. A swipe right is not used (FR-007 to FR-009). A swipe left also turns to the next page, as the plan says
+- [x] T183 [US3] Turn no page while a button is live, and ask for no deck then. A deck page's buttons are dead. Walks: a question under Next and under a swipe, and an approval page put in the deck (FR-010, FR-013)
+- [x] T184 [US2] Show a deck page's date in the corner, keep the first page's `now` line with it when it has a date, and write `No host,` before a date. Put the line back into the page's own buffer: a copy took the heap past its limit (FR-012)
+- [x] T185 Walks for a page whose tag fails, a deck without a network, both ends of the ring, a full page in both places, landscape, and keys alone. Open every new reference screen. The app has 67 walks
+- [x] T186 Set the heap and the stack to at least 10 % over their peaks, update the budget, and record the numbers in the plan. If the app asks for more than 61,440 bytes, cut in the plan's order. 59,216 bytes asked for, with peaks of 4,520 for the heap and 1,876 for the stack
 
 **Checkpoint:** The app's three commands pass within 61,440 bytes.
 
@@ -90,11 +90,11 @@ Waits for B0, and for the app to be free of other work.
 
 **Goal:** Every success criterion is proved on real firmware against the real host.
 
-- [ ] T187 [US1] SC-001: every page both ways and around both ends, with keys on the X3 and with swipes on the X4 Pro and the Picco. Keep the host's log beside the screenshots
-- [ ] T188 [US2] SC-002: the app restarted with no Wi-Fi and a deck on the card, on the X3 and the X4 Pro
-- [ ] T189 [US3] SC-003: an approval asked while page 3 is on the panel, brought up with Confirm, and answered with keys alone
-- [ ] T190 [US2] SC-005 and SC-006: a page altered on the way, an approval page in the deck, and a host stopped half way
-- [ ] T191 [US4] SC-004: a deck with a bad page refused, and the deck from before still served to the reader's next ask
+- [x] T187 [US1] SC-001: every page both ways and around both ends, with keys on the X3 and with swipes on the X4 Pro and the Picco. Keep the host's log beside the screenshots. On 2026-12-22, in the emulator: done, with no request while pages turned
+- [x] T188 [US2] SC-002: the app restarted with no Wi-Fi and a deck on the card, on the X3 and the X4 Pro. On 2026-12-22, in the emulator: done, and on the Picco too
+- [x] T189 [US3] SC-003: an approval asked while page 3 is on the panel, brought up with Confirm, and answered with keys alone. On 2026-12-22, in the emulator: done on the X3. The host recorded one answer
+- [x] T190 [US2] SC-005 and SC-006: a page altered on the way, an approval page in the deck, and a host stopped half way. On 2026-12-22, in the emulator: the altered page said `Not verified`, the approval page took no press, and the old deck stayed
+- [x] T191 [US4] SC-004: a deck with a bad page refused, and the deck from before still served to the reader's next ask. On 2026-12-22, in the emulator: done
 
 ---
 
@@ -109,7 +109,7 @@ Blocks nothing. To run with the other open reader checks.
 ## B8 — Documents
 
 - [x] T193 [P] With the host side: `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/ui-ux-mockup.md`, `ROADMAP.md`, the MVP spec's list of tools, and spec 002's User Story 2, FR-005, and questions 7 and 13. Each says what is built and that the app does not flip yet
-- [ ] T194 With the app: the same documents and `apps/dock/README.md`, for the finished deck. Set the status lines of this spec and plan
+- [x] T194 With the app: the same documents and `apps/dock/README.md`, for the finished deck. Set the status lines of this spec and plan
 
 ---
 
