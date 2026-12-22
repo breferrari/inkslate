@@ -14,7 +14,8 @@ pub struct RunId(String);
 /// How a run ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ended {
-    /// Without an error, and with the state its output named, if any.
+    /// Without an error, and with the state its output named, if any. One
+    /// that only the host sets counts as none.
     Well(Option<KeyState>),
     /// With an error, by the host at its time limit, or before it began.
     Badly,
@@ -122,10 +123,10 @@ impl ActionStates {
         };
         record.run = None;
         match ended {
-            Ended::Well(Some(state)) => record.state = Some(state),
-            // The state from before stays, but not one that says an earlier
+            Ended::Well(Some(state)) if !state.is_reserved() => record.state = Some(state),
+            // The command named no state it may set. The one from before stays, but not one that says an earlier
             // run went badly.
-            Ended::Well(None) => {
+            Ended::Well(_) => {
                 record.state = record.state.take().filter(|state| !state.is_reserved());
             }
             Ended::Badly => record.state = Some(KeyState::reserved(KeyState::FAILED)),
@@ -193,6 +194,17 @@ mod tests {
             assert_eq!(shown(&states).as_deref(), says);
         }
         assert_eq!(states.of(&name("lamp")).pressed_at(), Some(7));
+    }
+
+    #[test]
+    fn printed_reserved_state_ignored() {
+        let mut states = ActionStates::default();
+        states.set(&name("lamp"), state("on")).unwrap();
+        for text in ["running", "failed", "unknown"] {
+            let run = states.start(&name("lamp"), 1).unwrap();
+            states.finish(&name("lamp"), &run, Ended::Well(state(text)));
+            assert_eq!(shown(&states).as_deref(), Some("ON"), "{text}");
+        }
     }
 
     #[test]
