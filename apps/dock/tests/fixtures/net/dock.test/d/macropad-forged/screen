@@ -1,0 +1,15 @@
+inkslate 4
+band MACROPAD
+page 9f2c41d07a3be518
+count 41
+h 12
+ key line focus 2 - Focus 25m
+ key line deploy 2 - Deploy Staging
+h 12
+ key line ci 2 PASS CI Status
+ key fill lamp 2 ON Desk Lamp
+h 12
+ key line dnd 1 OFF In Call, DND
+ key line next 1 - Next Track
+now 13:42
+tag 6154862bd2983dbbbe7e8dee6863158626608e1b188412892e63d8f51e9cd3c4

@@ -13,6 +13,8 @@
 //!  text body Record the demo
 //! ```
 //!
+//! A macropad is version 4: `key` lines, and no `button`.
+//!
 //! Stacks take their children as a `Vec` here and on the screen: every other
 //! iterator, each length of array included, is one more copy of `extend`.
 
@@ -22,13 +24,14 @@ use alloc::vec::Vec;
 use xpui::prelude::*;
 use xpui::{
     Alignment, AnyView, Canvas, Description, Divider, Edges, Font, HStack, INFINITY, Ink, NATURAL,
-    Paint, Pen, Rect, SegmentDigits, Shape, Size, Spacer, VStack,
+    Paint, Pen, Rect, SegmentDigits, Shape, Size, Spacer, TextAlignment, VStack,
 };
 
 use crate::screen::Msg;
 
-/// The description version this app reads.
+/// The description versions this app reads: every page but a macropad, and a macropad.
 const VERSION: &str = "inkslate 3";
+const KEYS: &str = "inkslate 4";
 
 /// The most squares one row holds.
 const MAX_SQUARES: u32 = 8;
@@ -41,8 +44,10 @@ const DIGIT: i32 = 72;
 const DOT: i32 = 12;
 /// The height of a button.
 const BUTTON: i32 = 88;
+/// The height of a macropad's key: two rows fit on a panel 480 px high.
+const KEY: i32 = 160;
 
-/// How a page's buttons are drawn.
+/// How a page's buttons, or a macropad's keys, are drawn.
 #[derive(Clone, Copy, Default)]
 pub struct Buttons {
     /// The page's tag verified, so its buttons may be pressed.
@@ -72,6 +77,8 @@ struct Lines<'a> {
     /// How many cards and buttons have been read so far.
     cards: u8,
     buttons: u8,
+    /// It is a macropad: it has keys and no button.
+    keys: bool,
 }
 
 impl<'a> Lines<'a> {
@@ -81,6 +88,7 @@ impl<'a> Lines<'a> {
             at: 0,
             cards: 0,
             buttons: 0,
+            keys: keys(text),
         }
     }
 
@@ -99,6 +107,11 @@ impl<'a> Lines<'a> {
     fn step(&mut self) {
         self.at = self.end() + 1;
     }
+}
+
+/// Whether `text` describes a macropad.
+pub fn keys(text: &str) -> bool {
+    text.starts_with(KEYS)
 }
 
 /// The first word of `said`, and what follows it.
@@ -176,18 +189,24 @@ fn squares(done: i32, total: i32, side: i32, pitch: i32, down: bool) -> AnyView<
     .boxed()
 }
 
-/// The button at `place`, from its line after the word `button`: live when the page's
-/// tag verified, and else the same capsule in a grey outline that takes no tap. The
-/// buttons of a row share its width.
+/// The button at `place`, from its line after the word `button`, or the key from its line
+/// after `key`: live when the page's tag verified, and else the same shape in a grey
+/// outline that takes no tap. The buttons of a row share its width.
 #[inline(never)]
-fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
+fn button<'a>(said: &'a str, place: u8, buttons: &Buttons, key: bool) -> AnyView<'a, Msg> {
     let (style, said) = word(said);
+    let mut words = word(said).1;
+    let (mut taps, mut state) = ("2", "-");
+    if key {
+        (taps, words) = word(words);
+        (state, words) = word(words);
+    }
     let label = if buttons.sending == Some(place) {
         "Sending..."
     } else if buttons.armed == Some(place) {
         "Tap again"
     } else {
-        word(said).1
+        words
     };
     let filled = buttons.live && style == "fill";
     let (ink, paint) = if filled {
@@ -199,15 +218,32 @@ fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     };
     let text = Text::new(label).foreground(ink);
     let text = if buttons.live { text.bold() } else { text };
-    let capsule = same_type(text.frame(NATURAL.height(BUTTON).max_width(INFINITY)))
-        .background(Shape::Capsule, paint);
+    let (shape, height, face) = if key {
+        let text = text.wrap().multiline_alignment(TextAlignment::Center);
+        let mut face = vec![text.boxed()];
+        if state != "-" {
+            let state = Text::new(state).font(Font::ui_small()).foreground(ink);
+            face.push(state.boxed());
+        }
+        let face = VStack::new(8).align(Alignment::Center).extend(face);
+        (Shape::Rounded(12), KEY, face.padding(12).boxed())
+    } else {
+        (Shape::Capsule, BUTTON, text.boxed())
+    };
+    let face =
+        same_type(face.frame(NATURAL.height(height).max_width(INFINITY))).background(shape, paint);
     if !buttons.live {
-        return capsule.boxed();
+        return face.boxed();
     }
-    let button = capsule
-        .on_tap(Msg::Act(place))
+    let press = if taps == "1" {
+        Msg::Send(place)
+    } else {
+        Msg::Act(place)
+    };
+    let button = face
+        .on_tap(press)
         .focus_ring()
-        .shape(Shape::Capsule)
+        .shape(shape)
         .reported(false)
         .describe(Description::new("button", label).focus());
     if buttons.opening && place == 0 {
@@ -315,10 +351,14 @@ fn children<'a>(
                     .boxed(),
                 _ => return Err(refused),
             },
-            "button" => {
+            "button" | "key" => {
+                let key = kind == "key";
+                if key != lines.keys {
+                    return Err(refused);
+                }
                 let place = lines.buttons;
                 lines.buttons += 1;
-                button(said, place, buttons)
+                button(said, place, buttons, key)
             }
             "rule" => Divider::new().boxed(),
             "spacer" => Spacer::new().boxed(),
@@ -339,7 +379,7 @@ fn mark<'a>(lines: &mut Lines<'a>) -> Option<(&'a str, &'a str)> {
 }
 
 /// The identity and counter of the page `text` describes, and the action of
-/// its button at `place`.
+/// its button or key at `place`.
 pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
     let mut lines = Lines::new(text);
     lines.step();
@@ -348,7 +388,8 @@ pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
     let mut left = place;
     while let Some(line) = lines.peek() {
         lines.step();
-        if let Some(said) = line.trim_ascii_start().strip_prefix("button ") {
+        let (kind, said) = word(line.trim_ascii_start());
+        if matches!(kind, "button" | "key") {
             if left == 0 {
                 return Some((page, count, word(word(said).1).0));
             }
@@ -362,12 +403,12 @@ pub fn press(text: &str, place: u8) -> Option<(&str, &str, &str)> {
 ///
 /// # Errors
 ///
-/// [`Refused::Version`] unless the first line is this app's version, and
-/// [`Refused::Line`] for a missing band, a component it does not know, or a
-/// second card.
+/// [`Refused::Version`] unless the first line is a version this app
+/// reads, and [`Refused::Line`] for a missing band, a component it does not
+/// know in that version, or a second card.
 pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, Msg>>), Refused> {
     let mut lines = Lines::new(text);
-    if lines.peek() != Some(VERSION) {
+    if !matches!(lines.peek(), Some(VERSION | KEYS)) {
         return Err(Refused::Version);
     }
     lines.step();

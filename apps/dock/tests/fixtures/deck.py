@@ -1,9 +1,10 @@
-"""Writes the reader app's deck fixtures by the contract, with no host.
+"""Writes the reader app's deck and macropad fixtures by the contracts, with no host.
 
 Usage: deck.py <fixtures directory>
 
-The pages are the ones in specs/005-frame-deck/contracts/deck.md: signed with
-the test secret, and dated by hand, so a second run writes the same bytes.
+The pages are the ones in specs/005-frame-deck/contracts/deck.md and
+specs/006-macropad/contracts/macropad.md: signed with the test secret, and
+dated by hand, so a second run writes the same bytes.
 """
 import hashlib, hmac, os, sys
 
@@ -139,3 +140,78 @@ reader("deck-forged")
 
 host("full", feed("AGENT FEED", "19:11", LONG), deck(full))
 reader("full")
+
+def macropad(keys, across=2, count=41, place="", now="13:42"):
+    """A macropad of `keys`, each its action, taps, state, and label, `across` in a row."""
+    text = f"inkslate 4\nband MACROPAD{place}\npage 9f2c41d07a3be518\ncount {count}\n"
+    for at in range(0, len(keys), across):
+        row = keys[at:at + across]
+        text += "h 12\n"
+        for action, taps, state, label in row:
+            text += f" key {'fill' if state == 'ON' else 'line'} {action} {taps} {state} {label}\n"
+        text += " spacer\n" * (across - len(row))
+    return signed(text + f"now {now}\n")
+
+def answer(device, content, status=200):
+    write(f"net/dock.test/d/{device}/action", content)
+    if status != 200:
+        write(f"net/dock.test/d/{device}/action.status", f"{status}\n")
+
+def keys(lamp):
+    return [("focus", 2, "-", "Focus 25m"), ("deploy", 2, "-", "Deploy Staging"),
+            ("ci", 2, "PASS", "CI Status"), ("lamp", 1, lamp, "Desk Lamp"),
+            ("dnd", 1, "OFF", "In Call, DND"), ("next", 1, "-", "Next Track")]
+
+NONE = "none\n"
+six = macropad(keys("OFF"))
+host("macropad", six, NONE)
+answer("macropad", macropad(keys("ON"), count=42))
+reader("macropad")
+# No answer to a press, and one that found its command still running.
+host("macropad-lost", six, NONE)
+answer("macropad-lost", "", 500)
+reader("macropad-lost")
+host("macropad-running", six, NONE)
+answer("macropad-running", macropad(keys("RUNNING"), count=42), 409)
+reader("macropad-running")
+# A question waits by the time a press is answered.
+host("macropad-question", six, NONE)
+answer("macropad-question", question)
+reader("macropad-question")
+# Every other state, and one key.
+host("macropad-states", macropad([("a", 1, "RUNNING", "Backup"), ("b", 2, "FAILED", "Deploy"),
+    ("c", 1, "UNKNOWN", "Tests"), ("d", 1, "ON", "Desk Lamp"), ("e", 1, "42", "Open Issues"),
+    ("f", 1, "-", "Next Track")]), NONE)
+reader("macropad-states")
+host("macropad-one", macropad([("lamp", 1, "ON", "Desk Lamp")]), NONE)
+reader("macropad-one")
+# On a landscape reader: three in a row.
+host("macropad-wide", macropad(keys("ON"), across=3), NONE)
+reader("macropad-wide")
+host("macropad-wide-one", macropad([("lamp", 1, "ON", "Desk Lamp")], across=3), NONE)
+reader("macropad-wide-one")
+# The longest names, labels, and states, with a deck: the largest macropad.
+longest = [(f"{'w' * 23}{at}", 1 + at % 2, state, label) for at, (state, label) in enumerate([
+    ("WWWWWWWW", "W" * 16), ("WWWWWWWW", "WWWWWWW WWWWWWWW"), ("ON", "W" * 16),
+    ("RUNNING", "Restart Services"), ("UNKNOWN", "Play Dinner Mix"), ("-", "W" * 16)])]
+for name, across in [("macropad-longest", 2), ("macropad-wide-longest", 3)]:
+    host(name, macropad(longest, across, 4294967295, " 1/4", "Dec 22, 13:42"), pages)
+    reader(name)
+# A page changed on the way, and a reader without a secret.
+host("macropad-forged", macropad(keys("ON")).replace("lamp 1", "lamp 2"), NONE)
+reader("macropad-forged")
+write("storage/macropad-no-secret/app/dock", "https://dock.test/d/macropad\ntest-token\n")
+# A macropad left on the card from the last run.
+reader("macropad-left", "nowhere", screen=untagged(macropad(keys("ON"))).rsplit("now ", 1)[0])
+# With a deck, which is newer than the one on the card.
+host("macropad-deck", macropad(keys("OFF"), place=" 1/4", now="Dec 22, 13:42"), pages)
+answer("macropad-deck", macropad(keys("ON"), count=42, place=" 1/4", now="Dec 22, 13:42"))
+reader("macropad-deck", deck=before)
+# A macropad that was put in the deck.
+host("macropad-in-deck", first, deck(macropad(keys("ON"), place=" 2/2", now="Dec 20, 09:05")))
+reader("macropad-in-deck")
+# A key on a page of version 3, and a button on one of version 4.
+host("macropad-old", signed(untagged(six).replace("inkslate 4", "inkslate 3")), NONE)
+reader("macropad-old")
+host("macropad-button", signed(untagged(six).replace(" key line focus 2 -", " button line focus")), NONE)
+reader("macropad-button")

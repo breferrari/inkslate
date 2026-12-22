@@ -23,6 +23,8 @@ pub enum Msg {
     Fetch,
     /// A tap on the button at this place.
     Act(u8),
+    /// A tap on the key at this place, which takes one.
+    Send(u8),
     /// Let the buttons of a question that replaced another take taps.
     Settle,
     /// Let go of the button that waits for its second tap.
@@ -108,15 +110,24 @@ impl Dock {
     /// Whether the page on the panel has a button that takes a tap.
     fn pressable(&self) -> bool {
         matches!(self.shown, Shown::Page)
+            && self.turned.is_none()
             && self.page.trust == Trust::Verified
             && describe::press(&self.page.text, 0).is_some()
     }
 
+    /// Whether the host's screen is a macropad, live or not.
+    fn macropad(&self) -> bool {
+        matches!(self.shown, Shown::Page) && describe::keys(&self.page.text)
+    }
+
     /// What a key or a swipe asks for that turns the page `by` places, or
-    /// that turns none. Live buttons keep the page.
+    /// that turns none. A question's live buttons keep the page.
     fn turn_or_disarm(&self, by: Option<u8>) -> Option<Msg> {
-        if self.pressable() {
-            return self.armed.map(|_| Msg::Disarm);
+        if self.armed.is_some() {
+            return Some(Msg::Disarm);
+        }
+        if self.pressable() && !self.macropad() {
+            return None;
         }
         by.filter(|_| host::has_deck()).map(Msg::Turn)
     }
@@ -202,13 +213,17 @@ impl Screen for Dock {
     }
 
     fn on_key(&self, key: Key) -> Option<Msg> {
-        match key {
-            Key::Confirm => (!self.pressable()).then_some(Msg::Refresh),
-            Key::Back => None,
-            Key::Down | Key::Right => self.turn_or_disarm(Some(NEXT)),
-            Key::Up | Key::Left => self.turn_or_disarm(Some(BEFORE)),
-            _ => self.turn_or_disarm(None),
-        }
+        let by = match key {
+            Key::Confirm => return (!self.pressable()).then_some(Msg::Refresh),
+            Key::Back => return None,
+            // They move between live buttons.
+            Key::Right | Key::Left if self.pressable() => None,
+            Key::Down | Key::Right => Some(NEXT),
+            Key::Up | Key::Left => Some(BEFORE),
+            _ => None,
+        };
+        let asks = by.is_some() && self.macropad();
+        self.turn_or_disarm(by).or(asks.then_some(Msg::Refresh))
     }
 
     fn on_swipe(&self, direction: SwipeDir) -> Option<Msg> {
@@ -239,6 +254,8 @@ impl Screen for Dock {
             }
             Msg::Act(place) if armed == Some(place) => self.request = Some(Request::Press(place)),
             Msg::Act(place) => self.armed = Some(place),
+            // Nothing is sent while another request waits.
+            Msg::Send(place) => self.request = self.request.or(Some(Request::Press(place))),
             Msg::Disarm | Msg::Settle => {}
             Msg::Turn(by) => self.turn(by),
             Msg::Fetch => self.fetch(),

@@ -1,0 +1,35 @@
+inkslate 3
+band APPROVAL
+page ac44ae63e33f320f
+count 0
+card REQUEST
+ h 8
+  text bold deploy-bot
+  spacer
+  text small 19:11
+ text bold Ship build 412 to production?
+ text small All checks passed on main
+h 8
+ text small Branch
+ spacer
+ text body main
+rule
+h 8
+ text small Checks
+ spacer
+ text body 14 passed
+rule
+h 8
+ text small Files
+ spacer
+ text body 3 changed
+v 4
+ text small CHANGE
+ text small - retries: 3
+ text small + retries: 5
+spacer
+h 12
+ button line reject Reject
+ button fill approve Approve
+now 19:11
+tag 19a3eeb3feec2389657bcaef2570e2a2a9c16850cb4cbc4b7efbaf2cd73af402

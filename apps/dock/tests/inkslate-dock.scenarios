@@ -103,3 +103,46 @@ walk deck-approval-tap sizes=480x800 board=touch fs=fixtures/storage/deck-forged
 walk deck-approval-key sizes=480x800 board=buttons fs=fixtures/storage/deck-forged net=fixtures/net expect="FOCUS 1/4" : n n c
 # The longest page in both places, asked for again: the heap's peak with a deck.
 walk deck-full sizes=480x800 fs=fixtures/storage/full net=fixtures/net expect="AGENT FEED 2/4" : n c n
+
+# The macropad: six keys, and nothing else on the page.
+walk macropad sizes=480x800 fs=fixtures/storage/macropad net=fixtures/net expect="Desk Lamp" :
+walk macropad-states sizes=480x800 fs=fixtures/storage/macropad-states net=fixtures/net expect="RUNNING" :
+walk macropad-one sizes=480x800 fs=fixtures/storage/macropad-one net=fixtures/net expect="Desk Lamp" :
+walk macropad-wide sizes=800x480 fs=fixtures/storage/macropad-wide net=fixtures/net expect="Desk Lamp" :
+walk macropad-wide-one sizes=800x480 fs=fixtures/storage/macropad-wide-one net=fixtures/net expect="Desk Lamp" :
+# The longest names, labels, and states, asked for again: the heap's peak on a macropad.
+walk macropad-longest sizes=480x800 fs=fixtures/storage/macropad-longest net=fixtures/net expect="MACROPAD 1/4" : t240,780 t240,780
+walk macropad-wide-longest sizes=800x480 fs=fixtures/storage/macropad-wide-longest net=fixtures/net expect="MACROPAD 1/4" : t400,470
+# A key that takes one tap sends on it, by touch and by Confirm. One that takes two is armed first.
+walk macropad-sent sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="ON" : @"Desk Lamp"
+walk macropad-armed sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : @"Deploy Staging"
+walk macropad-twice sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="ON" : @"Deploy Staging" @"Tap again"
+walk macropad-confirm sizes=480x800 board=buttons fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : c
+walk macropad-confirm-twice sizes=480x800 board=buttons fs=fixtures/storage/macropad net=fixtures/net expect="ON" : c c
+# Any other tap or key disarms it: back on it, one tap only arms.
+walk macropad-disarmed sizes=480x800 board=buttons fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : c n c
+walk macropad-tapped-beside sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : @"Deploy Staging" t240,780 @"Deploy Staging"
+walk macropad-running sizes=480x800 board=touch fs=fixtures/storage/macropad-running net=fixtures/net expect="RUNNING" : @"Desk Lamp"
+# A question in the answer to a press opens with nothing armed.
+walk macropad-question sizes=480x800 board=buttons fs=fixtures/storage/macropad-question net=fixtures/net expect="Reject" : c c
+walk macropad-question-armed sizes=480x800 board=touch fs=fixtures/storage/macropad-question net=fixtures/net expect="Tap again" : @"Desk Lamp" @Approve
+# No key works on a page that does not verify, without a secret, or from the card: a tap asks the host.
+walk macropad-forged sizes=480x800 fs=fixtures/storage/macropad-forged net=fixtures/net expect="Not verified" : @"In Call, DND"
+walk macropad-no-secret sizes=480x800 fs=fixtures/storage/macropad-no-secret net=fixtures/net expect="OFF" : @"Desk Lamp"
+walk macropad-left sizes=480x800 fs=fixtures/storage/macropad-left expect="Kept screen" : @"Desk Lamp"
+# Keys do not hold the page: the deck turns, and is asked for beside them.
+walk macropad-deck sizes=480x800 fs=fixtures/storage/macropad-deck net=fixtures/net expect="MACROPAD 1/4" :
+walk macropad-deck-next sizes=480x800 board=buttons fs=fixtures/storage/macropad-deck net=fixtures/net expect="AGENT FEED 2/4" : n
+walk macropad-deck-up sizes=480x800 board=touch fs=fixtures/storage/macropad-deck net=fixtures/net expect="COMMAND 3/4" : ^ ^
+walk macropad-deck-back sizes=480x800 board=buttons fs=fixtures/storage/macropad-deck net=fixtures/net expect="Tap again" : n p c
+walk macropad-deck-around sizes=480x800 board=touch fs=fixtures/storage/macropad-deck net=fixtures/net expect="ON" : ^ ^ ^ ^ @"Desk Lamp"
+# A swipe disarms a key, and the next one turns the page.
+walk macropad-deck-armed sizes=480x800 board=touch fs=fixtures/storage/macropad-deck net=fixtures/net expect="Deploy Staging" : @"Deploy Staging" ^
+# On another page, Confirm goes back to the keys and asks the host.
+walk macropad-deck-confirm sizes=480x800 board=buttons fs=fixtures/storage/macropad-deck net=fixtures/net expect="MACROPAD 1/4" : n c
+# A macropad in the deck has a tag that verifies, and dead keys.
+walk macropad-in-deck sizes=480x800 fs=fixtures/storage/macropad-in-deck net=fixtures/net expect="MACROPAD 2/2" : n
+walk macropad-in-deck-tap sizes=480x800 board=touch fs=fixtures/storage/macropad-in-deck net=fixtures/net expect="FOCUS 1/4" : ^ @"Desk Lamp"
+# A key is of version 4 only, and a button of version 3 only.
+walk macropad-old sizes=480x800 fs=fixtures/storage/macropad-old net=fixtures/net expect="Screen Not Read" :
+walk macropad-button sizes=480x800 fs=fixtures/storage/macropad-button net=fixtures/net expect="Screen Not Read" :

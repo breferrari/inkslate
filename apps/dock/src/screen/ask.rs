@@ -15,7 +15,7 @@ use crate::page::{Page, Trust};
 impl Dock {
     /// Makes the request that is due, and shows what the host answers, over
     /// any page of the deck. The deck is asked for after an answer to a
-    /// request for the screen, and not while a button is live.
+    /// request for the screen, and not beside a question's live buttons.
     pub(super) fn fetch(&mut self) {
         self.turned = None;
         let pressed = match self.request.take() {
@@ -30,7 +30,7 @@ impl Dock {
         if let Some(settings) = &self.settings
             && asks
             && !self.away
-            && !self.pressable()
+            && (!self.pressable() || self.macropad())
         {
             settings.deck();
         }
