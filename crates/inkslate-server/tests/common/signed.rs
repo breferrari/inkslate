@@ -1,11 +1,13 @@
 //! A dock whose reader signs its presses, and the requests it sends.
 
 use std::ops::Deref;
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Method, Request, Response};
 use hmac::{Hmac, Mac};
 use inkslate_core::{DeviceId, DeviceRegistry, ProfileRegistry, hex};
+use inkslate_server::Dock;
 use sha2::Sha256;
 use tower::ServiceExt;
 
@@ -14,6 +16,12 @@ use super::text;
 pub const SCREEN: &str = "/d/desk/screen";
 pub const FRAME: &str = "/d/desk/frame.bmp";
 pub const ACTION: &str = "/d/desk/action";
+
+/// The time on the host's clock. It stands still, so that a macropad's page
+/// does not change during a test, and is the first second of one.
+pub fn noon() -> u64 {
+    1_800_000_000
+}
 
 /// A dock and the action secret of its reader.
 pub struct Host {
@@ -40,8 +48,10 @@ impl Host {
     }
 
     pub fn without_actions() -> Self {
+        let mut base = super::Host::desk();
+        base.dock = Arc::new(Dock::open(base.data.clone()).unwrap().with_clock(noon));
         Self {
-            base: super::Host::desk(),
+            base,
             secret: String::new(),
         }
     }

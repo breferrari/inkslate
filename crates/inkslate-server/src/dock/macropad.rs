@@ -15,6 +15,10 @@ pub const MAX_KEYS: usize = 6;
 
 const MACROPAD_FILE: &str = "macropad.json";
 
+/// How long a page keeps its identity, in seconds. A press is taken for the
+/// page of now and the one before it, so it is good for up to twice this.
+const PAGE_SECONDS: u64 = 5 * 60;
+
 /// The digits of a page's identity.
 const PAGE_DIGITS: usize = 16;
 
@@ -22,7 +26,7 @@ const PAGE_DIGITS: usize = 16;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Stored {
-    /// The page's identity.
+    /// What the page's identity is derived from.
     page: String,
     keys: Vec<ActionName>,
 }
@@ -30,8 +34,30 @@ struct Stored {
 /// A macropad as it is served now. An action holds its command, so this has
 /// no `Debug` and never leaves the dock.
 pub(super) struct Pad {
-    pub(super) page: String,
+    page: String,
     pub(super) actions: Vec<Action>,
+}
+
+impl Pad {
+    /// The identity of the page at `now`. It covers the keys that are left,
+    /// for an action can be gone before its key is taken off.
+    fn page_at(&self, now: u64) -> String {
+        let mut source = format!("{}\n{}", self.page, now / PAGE_SECONDS);
+        for action in &self.actions {
+            source.push('\n');
+            source.push_str(action.name.as_str());
+        }
+        let mut digits = sha256_hex(source.as_bytes());
+        digits.truncate(PAGE_DIGITS);
+        digits
+    }
+
+    /// Whether a press for `page` still counts at `now`.
+    pub(super) fn takes(&self, page: &str, now: u64) -> bool {
+        [now, now.saturating_sub(PAGE_SECONDS)]
+            .iter()
+            .any(|&at| self.page_at(at) == page)
+    }
 }
 
 /// A change to a reader's macropad and to the states of actions, made whole
@@ -206,6 +232,7 @@ impl Dock {
         let Some(pad) = self.pad(device)? else {
             return Ok(None);
         };
+        let page = pad.page_at(self.now());
         let states = readable_or_logged(self.data.action_states().map(Some))?.unwrap_or_default();
         let keys: Vec<Key> = pad
             .actions
@@ -219,7 +246,7 @@ impl Dock {
             .collect();
         let mark = match device.action_secret {
             Some(_) => Some(PageMark {
-                id: pad.page,
+                id: page,
                 count: self.count(&device.id)?,
             }),
             None => None,
@@ -243,19 +270,6 @@ impl Dock {
         if actions.is_empty() {
             return Ok(None);
         }
-        // An action can be gone before its key is taken off. That is another
-        // page already, so a press for the one with the key is refused.
-        let page = if actions.len() == keys.len() {
-            page
-        } else {
-            let left: String = actions
-                .iter()
-                .map(|action| format!("\n{}", action.name))
-                .collect();
-            let mut digits = sha256_hex(format!("{page}{left}").as_bytes());
-            digits.truncate(PAGE_DIGITS);
-            digits
-        };
         Ok(Some(Pad { page, actions }))
     }
 

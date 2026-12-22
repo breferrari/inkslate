@@ -57,7 +57,7 @@ impl Dock {
                 id = device.id
             )));
         }
-        let now = clock::unix_now();
+        let now = self.now();
         match self.stored(&device.id) {
             Ok(Some(held)) if held.approval.is_pending(now) => {
                 return Err(Error::Approval(format!(
@@ -111,7 +111,7 @@ impl Dock {
     /// Where the last approval asked on a reader stands.
     pub(super) fn last_outcome(&self, device: &Device) -> Result<Option<Outcome>> {
         let held = self.stored(&device.id)?;
-        Ok(held.map(|held| outcome(device, &held.approval, clock::unix_now())))
+        Ok(held.map(|held| outcome(device, &held.approval, self.now())))
     }
 
     /// Takes back a reader's pending approval, or the primary's when none is
@@ -127,7 +127,7 @@ impl Dock {
         let devices = self.devices()?;
         let slot = self.hold(&devices.resolve(device)?.id)?;
         let device = &slot.device;
-        let now = clock::unix_now();
+        let now = self.now();
         let Some(mut held) = self.held(&device.id)? else {
             return Err(Error::Approval(format!(
                 "{} has no pending approval",
@@ -176,7 +176,7 @@ impl Dock {
     /// The page of a reader's pending approval, as it is stored: without the
     /// answer time and the tag.
     pub(super) fn waiting_page(&self, device: &Device) -> Result<Option<String>> {
-        let now = clock::unix_now();
+        let now = self.now();
         let Some(held) = self.pending(&device.id, now)? else {
             return Ok(None);
         };
@@ -197,7 +197,7 @@ impl Dock {
 
     /// The sleep frame of a reader's pending approval.
     pub(super) fn waiting_frame(&self, device: &Device) -> Result<Option<Vec<u8>>> {
-        if self.pending(&device.id, clock::unix_now())?.is_none() {
+        if self.pending(&device.id, self.now())?.is_none() {
             return Ok(None);
         }
         Ok(self.data.read_slot_file(&device.id, WAITING_FILE)?)

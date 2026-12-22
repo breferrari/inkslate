@@ -46,6 +46,7 @@ pub struct Dock {
     profiles: ProfileRegistry,
     renderer: Renderer,
     limits: RunLimits,
+    clock: fn() -> u64,
 }
 
 /// A reader whose slot is held: what every change to its files takes, so none
@@ -105,6 +106,7 @@ impl Dock {
             profiles: ProfileRegistry::builtin()?,
             renderer: Renderer::new()?,
             limits: RunLimits::default(),
+            clock: clock::unix_now,
         })
     }
 
@@ -112,6 +114,17 @@ impl Dock {
     #[must_use]
     pub fn with_limits(self, limits: RunLimits) -> Self {
         Self { limits, ..self }
+    }
+
+    /// The dock with another clock, in Unix seconds, for what a reader's app
+    /// is served and the presses it sends.
+    #[must_use]
+    pub fn with_clock(self, clock: fn() -> u64) -> Self {
+        Self { clock, ..self }
+    }
+
+    fn now(&self) -> u64 {
+        (self.clock)()
     }
 
     /// The registered readers, read from the devices file.
@@ -392,7 +405,7 @@ impl Dock {
     /// are the first page when the reader has a deck. `None` when nothing is set, an image is, or the
     /// description is of an earlier version.
     fn screen(&self, device: &Device) -> Result<Option<Screen>> {
-        let now = clock::unix_now();
+        let now = self.now();
         if let Some(text) = self.waiting_page(device)? {
             let time = clock::hour_minute(now);
             return Ok(Some(Screen { text, time }));

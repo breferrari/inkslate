@@ -2,7 +2,7 @@ use inkslate_core::{Device, DeviceId};
 use serde::{Deserialize, Serialize};
 
 use super::{Dock, Slot, is_damage};
-use crate::{Result, clock};
+use crate::Result;
 
 const COUNT_FILE: &str = "count.json";
 
@@ -36,7 +36,7 @@ impl Dock {
         let count = match count {
             // Counters go up by one a press, so the clock is above every one
             // the lost record could have held.
-            Err(e) if is_damage(&e) => clock::unix_now(),
+            Err(e) if is_damage(&e) => self.now(),
             count => count?,
         };
         self.keep_count(slot, count)?;

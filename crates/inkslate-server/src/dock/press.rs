@@ -3,7 +3,7 @@ use inkslate_core::{Action, ActionName, RunId};
 use super::run::{Run, log_press};
 use super::{Dock, Screen, Slot};
 use crate::sign::{self, TAG_DIGITS};
-use crate::{Result, clock, log};
+use crate::{Result, log};
 
 /// The first line of a press: the format's name and version.
 const PRESS_VERSION: &str = "press 1";
@@ -125,15 +125,15 @@ impl Dock {
         if !sign::verifies(secret, press.signed, press.mac) {
             return Ok(Taken::Answered(Pressed::Refused));
         }
-        let now = clock::unix_now();
-        let fresh = press.count > self.settle_count(&slot)?;
+        let now = self.now();
+        let fresh = self.settle_count(&slot)?.checked_add(1) == Some(press.count);
         if let Some(held) = self.pending(&device.id, now)? {
             if fresh && held.approval.id() == press.page {
                 return self.decide(&slot, held, &press, now).map(Taken::Answered);
             }
         } else if let Some(pad) = self.pad(device)?
             && fresh
-            && pad.page == press.page
+            && pad.takes(press.page, now)
         {
             let key = |action: &Action| action.name.as_str() == press.action;
             return match pad.actions.into_iter().find(key) {

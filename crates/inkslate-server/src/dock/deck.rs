@@ -144,7 +144,7 @@ impl Dock {
         }
         let slot = self.hold(&device.id)?;
         let state = State {
-            set_at: clock::unix_now(),
+            set_at: self.now(),
             pages,
         };
         self.data

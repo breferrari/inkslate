@@ -153,15 +153,15 @@ async fn counter_carries_over() {
     let host = Host::new();
     host.ask();
     let (page, _) = host.mark().await;
-    host.send(host.press(&page, "approve", 7)).await;
+    host.send(host.press(&page, "approve", 1)).await;
 
     host.ask();
     let (page, count) = host.mark().await;
-    assert_eq!(count, 7);
-    let old = host.send(host.press(&page, "approve", 7)).await;
+    assert_eq!(count, 1);
+    let old = host.send(host.press(&page, "approve", 1)).await;
     assert_eq!(old.status(), StatusCode::CONFLICT);
     assert_eq!(host.state(), ApprovalState::Pending);
-    let new = host.send(host.press(&page, "approve", 8)).await;
+    let new = host.send(host.press(&page, "approve", 2)).await;
     assert_eq!(new.status(), StatusCode::OK);
 }
 
@@ -455,9 +455,10 @@ fn secrets_stay_out_of_text() {
 fn withdraw_and_press_agree() {
     let host = Host::new();
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    for count in 1..=12 {
-        let id = host.ask();
-        let body = host.press(&id, "approve", count);
+    for _ in 0..12 {
+        host.ask();
+        let (page, count) = runtime.block_on(host.mark());
+        let body = host.press(&page, "approve", count + 1);
         let (withdrawn, pressed) = std::thread::scope(|scope| {
             let withdraw = scope.spawn(|| host.dock.withdraw(None, None).is_ok());
             let press = runtime.block_on(host.send(body)).status();
@@ -586,5 +587,18 @@ async fn damaged_counter_goes_on() {
     assert!(count > 1_700_000_000, "{count}");
     assert_eq!(host.mark().await.1, count, "it is settled once");
     let taken = host.send(host.press(&id, "approve", count + 1)).await;
+    assert_eq!(taken.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn only_the_next_counter_taken() {
+    let host = Host::new();
+    let id = host.ask();
+    for count in [0, 2, u64::MAX] {
+        let refused = host.send(host.press(&id, "approve", count)).await;
+        assert_eq!(refused.status(), StatusCode::CONFLICT, "{count}");
+    }
+    assert_eq!(host.mark().await, (id.clone(), 0));
+    let taken = host.send(host.press(&id, "approve", 1)).await;
     assert_eq!(taken.status(), StatusCode::OK);
 }

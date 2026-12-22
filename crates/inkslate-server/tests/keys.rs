@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use common::signed::{Host, desk, mark_in};
+use common::signed::{Host, desk, mark_in, noon};
 use common::text;
 
 use axum::http::StatusCode;
@@ -64,7 +64,10 @@ impl Host {
     }
 
     fn open(&self, limits: RunLimits) -> Dock {
-        Dock::open(self.data.clone()).unwrap().with_limits(limits)
+        Dock::open(self.data.clone())
+            .unwrap()
+            .with_limits(limits)
+            .with_clock(noon)
     }
 
     /// A command that adds a line to a file, then does the rest.
@@ -167,9 +170,9 @@ async fn counter_stored_before_start() {
         )
     });
     let (page, _) = host.mark().await;
-    host.send(host.press(&page, "lamp", 41)).await;
+    host.send(host.press(&page, "lamp", 1)).await;
     let seen = fs::read_to_string(host.data.root().join("seen.txt")).unwrap();
-    assert!(seen.contains("\"count\": 41"), "{seen}");
+    assert!(seen.contains("\"count\": 1"), "{seen}");
     assert!(seen.contains("\"run\": "), "{seen}");
 }
 
@@ -186,6 +189,8 @@ async fn bad_presses_run_nothing() {
         (host.press(&page, "approve", count + 1), 403),
         (host.press("0123456789abcdef", "lamp", count + 1), 409),
         (host.press(&page, "lamp", count), 409),
+        (host.press(&page, "lamp", count + 2), 409),
+        (host.press(&page, "lamp", u64::MAX), 409),
         (good.replace("press 1", "press 1\nargument x"), 403),
     ] {
         assert_eq!(host.send(body.clone()).await.status(), status, "{body:?}");
@@ -364,6 +369,43 @@ async fn damaged_states_run_nothing() {
     assert_eq!((host.runs(), host.mark().await.1), (0, count));
 
     assert!(host.dock.abandon_runs().unwrap().is_empty());
+    assert_eq!(host.send(press).await.status(), StatusCode::OK);
+    assert_eq!(host.runs(), 1);
+}
+
+#[tokio::test]
+async fn held_press_expires() {
+    let mut host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let (first, _) = host.mark().await;
+    let held = host.press(&first, "lamp", 1);
+    let at = |host: &mut Host, clock| {
+        host.base.dock = Arc::new(host.open(LIMITS).with_clock(clock));
+    };
+    at(&mut host, || noon() + 299);
+    assert_eq!(host.mark().await.0, first);
+    at(&mut host, || noon() + 300);
+    assert_ne!(host.mark().await.0, first);
+
+    at(&mut host, || noon() + 600);
+    let late = host.send(held).await;
+    assert_eq!(late.status(), StatusCode::CONFLICT);
+    let fresh = text(late).await;
+    assert!(host.tagged(&fresh));
+    let (page, count) = mark_in(&fresh);
+    assert_ne!(page, first);
+    assert_eq!((count, host.runs()), (0, 0), "the press was never taken");
+
+    let again = host.send(host.press(&page, "lamp", 1)).await;
+    assert_eq!(again.status(), StatusCode::OK);
+    assert_eq!(host.runs(), 1);
+}
+
+#[tokio::test]
+async fn page_before_still_counts() {
+    let mut host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let (page, _) = host.mark().await;
+    let press = host.press(&page, "lamp", 1);
+    host.base.dock = Arc::new(host.open(LIMITS).with_clock(|| noon() + 599));
     assert_eq!(host.send(press).await.status(), StatusCode::OK);
     assert_eq!(host.runs(), 1);
 }
