@@ -300,14 +300,16 @@ impl Dock {
             data_updated_at: data_updated_at.to_owned(),
             show_stamp: rendered.show_stamp,
         };
+        // A publish that is cut short must not leave the last description
+        // beside this frame. The metadata goes last, so that it does not match
+        // the frame until everything is there.
+        self.data.remove_slot_file(&device.id, SCREEN_FILE)?;
         self.data.write_frame(&device.id, &frame.bmp)?;
-        self.data.write_frame_meta(&meta)?;
-        match &rendered.screen {
-            Some(text) => self
-                .data
-                .write_slot_file(&device.id, SCREEN_FILE, text.as_bytes())?,
-            None => self.data.remove_slot_file(&device.id, SCREEN_FILE)?,
+        if let Some(text) = &rendered.screen {
+            self.data
+                .write_slot_file(&device.id, SCREEN_FILE, text.as_bytes())?;
         }
+        self.data.write_frame_meta(&meta)?;
         Ok(meta)
     }
 
@@ -341,7 +343,7 @@ impl Dock {
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(ServedScreen::Denied);
         };
-        let Some(Screen { text, time }) = self.screen(device)? else {
+        let Some(Screen { text, time }) = self.settled_screen(device)? else {
             return Ok(ServedScreen::Absent);
         };
         let record = PullRecord {
@@ -351,6 +353,17 @@ impl Dock {
         };
         let _ = self.data.write_pull(&device.id, &record);
         Ok(ServedScreen::Text(sign::served(device, &text, &time)))
+    }
+
+    /// As [`Dock::screen`], for a caller that does not hold the slot. A
+    /// description is absent for a moment during a publish, so its absence is
+    /// believed only with the slot held.
+    fn settled_screen(&self, device: &Device) -> Result<Option<Screen>> {
+        if let Some(screen) = self.screen(device)? {
+            return Ok(Some(screen));
+        }
+        let _lock = self.data.lock_slot(&device.id)?;
+        self.screen(device)
     }
 
     /// What a reader's screen is now: its pending approval, or else the

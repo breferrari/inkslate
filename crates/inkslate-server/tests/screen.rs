@@ -10,7 +10,7 @@ use common::{Host, text};
 use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
 
-use inkslate_core::PullOutcome;
+use inkslate_core::{DeviceId, PullOutcome};
 use inkslate_render::{FocusPayload, Layout, MAX_DESCRIPTION_BYTES, Output};
 use inkslate_server::{ImageRequest, PlaylistRequest};
 
@@ -79,6 +79,61 @@ fn chart_removes_description() {
     host.set_focus();
     host.dock.set_chart(None).unwrap();
     assert_eq!(host.stored(), None);
+}
+
+/// Puts a directory in the way of a file of the slot, so a publish stops
+/// there.
+fn block(host: &Host, name: &str) {
+    let path = host.data.root().join("frames/desk").join(name);
+    let _ = fs::remove_file(&path);
+    fs::create_dir_all(path.join("full")).unwrap();
+}
+
+#[test]
+fn cut_short_after_the_frame() {
+    let host = Host::desk();
+    host.set_focus();
+    let payload = r#"{ "session": "Admin", "target": "Send invoices" }"#;
+    let next = Layout::Focus(serde_json::from_str(payload).unwrap());
+    block(&host, "frame.json");
+    host.dock
+        .set_layout(None, next, Output::default())
+        .unwrap_err();
+    assert!(host.stored().unwrap().contains("Send invoices"));
+}
+
+#[test]
+fn cut_short_before_the_screen() {
+    let host = Host::desk();
+    host.set_focus();
+    block(&host, "frame.bmp");
+    let payload = r#"{ "session": "Admin", "target": "Send invoices" }"#;
+    let next = Layout::Focus(serde_json::from_str(payload).unwrap());
+    host.dock
+        .set_layout(None, next, Output::default())
+        .unwrap_err();
+    assert_eq!(host.stored(), None);
+}
+
+#[tokio::test]
+async fn absent_waits_for_a_publish() {
+    let host = Host::desk();
+    host.set_focus();
+    let desk = DeviceId::new("desk").unwrap();
+    let text = host.stored().unwrap();
+    let lock = host.data.lock_slot(&desk).unwrap();
+    host.data.remove_slot_file(&desk, "screen.txt").unwrap();
+    let data = host.data.clone();
+    let publish = std::thread::spawn(move || {
+        // Long enough for the pull to read, if it did not wait.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        data.write_slot_file(&desk, "screen.txt", text.as_bytes())
+            .unwrap();
+        drop(lock);
+    });
+    let response = host.get(SCREEN, Some(&host.tokens[0])).await;
+    publish.join().unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
 }
 
 #[test]
