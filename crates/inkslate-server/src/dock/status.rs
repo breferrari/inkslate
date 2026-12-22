@@ -17,7 +17,8 @@ pub struct Status {
     pub orientation: Orientation,
     /// Whether it is the default for commands that name no reader.
     pub is_primary: bool,
-    /// The stored frame, or `None` when the reader would get the placeholder.
+    /// The stored frame. `None` when the reader would get the placeholder, or
+    /// when `problems` says why the frame is not known.
     pub frame: Option<FrameMeta>,
     /// Its most recent authenticated pull of a frame.
     pub last_pull: Option<PullRecord>,
@@ -28,8 +29,8 @@ pub struct Status {
     /// The last approval asked on it, when one was.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<Outcome>,
-    /// The stored records that are damaged, each with the reason. What they
-    /// held is left out above.
+    /// The stored records that are damaged or do not match, each with the
+    /// reason. What they held is left out above.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<String>,
 }
@@ -53,9 +54,10 @@ impl Dock {
     /// [`crate::Error::Core`] for an unknown device or unreadable records.
     pub fn status(&self, device: Option<&DeviceId>) -> Result<Status> {
         let devices = self.devices()?;
-        let device = devices.resolve(device)?;
+        let slot = self.hold(&devices.resolve(device)?.id)?;
+        let device = &slot.device;
         let mut problems = Vec::new();
-        let frame = readable(self.data.read_frame_meta(&device.id), &mut problems)?;
+        let frame = self.frame_meta(&slot, &mut problems)?;
         let last_pull = readable(self.data.read_pull(&device.id), &mut problems)?;
         let last_screen_pull = readable(self.data.read_screen_pull(&device.id), &mut problems)?;
         let playlist = readable(self.load(device), &mut problems)?

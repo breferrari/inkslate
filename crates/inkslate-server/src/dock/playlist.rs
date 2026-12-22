@@ -3,7 +3,7 @@ use inkslate_render::{Fit, Layout, Output, Presentation};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Dock, IMAGE, ImageRequest, Slot, is_damage, readable};
+use super::{Dock, IMAGE, ImageRequest, Slot, is_damage};
 use crate::{Error, ImageSource, Result, clock};
 
 /// The shortest time a playlist may show one entry.
@@ -221,11 +221,12 @@ impl Dock {
     /// [`Error::Core`] for an unknown device or an unreadable playlist.
     pub fn playlist(&self, device: Option<&DeviceId>) -> Result<Option<Playlist>> {
         let devices = self.devices()?;
-        let device = devices.resolve(device)?;
+        let slot = self.hold(&devices.resolve(device)?.id)?;
+        let device = &slot.device;
         let Some(state) = self.load(device)? else {
             return Ok(None);
         };
-        let frame = readable(self.data.read_frame_meta(&device.id), &mut Vec::new())?;
+        let frame = self.frame_meta(&slot, &mut Vec::new())?;
         Ok(Some(view(device, &state, frame)))
     }
 

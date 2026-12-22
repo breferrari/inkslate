@@ -276,3 +276,39 @@ async fn pulls_are_recorded() {
     assert_eq!(pull.hash, header(&response, "x-inkslate-hash"));
     assert_eq!(pull.hash, status.frame.unwrap().hash);
 }
+
+#[tokio::test]
+async fn interrupted_publish_not_paired() {
+    let host = Host::desk();
+    host.set_command();
+    let desk = DeviceId::new("desk").unwrap();
+    host.data.write_frame(&desk, b"newer frame").unwrap();
+
+    let response = send(
+        host.pull_router(1000),
+        request(Method::GET, FRAME, Some(&host.tokens[0])),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response.headers().get("x-inkslate-rendered-at").is_none());
+    assert_eq!(bytes(response).await, b"newer frame");
+
+    let status = host.dock.status(None).unwrap();
+    assert_eq!(status.frame, None);
+    assert_eq!(status.problems.len(), 1, "{:?}", status.problems);
+
+    host.set_command();
+    let status = host.dock.status(None).unwrap();
+    assert!(status.frame.is_some() && status.problems.is_empty());
+}
+
+#[test]
+fn first_publish_interrupted() {
+    let host = Host::desk();
+    let desk = DeviceId::new("desk").unwrap();
+    host.data.write_frame(&desk, b"first frame").unwrap();
+
+    let status = host.dock.status(None).unwrap();
+    assert_eq!(status.frame, None);
+    assert_eq!(status.problems.len(), 1, "{:?}", status.problems);
+}

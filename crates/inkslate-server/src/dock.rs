@@ -302,6 +302,26 @@ impl Dock {
         Ok(meta)
     }
 
+    /// What is known about the stored frame. `None`, with the reason added to
+    /// `problems`, when the record is damaged or describes another frame, as
+    /// a publish that was cut short leaves it.
+    fn frame_meta(&self, slot: &Slot, problems: &mut Vec<String>) -> Result<Option<FrameMeta>> {
+        let id = &slot.device.id;
+        let known = problems.len();
+        let meta = readable(self.data.read_frame_meta(id), problems)?;
+        if problems.len() > known {
+            return Ok(None);
+        }
+        let stored = self.data.read_frame(id)?.map(|bmp| sha256_hex(&bmp));
+        if meta.as_ref().map(|meta| &meta.hash) == stored.as_ref() {
+            return Ok(meta);
+        }
+        problems.push(format!(
+            "the frame stored for {id} and its metadata do not match; set its content again"
+        ));
+        Ok(None)
+    }
+
     /// The screen description for the reader named `device_id`, if `token` is
     /// its pull token.
     ///
@@ -355,11 +375,11 @@ impl Dock {
             return Ok(None);
         };
         let waiting = self.waiting_frame(device)?;
-        let (bmp, rendered_at, outcome) = match (waiting, self.data.read_frame(&device.id)?) {
+        let (bmp, meta, outcome) = match (waiting, self.data.read_frame(&device.id)?) {
             (Some(bmp), _) => (bmp, None, PullOutcome::Frame),
             (None, Some(bmp)) => {
                 let meta = readable_or_logged(self.data.read_frame_meta(&device.id))?;
-                (bmp, meta.map(|meta| meta.rendered_at), PullOutcome::Frame)
+                (bmp, meta, PullOutcome::Frame)
             }
             (None, None) => {
                 let frame = self.renderer.placeholder(&self.target(device)?)?;
@@ -367,6 +387,10 @@ impl Dock {
             }
         };
         let hash = sha256_hex(&bmp);
+        // A pull takes no lock, so a publish can fall between the two reads.
+        let rendered_at = meta
+            .filter(|meta| meta.hash == hash)
+            .map(|meta| meta.rendered_at);
         let record = PullRecord {
             at: clock::now().utc,
             outcome,

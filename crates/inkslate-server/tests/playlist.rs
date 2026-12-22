@@ -332,3 +332,27 @@ fn frame_for_a_changed_reader_refused() {
     assert!(set.unwrap_err().to_string().contains("changed"));
     assert!(host.dock.status(None).unwrap().frame.is_none());
 }
+
+#[test]
+fn reads_wait_for_a_publish() {
+    let host = host();
+    let desk = DeviceId::new("desk").unwrap();
+    host.dock.set_playlist(None, &three_entries()).unwrap();
+    let mut meta = host.data.read_frame_meta(&desk).unwrap().unwrap();
+    meta.hash = hex(&Sha256::digest(b"next frame"));
+
+    let lock = host.data.lock_slot(&desk).unwrap();
+    host.data.write_frame(&desk, b"next frame").unwrap();
+    let (status, playlist) = std::thread::scope(|scope| {
+        let status = scope.spawn(|| host.dock.status(None).unwrap());
+        let playlist = scope.spawn(|| host.dock.playlist(None).unwrap().unwrap());
+        // Long enough for both to read, if they did not wait.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        host.data.write_frame_meta(&meta).unwrap();
+        drop(lock);
+        (status.join().unwrap(), playlist.join().unwrap())
+    });
+    assert_eq!(status.problems, Vec::<String>::new());
+    assert_eq!(status.frame.as_ref(), Some(&meta));
+    assert_eq!(playlist.frame, Some(meta));
+}
