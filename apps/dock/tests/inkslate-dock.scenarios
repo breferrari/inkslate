@@ -22,6 +22,9 @@ walk again sizes=480x800 fs=fixtures/storage/focus net=fixtures/net expect="Live
 # The longest description the host writes: three items of the longest text.
 walk long sizes=480x800 fs=fixtures/storage/long net=fixtures/net expect="release-watch" :
 walk long-again sizes=480x800 fs=fixtures/storage/long net=fixtures/net expect="release-watch" : c c
+# A description of 1,024 bytes, the most the contract allows, asked for again: the heap's peak.
+walk full sizes=480x800 fs=fixtures/storage/full net=fixtures/net expect="inbox" :
+walk full-again sizes=480x800 fs=fixtures/storage/full net=fixtures/net expect="inbox" : c c
 # A picture in grays: the app says it cannot show it.
 walk gray sizes=480x800 fs=fixtures/storage/gray net=fixtures/net expect="Gray Picture" :
 # A layout from a host that signs its pages, read by a reader with the secret.
