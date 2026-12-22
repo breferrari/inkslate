@@ -16,11 +16,18 @@ pub const MAX_DESCRIPTION_BYTES: usize = 1024;
 /// with its line end.
 const SERVED_BYTES: usize = 10 + 69;
 
+/// As [`SERVED_BYTES`] on a reader with a deck, where the answer time has a
+/// date: `now MMM DD, HH:MM`.
+const DECK_SERVED_BYTES: usize = SERVED_BYTES + 8;
+
 /// The action of the button that approves.
 pub const ACTION_APPROVE: &str = "approve";
 
 /// The action of the button that rejects.
 pub const ACTION_REJECT: &str = "reject";
+
+/// The band of a media layout.
+const NOW_PLAYING: &str = "NOW PLAYING";
 
 /// The most bytes one text or label holds.
 const MAX_WORDS_BYTES: usize = 240;
@@ -124,13 +131,35 @@ impl Description {
     /// text is cut shorter.
     #[must_use]
     pub fn of(layout: &Layout) -> Description {
-        let describe = |layout: &Layout| Description::new(band(layout), None, parts(layout));
+        Self::fitted(layout, band(layout), SERVED_BYTES)
+    }
+
+    /// Describes a layout as a page of a deck, the `place`th of `pages`,
+    /// under `name` or else the layout's.
+    ///
+    /// It is cut as [`Description::of`] cuts, and leaves room for a time with
+    /// a date.
+    #[must_use]
+    pub fn deck_page(
+        layout: &Layout,
+        name: Option<&str>,
+        place: usize,
+        pages: usize,
+    ) -> Description {
+        let name = name.unwrap_or(short_band(band(layout)));
+        let band = format!("{name} {place}/{pages}");
+        Self::fitted(layout, &band, DECK_SERVED_BYTES)
+    }
+
+    /// A layout's description under `band`, with `room` bytes left.
+    fn fitted(layout: &Layout, band: &str, room: usize) -> Description {
+        let describe = |layout: &Layout| Description::new(band, None, parts(layout));
         let mut layout = layout.clone();
         let mut described = describe(&layout);
-        while !described.fits() && shorten(&mut layout) {
+        while !described.fits(room) && shorten(&mut layout) {
             described = describe(&layout);
         }
-        described.trimmed()
+        described.trimmed(room)
     }
 
     /// Describes an approval in `state`, which it reached at `when`, a time
@@ -154,7 +183,7 @@ impl Description {
         loop {
             let parts = approval_parts(approval, state, when, buttons, most);
             let described = Description::new(approval_band(state), page.clone(), parts);
-            if described.fits() || most <= MIN_WORDS_BYTES {
+            if described.fits(SERVED_BYTES) || most <= MIN_WORDS_BYTES {
                 return described;
             }
             most /= 2;
@@ -170,14 +199,14 @@ impl Description {
         }
     }
 
-    fn fits(&self) -> bool {
-        self.to_text().len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES
+    fn fits(&self, room: usize) -> bool {
+        self.to_text().len() + room <= MAX_DESCRIPTION_BYTES
     }
 
     /// The description with every text cut shorter until it fits.
-    fn trimmed(mut self) -> Description {
+    fn trimmed(mut self, room: usize) -> Description {
         let mut most = MAX_WORDS_BYTES;
-        while !self.fits() && most > MIN_WORDS_BYTES {
+        while !self.fits(room) && most > MIN_WORDS_BYTES {
             most /= 2;
             self.parts.iter_mut().for_each(|part| cut(part, most));
         }
@@ -197,6 +226,42 @@ impl Description {
         }
         text
     }
+}
+
+/// A stored description as the first of `pages` on a reader with a deck: its
+/// place is added to the band.
+///
+/// The stored text was fitted without the place and without a date in its
+/// answer time. When they do not fit, the longest text is cut to make room,
+/// and ends in dots.
+#[must_use]
+pub fn first_of_deck(stored: &str, pages: usize) -> String {
+    let mut lines: Vec<String> = stored.lines().map(str::to_owned).collect();
+    if let Some(line) = lines.get_mut(1) {
+        let name = line.strip_prefix("band ").unwrap_or_default();
+        *line = format!("band {} 1/{pages}", short_band(name));
+    }
+    let most = MAX_DESCRIPTION_BYTES - DECK_SERVED_BYTES;
+    let size = |lines: &[String]| lines.iter().map(|line| line.len() + 1).sum::<usize>();
+    let over = size(&lines).saturating_sub(most);
+    let longest = lines
+        .iter_mut()
+        .filter(|line| line.trim_start().starts_with("text "))
+        .max_by_key(|line| line.len());
+    if let Some(line) = longest.filter(|line| over > 0 && line.len() > over + MIN_WORDS_BYTES) {
+        *line = marked(line, line.len() - over);
+    }
+    // The last line is never the parent of another, so it can go alone.
+    while size(&lines) > most {
+        lines.pop();
+    }
+    lines.iter().flat_map(|line| [line, "\n"]).collect()
+}
+
+/// A layout's band where a page's place follows it. The corner of a 480 px
+/// panel needs the room `NOW` takes.
+fn short_band(band: &str) -> &str {
+    if band == NOW_PLAYING { "PLAYING" } else { band }
 }
 
 fn write_component(text: &mut String, component: &Component, depth: usize) {
@@ -382,7 +447,7 @@ fn band(layout: &Layout) -> &'static str {
         Layout::Command(_) => "COMMAND",
         Layout::Focus(_) => "FOCUS",
         Layout::AgentFeed(_) => "AGENT FEED",
-        Layout::Media(_) => "NOW PLAYING",
+        Layout::Media(_) => NOW_PLAYING,
     }
 }
 
@@ -842,5 +907,87 @@ mod tests {
         assert!(shorten(&mut layout));
         assert!(!text_of(&layout).contains("agent-1"));
         assert!(!shorten(&mut Layout::Focus(focus_payload())));
+    }
+
+    fn deck_text(layout: &Layout, name: Option<&str>) -> String {
+        Description::deck_page(layout, name, 2, 4).to_text()
+    }
+
+    #[test]
+    fn deck_page_placed() {
+        let media: MediaPayload = serde_json::from_str(r#"{"title":"Night Ferry"}"#).unwrap();
+        let command = CommandPayload {
+            up_next: None,
+            feeds: Vec::new(),
+        };
+        for (layout, band) in [
+            (Layout::Command(command), "COMMAND 2/4"),
+            (Layout::Focus(focus_payload()), "FOCUS 2/4"),
+            (feed_layout(1, "Done."), "AGENT FEED 2/4"),
+            (Layout::Media(media), "PLAYING 2/4"),
+        ] {
+            let text = deck_text(&layout, None);
+            assert_eq!(text.lines().nth(1), Some(format!("band {band}").as_str()));
+            let body = |text: &str| text.splitn(3, '\n').nth(2).map(str::to_owned);
+            assert_eq!(body(&text), body(&text_of(&layout)));
+        }
+        let named = deck_text(&feed_layout(1, "Done."), Some("CI"));
+        assert!(named.starts_with("inkslate 3\nband CI 2/4\n"));
+    }
+
+    #[test]
+    fn full_deck_page_fits() {
+        for length in 200..260 {
+            let page = Description::deck_page(
+                &feed_layout(3, &"x".repeat(length)),
+                Some("RELEASES"),
+                9,
+                9,
+            );
+            assert!(page.to_text().len() + DECK_SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
+        }
+    }
+
+    #[test]
+    fn first_page_placed() {
+        assert_eq!(
+            first_of_deck("inkslate 3\nband FOCUS\ntext bold Live dock\n", 4),
+            "inkslate 3\nband FOCUS 1/4\ntext bold Live dock\n"
+        );
+        assert_eq!(
+            first_of_deck("inkslate 3\nband NOW PLAYING\ntext bold Night Ferry\n", 9),
+            "inkslate 3\nband PLAYING 1/9\ntext bold Night Ferry\n"
+        );
+    }
+
+    #[test]
+    fn full_first_page_fits() {
+        let room = MAX_DESCRIPTION_BYTES - SERVED_BYTES;
+        let mut full = 0;
+        for length in 150..260 {
+            for letter in ["x", "é", "\u{10348}"] {
+                let summary = letter.repeat(length / letter.len());
+                let stored = text_of(&feed_layout(3, &summary));
+                let first = first_of_deck(&stored, 9);
+                assert!(first.len() + DECK_SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
+                assert!(first.contains("\nband AGENT FEED 1/9\n"));
+                assert_eq!(first.lines().count(), stored.lines().count());
+                let cut = first.contains("...\n");
+                assert_eq!(cut, stored.len() + 12 > room, "{}", stored.len());
+                full += usize::from(cut);
+            }
+        }
+        assert!(full > 0, "no page was near the limit");
+    }
+
+    #[test]
+    fn first_page_without_long_text() {
+        // No text here can give the room, so the last lines go.
+        let rows = "text small a\n".repeat(71);
+        let stored = format!("inkslate 3\nband FOCUS\n{rows}");
+        assert!(stored.len() + SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
+        assert!(stored.len() + DECK_SERVED_BYTES + 4 > MAX_DESCRIPTION_BYTES);
+        let first = first_of_deck(&stored, 9);
+        assert!(first.len() + DECK_SERVED_BYTES <= MAX_DESCRIPTION_BYTES);
     }
 }
