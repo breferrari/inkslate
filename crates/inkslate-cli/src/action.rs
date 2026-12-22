@@ -31,6 +31,7 @@ fn add(args: AddActionArgs, host: &Host, out: &mut impl Write) -> Result<()> {
     let file = host.data.actions_file();
     let mut actions = ActionRegistry::load(&file)?;
     actions.add(action.clone())?;
+    Dock::open(host.data.clone())?.forget_action(&action.name)?;
     actions.save(&file)?;
 
     let runs = if action.command.is_some() {
@@ -97,7 +98,12 @@ fn remove(name: &ActionName, host: &Host, out: &mut impl Write) -> Result<()> {
     let file = host.data.actions_file();
     let mut actions = ActionRegistry::load(&file)?;
     actions.remove(name)?;
-    actions.save(&file)?;
+    // Saved while the states are held, so that no press starts its command
+    // in between.
+    host.data.change_action_states(|states| {
+        states.remove(name)?;
+        actions.save(&file)
+    })?;
     dock.forget_action(name)?;
     writeln!(out, "Removed {name}, and its key from every macropad.")?;
     Ok(())

@@ -145,8 +145,20 @@ impl ActionStates {
     }
 
     /// Forgets an action.
-    pub fn remove(&mut self, name: &ActionName) {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidAction`] while its command runs: a second one could be
+    /// started under the same name.
+    pub fn remove(&mut self, name: &ActionName) -> Result<()> {
+        if self.is_running(name) {
+            return Err(Error::InvalidAction(format!(
+                "{name} is running; try again when it has ended, \
+                 or start inkslate serve once if no host is running"
+            )));
+        }
         self.0.remove(name);
+        Ok(())
     }
 }
 
@@ -220,7 +232,9 @@ mod tests {
     fn removed_action_stays_gone() {
         let mut states = ActionStates::default();
         let run = states.start(&name("lamp"), 1).unwrap();
-        states.remove(&name("lamp"));
+        assert!(states.remove(&name("lamp")).is_err());
+        states.abandon();
+        states.remove(&name("lamp")).unwrap();
         states.finish(&name("lamp"), &run, Ended::Badly);
         assert_eq!(states, ActionStates::default());
     }

@@ -196,17 +196,20 @@ impl Dock {
             .change_action_states(|states| self.set_states(states, &change))
     }
 
-    /// Takes the key of an action that was removed off every macropad, and
-    /// forgets its state.
+    /// Forgets the state of an action that was removed, and takes its key off
+    /// every macropad. For a removal, and before a name is used again, in case
+    /// the last removal was cut short.
     ///
     /// # Errors
     ///
     /// [`Error::Macropad`] while the action is still there, and
-    /// [`Error::Core`] for a storage failure.
+    /// [`Error::Core`] while its command runs, or for a storage failure.
     pub fn forget_action(&self, name: &ActionName) -> Result<()> {
         if self.registry()?.find(name).is_some() {
             return Err(Error::Macropad(format!("{name} is still an action")));
         }
+        self.data
+            .change_action_states(|states| states.remove(name))?;
         for device in self.devices()?.iter() {
             let slot = match self.hold(&device.id) {
                 Err(Error::Core(inkslate_core::Error::UnknownDevice(_))) => continue,
@@ -221,10 +224,7 @@ impl Dock {
                 self.keep_keys(&slot, Some(&stored.keys))?;
             }
         }
-        self.data.change_action_states(|states| {
-            states.remove(name);
-            Ok(())
-        })
+        Ok(())
     }
 
     /// The page of a reader's macropad, without the answer time and the tag.
@@ -351,7 +351,7 @@ impl Dock {
         Ok(())
     }
 
-    fn registry(&self) -> Result<ActionRegistry> {
+    pub(super) fn registry(&self) -> Result<ActionRegistry> {
         Ok(ActionRegistry::load(&self.data.actions_file())?)
     }
 

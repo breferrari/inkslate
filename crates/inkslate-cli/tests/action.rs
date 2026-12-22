@@ -6,6 +6,7 @@ mod common;
 use std::fs;
 
 use common::Sandbox;
+use inkslate_core::{ActionName, ActionRegistry, DataDir, Error};
 
 impl Sandbox {
     /// Runs a command and gives whether it worked and everything it printed.
@@ -113,4 +114,40 @@ fn macropad_set_shown_and_cleared() {
     assert!(left.contains("lamp ") && !left.contains("note "));
     assert_eq!(sandbox.ok(&["macropad", "clear"]), "Macropad removed.\n");
     assert_eq!(sandbox.ok(&["macropad", "clear"]), none);
+}
+
+#[test]
+fn running_action_kept() {
+    let sandbox = with_two_actions();
+    sandbox.ok(&["macropad", "set", "lamp"]);
+    let data = DataDir::at(sandbox.data.path());
+    let lamp = ActionName::new("lamp").unwrap();
+    data.change_action_states(|states| states.start(&lamp, 1))
+        .unwrap();
+    let before = sandbox.actions_file();
+    let refused = sandbox.fails(&["action", "remove", "lamp"]);
+    assert!(refused.contains("start inkslate serve once"), "{refused}");
+    assert_eq!(sandbox.actions_file(), before);
+    assert!(sandbox.ok(&["macropad", "show"]).contains("RUNNING"));
+
+    data.change_action_states(|states| Ok::<_, Error>(states.abandon()))
+        .unwrap();
+    sandbox.ok(&["action", "remove", "lamp"]);
+}
+
+#[test]
+fn used_name_starts_clean() {
+    let sandbox = with_two_actions();
+    sandbox.ok(&["macropad", "set", "lamp", "note"]);
+    sandbox.ok(&["action", "state", "lamp", "on"]);
+    // What a removal that was cut short leaves.
+    let file = sandbox.data.path().join("actions.json");
+    let mut actions = ActionRegistry::load(&file).unwrap();
+    actions.remove(&ActionName::new("lamp").unwrap()).unwrap();
+    actions.save(&file).unwrap();
+
+    sandbox.ok(&["action", "add", "lamp", "--label", "Other", "--", "other"]);
+    let keys = sandbox.ok(&["macropad", "show"]);
+    assert!(keys.contains("note ") && !keys.contains("lamp "), "{keys}");
+    assert!(!sandbox.ok(&["action", "list"]).contains("  ON "));
 }

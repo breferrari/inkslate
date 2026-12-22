@@ -37,6 +37,8 @@ enum Turn {
     Recorded,
     Started(RunId),
     Running,
+    /// The action was removed or changed since its page was read.
+    Gone,
 }
 
 /// A press as the reader sent it.
@@ -150,18 +152,23 @@ impl Dock {
     /// start one when it is sent again later.
     fn take_key(&self, slot: &Slot, action: Action, count: u64, now: u64) -> Result<Taken> {
         let device = &slot.device;
-        let Action { name, command, .. } = action;
         let turn = self.data.change_action_states(|states| -> Result<Turn> {
+            // Read again here, where a removal saves its change too, so that
+            // none falls between this look and the start.
+            if self.registry()?.find(&action.name) != Some(&action) {
+                return Ok(Turn::Gone);
+            }
             self.keep_count(slot, count)?;
-            if states.is_running(&name) {
+            if states.is_running(&action.name) {
                 return Ok(Turn::Running);
             }
-            if command.is_none() {
-                states.press(&name, now);
+            if action.command.is_none() {
+                states.press(&action.name, now);
                 return Ok(Turn::Recorded);
             }
-            Ok(Turn::Started(states.start(&name, now)?))
+            Ok(Turn::Started(states.start(&action.name, now)?))
         })?;
+        let Action { name, command, .. } = action;
         Ok(match (turn, command) {
             (Turn::Started(id), Some(command)) => Taken::Key(Some(Run {
                 data: self.data.clone(),
@@ -171,6 +178,7 @@ impl Dock {
                 command,
                 limit: self.limits.run,
             })),
+            (Turn::Gone, _) => Taken::Answered(Pressed::Stale(self.screen_now(device)?)),
             (Turn::Running, _) => {
                 log_press(&device.id, &name, "refused, it is running");
                 Taken::Answered(Pressed::Stale(self.screen_now(device)?))

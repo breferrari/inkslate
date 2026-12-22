@@ -409,3 +409,25 @@ async fn page_before_still_counts() {
     assert_eq!(host.send(press).await.status(), StatusCode::OK);
     assert_eq!(host.runs(), 1);
 }
+
+#[test]
+fn removal_beats_a_waiting_press() {
+    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let (page, _) = runtime.block_on(host.mark());
+    let body = host.press(&page, "lamp", 1);
+    let status = std::thread::scope(|scope| {
+        let press = host
+            .data
+            .change_action_states(|_| {
+                let press = scope.spawn(|| runtime.block_on(host.send(body)).status());
+                std::thread::sleep(Duration::from_millis(300));
+                ActionRegistry::default().save(&host.data.actions_file())?;
+                Ok::<_, inkslate_core::Error>(press)
+            })
+            .unwrap();
+        press.join().unwrap()
+    });
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(host.runs(), 0);
+}
