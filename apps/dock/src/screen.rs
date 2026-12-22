@@ -8,7 +8,7 @@ use alloc::vec;
 
 use xpui::prelude::*;
 use xpui::{Canvas, Key, Pen, Point, Rect, Renderer, SwipeDir, VStack};
-use xpui_dessen::{Error, files, library};
+use xpui_dessen::{Error, files, library, system};
 
 use crate::describe::{self, Buttons};
 use crate::host::{self, Settings};
@@ -37,6 +37,11 @@ pub enum Msg {
 /// the deck's pages are a ring.
 const NEXT: u8 = 1;
 const BEFORE: u8 = host::DECK;
+
+/// For this many seconds after a press is answered, a key that takes one tap
+/// takes two: the firmware keeps a tap made while the press was out, and gives
+/// it to the page that is drawn next.
+const LATE: u32 = 3;
 
 /// The band's name when the host gave none.
 const APP: &str = "INKSLATE";
@@ -87,6 +92,8 @@ pub struct Dock {
     away: bool,
     /// The last press got no answer.
     unsent: bool,
+    /// When the last press ended, by the reader's clock in seconds.
+    pressed: Option<u32>,
     focus: Focus,
 }
 
@@ -101,6 +108,7 @@ impl Default for Dock {
             armed: None,
             away: false,
             unsent: false,
+            pressed: None,
             focus: Focus::Kept,
         }
     }
@@ -118,6 +126,12 @@ impl Dock {
     /// Whether the host's screen is a macropad, live or not.
     fn macropad(&self) -> bool {
         matches!(self.shown, Shown::Page) && describe::keys(&self.page.text)
+    }
+
+    /// Whether a tap may have been made while the last press was out.
+    fn late(&self) -> bool {
+        self.pressed
+            .is_some_and(|at| system::dsn_time().wrapping_sub(at) < LATE)
     }
 
     /// What a key or a swipe asks for that turns the page `by` places, or
@@ -254,6 +268,7 @@ impl Screen for Dock {
             }
             Msg::Act(place) if armed == Some(place) => self.request = Some(Request::Press(place)),
             Msg::Act(place) => self.armed = Some(place),
+            Msg::Send(place) if armed != Some(place) && self.late() => self.armed = Some(place),
             // Nothing is sent while another request waits.
             Msg::Send(place) => self.request = self.request.or(Some(Request::Press(place))),
             Msg::Disarm | Msg::Settle => {}

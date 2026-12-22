@@ -2,7 +2,7 @@
 
 use alloc::string::String;
 
-use xpui_dessen::Error;
+use xpui_dessen::{Error, system};
 
 use super::problem::{
     GRAY_PICTURE, NO_SETTINGS, NOT_REACHED, NOT_READ, TOKEN_REFUSED, UPDATE_NEEDED,
@@ -113,6 +113,7 @@ impl Dock {
             }
             _ => None,
         };
+        self.pressed = Some(system::dsn_time());
         self.unsent = sent.is_none();
         self.away &= self.unsent;
         sent

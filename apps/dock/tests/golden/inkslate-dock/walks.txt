@@ -69,6 +69,7 @@ macropad-states macropad-states waiting
 macropad-one macropad-one waiting
 macropad-longest macropad-longest waiting
 macropad-sent macropad-sent waiting
+macropad-late macropad-late waiting
 macropad-armed macropad-armed waiting
 macropad-twice macropad-twice waiting
 macropad-confirm macropad-confirm waiting
