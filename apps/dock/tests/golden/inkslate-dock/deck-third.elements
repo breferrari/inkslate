@@ -1,0 +1,9 @@
+button 412,216 52x26 | SYNC
+text 28,150 151x34 | 22:00, 25 min
+text 16,10 172x34 | COMMAND 3/4
+text 16,250 101x18 | Job 1842 packing
+text 24,74 32x18 | NEXT
+text 28,108 169x34 | Release review
+text 422,220 32x18 | SYNC
+text 357,18 107x18 | as of Dec 20, 09:05
+text 16,212 105x34 | ci-runner

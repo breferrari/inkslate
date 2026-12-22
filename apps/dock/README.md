@@ -35,8 +35,26 @@ Without it the app works as before and no button takes a tap. `inkslate device a
 - An approval an agent asked for, while one is pending, with `Reject` and `Approve`.
 - When the host has a picture instead, the frame, if it is 1-bit (`--mode mono1`). A picture in grays is not drawn; the sleep screen still shows it.
 - The last screen it read, at once on start, before it asks the host.
+- The pages of the host's [deck](#the-deck), when one is set.
 
 A tap, or Confirm, asks the host again. If the host does not answer, what is shown stays and the corner says `No host`. A picture has no corner, so the bar is drawn over its top until the host answers.
+
+### The deck
+
+A deck is up to eight more pages behind the host's screen, by [its contract](../../specs/005-frame-deck/contracts/deck.md). The band counts them: `FOCUS 1/4` is the host's screen, and `CI 2/4` the first page of the deck.
+
+| To | Keys | Touch |
+|---|---|---|
+| Show the next page | Next | Swipe up |
+| Show the page before | Previous | Swipe down |
+| Go back to the first page and ask the host | Confirm | Tap |
+
+After the last page comes the first. A swipe right is the firmware's Back, and leaves the app.
+
+- The app asks for the deck each time the host has answered it with a screen, and keeps it on the card. Turning a page sends nothing, so it works with the host away. A deck that does not arrive whole leaves the one from before.
+- The corner says when a page was last set, such as `as of Dec 21, 13:42`, or `No host, Dec 21, 13:42` while the host is away. The first page's date is kept on the card with it.
+- While a question has live buttons, keys and swipes stay with it, no page turns, and no deck is asked for.
+- A button on a page of the deck takes no tap, even if the page's tag verifies. A page the app cannot read is passed over.
 
 ### Buttons
 
@@ -149,7 +167,13 @@ dsn test
 
 `dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). See [Tools](#tools). `dsn check` reads the image already built, so run `dsn build` first.
 
-The pages under `tests/fixtures/net/` were served by a real host. A reader with the test secret in `tests/fixtures/storage/*/app/dock` verifies them, so a page changed by hand needs its tag again: HMAC-SHA256 of every byte before the `tag` line, keyed with the secret's 64 characters as text.
+The pages under `tests/fixtures/net/` were served by a real host, except the ones [`tests/fixtures/deck.py`](tests/fixtures/deck.py) writes: the deck's, by its contract, and the one of 1,024 bytes. It needs no host, and writes the same bytes each time:
+
+```bash
+python tests/fixtures/deck.py tests/fixtures
+```
+
+A reader with the test secret in `tests/fixtures/storage/*/app/dock` verifies them, so a page changed by hand needs its tag again: HMAC-SHA256 of every byte before the `tag` line, keyed with the secret's 64 characters as text.
 
 ```bash
 head -c -69 screen | openssl dgst -sha256 -hmac <the 64 characters>
@@ -164,7 +188,7 @@ cargo build -p inkslate-cli                       # from the repository root
 python apps/dock/tests/fixtures/make.py target/debug/inkslate <a new folder> apps/dock/tests/fixtures
 ```
 
-The pages carry the time they were served, so `dsn test` then fails on the walks that show them. Open each new reference screen before `dsn test --update` keeps it.
+Then run `deck.py`, which puts the approval on some of its cards. The pages carry the time they were served, so `dsn test` then fails on the walks that show them. Open each new reference screen before `dsn test --update` keeps it.
 
 ## Build and install
 

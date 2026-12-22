@@ -33,8 +33,8 @@ panic = "abort"
 # The memory the app may use, in bytes: `dsn check` fails when one of them
 # grows past its number plus the slack. `dsn report --update-budget` writes it.
 [package.metadata.dessen.budget]
-asks = 57472
-code = 47528
-heap_peak = 4488
-stack_peak = 1764
+asks = 59216
+code = 49212
+heap_peak = 4520
+stack_peak = 1876
 slack = 256

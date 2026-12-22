@@ -12,10 +12,12 @@ use crate::page::Trust;
 impl Dock {
     /// What the band's corner says, and whether it stands out as a warning.
     fn corner(&self) -> (String, bool) {
-        let on_page = matches!(self.shown, Shown::Page);
+        let turned = self.turned.as_ref().map(|(_, page)| page);
+        let on_page = turned.is_some() || matches!(self.shown, Shown::Page);
+        let page = turned.unwrap_or(&self.page);
         let warned = if self.unsent {
             Some("Not sent")
-        } else if self.page.trust == Trust::Failed {
+        } else if page.trust == Trust::Failed {
             Some("Not verified")
         } else {
             None
@@ -27,20 +29,20 @@ impl Dock {
             _ => {}
         }
         // The band is over a picture only to say this.
-        if matches!(self.shown, Shown::Picture) {
+        if !on_page && matches!(self.shown, Shown::Picture) {
             return ("No host".into(), true);
         }
-        let (lead, timed) = match (on_page, self.away, self.page.time.is_empty()) {
+        let (lead, timed) = match (on_page, self.away, page.time.is_empty()) {
             (false, ..) | (_, false, true) => ("", false),
             (_, true, true) => ("Kept screen", false),
             // With more words before it, a date is cut on a 480 px panel.
-            (_, true, false) if self.page.dated() => ("No host, ", true),
+            (_, true, false) if page.dated() => ("No host, ", true),
             (_, true, false) => ("No host, as of ", true),
             (_, false, false) => ("as of ", true),
         };
         let mut words = String::from(lead);
         if timed {
-            words.push_str(&self.page.time);
+            words.push_str(&page.time);
         }
         (words, on_page && self.away)
     }

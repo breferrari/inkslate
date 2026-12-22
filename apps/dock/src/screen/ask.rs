@@ -13,14 +13,26 @@ use crate::host::{self, Answer};
 use crate::page::{Page, Trust};
 
 impl Dock {
-    /// Makes the request that is due, and shows what the host answers.
+    /// Makes the request that is due, and shows what the host answers, over
+    /// any page of the deck. The deck is asked for after an answer to a
+    /// request for the screen, and not while a button is live.
     pub(super) fn fetch(&mut self) {
-        let served = match self.request.take() {
+        self.turned = None;
+        let pressed = match self.request.take() {
             Some(Request::Press(place)) => self.send(place),
-            _ => self.ask(),
+            _ => None,
         };
+        let asks = !self.unsent && pressed.as_ref().is_none_or(String::is_empty);
+        let served = if asks { self.ask() } else { pressed };
         if let Some(text) = served {
             self.take(text);
+        }
+        if let Some(settings) = &self.settings
+            && asks
+            && !self.away
+            && !self.pressable()
+        {
+            settings.deck();
         }
     }
 
@@ -92,7 +104,7 @@ impl Dock {
     }
 
     /// Sends the press of the button at `place`, and gives the page the host
-    /// answers with.
+    /// answers with: an empty one when it has none to show.
     #[inline(never)]
     fn send(&mut self, place: u8) -> Option<String> {
         let sent = match (&self.settings, describe::press(&self.page.text, place)) {
@@ -103,9 +115,6 @@ impl Dock {
         };
         self.unsent = sent.is_none();
         self.away &= self.unsent;
-        match sent {
-            Some(text) if text.is_empty() => self.ask(),
-            sent => sent,
-        }
+        sent
     }
 }

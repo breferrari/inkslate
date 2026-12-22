@@ -58,5 +58,48 @@ walk approval-left sizes=480x800 fs=fixtures/storage/left expect="Kept screen" :
 
 # The deck. The host's screen is its first page, and says so in the band.
 walk deck sizes=480x800 fs=fixtures/storage/deck net=fixtures/net expect="FOCUS 1/4" :
-# Its date is kept with it, so with no host it says how old it is.
+walk deck-next sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="AGENT FEED 2/4" : n
+walk deck-third sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="COMMAND 3/4" : n n
+walk deck-last sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="PLAYING 4/4" : p
+walk deck-around sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="FOCUS 1/4" : n n n n
+walk deck-back sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="FOCUS 1/4" : p p p p
+# With touch alone: up is the next page, and down the one before.
+walk deck-up sizes=480x800 board=touch fs=fixtures/storage/deck net=fixtures/net expect="COMMAND 3/4" : ^ ^
+walk deck-down sizes=480x800 board=touch fs=fixtures/storage/deck net=fixtures/net expect="PLAYING 4/4" : v
+walk deck-up-down sizes=480x800 board=touch fs=fixtures/storage/deck net=fixtures/net expect="AGENT FEED 2/4" : ^ ^ v
+# A swipe right belongs to the firmware: it turns nothing.
+walk deck-right sizes=480x800 board=touch fs=fixtures/storage/deck net=fixtures/net expect="COMMAND 3/4" : ^ ^ >
+# A tap and Confirm go back to the first page and ask the host.
+walk deck-tap sizes=480x800 board=touch fs=fixtures/storage/deck net=fixtures/net expect="FOCUS 1/4" : ^ ^ t240,700
+walk deck-confirm sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="FOCUS 1/4" : n n c
+walk deck-leave sizes=480x800 board=buttons fs=fixtures/storage/deck net=fixtures/net expect="COMMAND 3/4" : n n b
+# With no host, every page is there and says how old it is.
 walk deck-away sizes=480x800 fs=fixtures/storage/deck-away expect="No host, Dec 22, 13:42" :
+walk deck-away-next sizes=480x800 fs=fixtures/storage/deck-away expect="No host, Dec 28, 20:48" : n
+walk deck-away-third sizes=480x800 fs=fixtures/storage/deck-away expect="No host, Dec 20, 09:05" : n n
+walk deck-away-last sizes=480x800 fs=fixtures/storage/deck-away expect="No host, Dec 19, 20:48" : p
+walk deck-away-wide sizes=800x480 fs=fixtures/storage/deck-away expect="No host, Dec 28, 20:48" : n
+# An approval left on the card from an earlier run has dead buttons, so the deck turns.
+walk deck-left sizes=480x800 fs=fixtures/storage/left expect="AGENT FEED 2/4" : n
+# The deck from before stays when a new one cannot be fetched, and goes when it was cleared.
+walk deck-failed sizes=480x800 fs=fixtures/storage/deck-failed net=fixtures/net expect="The deck from before" : n
+walk deck-cleared sizes=480x800 fs=fixtures/storage/deck-cleared net=fixtures/net expect="FOCUS" : n
+# A question's live buttons keep the keys and the swipes.
+walk deck-question sizes=480x800 board=buttons fs=fixtures/storage/deck-question net=fixtures/net expect="Tap again" : n n n c
+walk deck-question-swipe sizes=480x800 board=touch fs=fixtures/storage/deck-question net=fixtures/net expect="Reject" : ^ v
+walk deck-question-armed sizes=480x800 board=touch fs=fixtures/storage/deck-question net=fixtures/net expect="Approve" : @Approve ^
+# Once it is answered the deck turns: the one from before, as none was asked for beside the question.
+walk deck-answered sizes=480x800 board=buttons fs=fixtures/storage/deck-question net=fixtures/net expect="The deck from before" : n c c n
+# The first page is a picture.
+walk deck-picture sizes=480x800 fs=fixtures/storage/deck-picture net=fixtures/net expect="AGENT FEED 2/4" : n
+walk deck-picture-again sizes=480x800 fs=fixtures/storage/deck-picture net=fixtures/net : n p
+# Pages that do not read are passed over, both ways.
+walk deck-damaged sizes=480x800 fs=fixtures/storage/deck-damaged net=fixtures/net expect="PLAYING 5/5" : n
+walk deck-damaged-back sizes=480x800 fs=fixtures/storage/deck-damaged net=fixtures/net expect="FOCUS 1/4" : p p
+# A page that fails its check says so. An approval in the deck has a tag that verifies, and dead buttons.
+walk deck-forged sizes=480x800 fs=fixtures/storage/deck-forged net=fixtures/net expect="Not verified" : n
+walk deck-approval sizes=480x800 fs=fixtures/storage/deck-forged net=fixtures/net expect="Approve" : n n
+walk deck-approval-tap sizes=480x800 board=touch fs=fixtures/storage/deck-forged net=fixtures/net expect="FOCUS 1/4" : ^ ^ @Approve
+walk deck-approval-key sizes=480x800 board=buttons fs=fixtures/storage/deck-forged net=fixtures/net expect="FOCUS 1/4" : n n c
+# The longest page in both places, asked for again: the heap's peak with a deck.
+walk deck-full sizes=480x800 fs=fixtures/storage/full net=fixtures/net expect="AGENT FEED 2/4" : n c n

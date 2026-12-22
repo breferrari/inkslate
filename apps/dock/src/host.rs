@@ -15,6 +15,8 @@ use crate::page::Trust;
 
 /// The longest description read, in bytes: the contract's limit.
 const LONGEST: usize = 1024;
+/// The most pages a deck holds, after the host's screen.
+pub const DECK: u8 = 8;
 /// Room for the request's own text before the answer.
 const REQUEST: usize = 512;
 /// The length of a page's last line: `tag`, 64 hex digits, and the line end.
@@ -178,7 +180,21 @@ impl Settings {
     ///
     /// As [`Request::save_to`] gives them.
     pub fn frame(&self, path: &[u8]) -> Result<(), Error> {
-        let address = self.address(b"/frame.bmp");
+        self.save(b"/frame.bmp", path)
+    }
+
+    /// Saves the host's deck for this reader to the card. Unless it comes
+    /// whole, the one from before stays.
+    #[inline(never)]
+    pub fn deck(&self) {
+        if let Ok(path) = deck_path() {
+            let _ = self.save(b"/screen?deck", &path);
+        }
+    }
+
+    #[inline(never)]
+    fn save(&self, what: &[u8], path: &[u8]) -> Result<(), Error> {
+        let address = self.address(what);
         Request::get(&address)
             .header("Authorization", &self.bearer)
             .save_to(path)
@@ -223,10 +239,38 @@ pub fn one_bit(path: &[u8]) -> bool {
 /// The description kept on the card from the last time it was read.
 #[inline(never)]
 pub fn kept() -> Option<String> {
-    let path = files::cache("screen").ok()?;
+    read_page(&files::cache("screen").ok()?, 0)
+}
+
+fn deck_path() -> Result<files::Path, Error> {
+    files::cache("deck")
+}
+
+/// Whether the deck on the card has a page: each takes [`LONGEST`] bytes.
+#[inline(never)]
+pub fn has_deck() -> bool {
+    let end = LONGEST as u32 - 1;
+    deck_path().is_ok_and(|path| system::dsn_fs_read_at(&path, end, &mut [0]) == 1)
+}
+
+/// The page of the deck on the card at `place`, counted from 1, as the host
+/// served it.
+#[inline(never)]
+pub fn deck_page(place: u8) -> Option<String> {
+    let at = u32::from(place.checked_sub(1)?) * LONGEST as u32;
+    read_page(&deck_path().ok()?, at)
+}
+
+/// The page `at` bytes into the file at `path`, without the line ends that
+/// fill it.
+#[inline(never)]
+fn read_page(path: &[u8], at: u32) -> Option<String> {
     let mut text = vec![0u8; LONGEST];
-    let length = usize::try_from(system::dsn_fs_read(&path, &mut text)).ok()?;
+    let length = usize::try_from(system::dsn_fs_read_at(path, at, &mut text)).ok()?;
     text.truncate(length);
+    while text.ends_with(b"\n\n") {
+        text.pop();
+    }
     String::from_utf8(text).ok().filter(|text| !text.is_empty())
 }
 

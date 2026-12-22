@@ -11,7 +11,7 @@ use xpui::{Canvas, Key, Pen, Point, Rect, Renderer, SwipeDir, VStack};
 use xpui_dessen::{Error, files, library};
 
 use crate::describe::{self, Buttons};
-use crate::host::Settings;
+use crate::host::{self, Settings};
 use crate::page::{Page, Trust};
 use problem::Problem;
 
@@ -27,7 +27,14 @@ pub enum Msg {
     Settle,
     /// Let go of the button that waits for its second tap.
     Disarm,
+    /// Show the page this many places on.
+    Turn(u8),
 }
+
+/// A step to the next page, and one to the page before. The host's screen and
+/// the deck's pages are a ring.
+const NEXT: u8 = 1;
+const BEFORE: u8 = host::DECK;
 
 /// The band's name when the host gave none.
 const APP: &str = "INKSLATE";
@@ -68,6 +75,9 @@ pub struct Dock {
     /// The page last read. It is kept while something else is shown.
     page: Page,
     shown: Shown,
+    /// The page of the deck on the panel over what is shown, and its place,
+    /// counted from 1.
+    turned: Option<(u8, Page)>,
     request: Option<Request>,
     /// The button that waits for its second tap.
     armed: Option<u8>,
@@ -84,6 +94,7 @@ impl Default for Dock {
             settings: Settings::load(),
             page: Page::kept(),
             shown: Shown::Page,
+            turned: None,
             request: Some(Request::Screen),
             armed: None,
             away: false,
@@ -100,6 +111,34 @@ impl Dock {
             && self.page.trust == Trust::Verified
             && describe::press(&self.page.text, 0).is_some()
     }
+
+    /// What a key or a swipe asks for that turns the page `by` places, or
+    /// that turns none. Live buttons keep the page.
+    fn turn_or_disarm(&self, by: Option<u8>) -> Option<Msg> {
+        if self.pressable() {
+            return self.armed.map(|_| Msg::Disarm);
+        }
+        by.filter(|_| host::has_deck()).map(Msg::Turn)
+    }
+
+    /// Shows the next page that reads, in steps of `by` places round the ring.
+    #[inline(never)]
+    fn turn(&mut self, by: u8) {
+        let mut place = self.turned.take().map_or(0, |(place, _)| place);
+        loop {
+            place = (place + by) % (host::DECK + 1);
+            if place == 0 {
+                return;
+            }
+            let page = host::deck_page(place)
+                .map(|text| Page::open(text, self.settings.as_ref()))
+                .filter(Page::reads);
+            if let Some(page) = page {
+                self.turned = Some((place, page));
+                return;
+            }
+        }
+    }
 }
 
 /// Where the host's picture is kept on the card.
@@ -112,6 +151,9 @@ impl Screen for Dock {
 
     fn body(&self) -> impl View<Msg> {
         let (name, views) = match self.shown {
+            _ if let Some((_, page)) = &self.turned => {
+                describe::read(&page.text, Buttons::default()).unwrap_or((APP, vec![]))
+            }
             Shown::Picture => {
                 // In the middle of the panel, so the band covers the top of
                 // the picture and does not move it.
@@ -163,12 +205,19 @@ impl Screen for Dock {
         match key {
             Key::Confirm => (!self.pressable()).then_some(Msg::Refresh),
             Key::Back => None,
-            _ => self.armed.map(|_| Msg::Disarm),
+            Key::Down | Key::Right => self.turn_or_disarm(Some(NEXT)),
+            Key::Up | Key::Left => self.turn_or_disarm(Some(BEFORE)),
+            _ => self.turn_or_disarm(None),
         }
     }
 
-    fn on_swipe(&self, _direction: SwipeDir) -> Option<Msg> {
-        self.armed.map(|_| Msg::Disarm)
+    fn on_swipe(&self, direction: SwipeDir) -> Option<Msg> {
+        self.turn_or_disarm(match direction {
+            SwipeDir::Up | SwipeDir::Left => Some(NEXT),
+            SwipeDir::Down => Some(BEFORE),
+            // The firmware takes a swipe right as Back.
+            _ => None,
+        })
     }
 
     fn on_background_tap(&self, _point: Point) -> Option<Msg> {
@@ -184,10 +233,14 @@ impl Screen for Dock {
         };
         match message {
             // A press that is about to go out is not dropped for a refresh.
-            Msg::Refresh => self.request = self.request.or(Some(Request::Screen)),
+            Msg::Refresh => {
+                self.turned = None;
+                self.request = self.request.or(Some(Request::Screen));
+            }
             Msg::Act(place) if armed == Some(place) => self.request = Some(Request::Press(place)),
             Msg::Act(place) => self.armed = Some(place),
             Msg::Disarm | Msg::Settle => {}
+            Msg::Turn(by) => self.turn(by),
             Msg::Fetch => self.fetch(),
         }
     }
