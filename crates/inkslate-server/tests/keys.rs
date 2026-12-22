@@ -24,6 +24,7 @@ const LIMITS: RunLimits = RunLimits {
 };
 
 /// A command for the shell of the platform the test runs on.
+/// In `cmd`, `echo on` prints nothing, and `echo(on` prints the word.
 fn shell(unix: &str, windows: &str) -> Vec<String> {
     let words = if cfg!(windows) {
         ["cmd", "/C", windows]
@@ -120,7 +121,7 @@ fn missing_command() -> Vec<String> {
 }
 
 fn slow_lamp(host: &Host) -> Vec<String> {
-    host.counted("sleep 1; echo on", "ping -n 2 127.0.0.1 >nul& echo on")
+    host.counted("sleep 1; echo on", "ping -n 2 127.0.0.1 >nul& echo(on")
 }
 
 fn quick_answer() -> RunLimits {
@@ -132,7 +133,7 @@ fn quick_answer() -> RunLimits {
 
 #[tokio::test]
 async fn press_runs_once() {
-    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo(on"));
     let (page, count) = host.mark().await;
     let press = host.press(&page, "lamp", count + 1);
     let answer = host.send(press.clone()).await;
@@ -178,7 +179,7 @@ async fn counter_stored_before_start() {
 
 #[tokio::test]
 async fn bad_presses_run_nothing() {
-    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo(on"));
     let (page, count) = host.mark().await;
     let good = host.press(&page, "lamp", count + 1);
     for (body, status) in [
@@ -277,11 +278,11 @@ async fn failures_say_so() {
         ..LIMITS
     };
     for command in [
-        shell("echo on; exit 3", "echo on& exit 3"),
+        shell("echo on; exit 3", "echo(on& exit 3"),
         missing_command(),
         shell(
             "while :; do echo on; done",
-            "for /L %i in (0,0,1) do @echo on",
+            "for /L %i in (0,0,1) do @echo(on",
         ),
     ] {
         let host = Host::with_lamp(limits, |_| command);
@@ -358,7 +359,7 @@ async fn restart_runs_nothing_again() {
 
 #[tokio::test]
 async fn damaged_states_run_nothing() {
-    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo(on"));
     let (page, count) = host.mark().await;
     fs::write(host.data.root().join("action-states.json"), "{").unwrap();
     let press = host.press(&page, "lamp", count + 1);
@@ -373,7 +374,7 @@ async fn damaged_states_run_nothing() {
 
 #[tokio::test]
 async fn held_press_expires() {
-    let mut host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let mut host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo(on"));
     let (first, _) = host.mark().await;
     let held = host.press(&first, "lamp", 1);
     let at = |host: &mut Host, clock| {
@@ -400,7 +401,7 @@ async fn held_press_expires() {
 
 #[tokio::test]
 async fn page_before_still_counts() {
-    let mut host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let mut host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo(on"));
     let (page, _) = host.mark().await;
     let press = host.press(&page, "lamp", 1);
     host.base.dock = Arc::new(host.open(LIMITS).with_clock(|| noon() + 599));
@@ -410,7 +411,7 @@ async fn page_before_still_counts() {
 
 #[test]
 fn removal_beats_a_waiting_press() {
-    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo on"));
+    let host = Host::with_lamp(LIMITS, |host| host.counted("echo on", "echo(on"));
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let (page, _) = runtime.block_on(host.mark());
     let body = host.press(&page, "lamp", 1);

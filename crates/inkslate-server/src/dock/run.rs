@@ -210,6 +210,7 @@ mod tests {
     const LONG: Duration = Duration::from_secs(20);
 
     /// A command for the shell of the platform the test runs on.
+    /// In `cmd`, `echo on` prints nothing, and `echo(on` prints the word.
     fn shell(unix: &str, windows: &str) -> ActionCommand {
         let words = if cfg!(windows) {
             ["cmd", "/C", windows]
@@ -243,10 +244,10 @@ mod tests {
 
     #[test]
     fn endings_told_apart() {
-        assert_eq!(execute(&shell("echo on", "echo on"), LONG), well("ON"));
+        assert_eq!(execute(&shell("echo on", "echo(on"), LONG), well("ON"));
         let silent = shell("exit 0", "exit 0");
         assert_eq!(execute(&silent, LONG), Ending::Well(None));
-        let failed = shell("echo on; exit 3", "echo on& exit 3");
+        let failed = shell("echo on; exit 3", "echo(on& exit 3");
         assert_eq!(execute(&failed, LONG), Ending::Failed);
         let missing = ActionCommand::new(vec!["inkslate-no-such-program".into()]).unwrap();
         assert_eq!(
@@ -272,7 +273,7 @@ mod tests {
         let line = "x".repeat(100);
         let command = shell(
             &format!("echo on; i=0; while [ $i -lt 5000 ]; do echo {line}; i=$((i+1)); done"),
-            &format!("echo on& for /L %i in (1,1,5000) do @echo {line}"),
+            &format!("echo(on& for /L %i in (1,1,5000) do @echo {line}"),
         );
         assert_eq!(execute(&command, LONG), well("ON"));
     }
@@ -281,7 +282,7 @@ mod tests {
     fn endless_output_stopped() {
         let command = shell(
             "while :; do echo on; done",
-            "for /L %i in (0,0,1) do @echo on",
+            "for /L %i in (0,0,1) do @echo(on",
         );
         let limit = Duration::from_millis(300);
         let started = Instant::now();
@@ -294,7 +295,7 @@ mod tests {
         // `execute` joins its reader, so its return shows that none is left.
         let command = shell(
             "sleep 15 & echo on",
-            "start /b ping -n 15 127.0.0.1 & echo on",
+            "start /b ping -n 15 127.0.0.1 & echo(on",
         );
         let started = Instant::now();
         let ending = execute(&command, LONG);
