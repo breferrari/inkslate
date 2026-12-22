@@ -20,7 +20,7 @@ mod sign;
 pub use dock::{
     ActionView, Deck, DeckPage, DeckRequest, Dock, EntryRequest, ImageRequest, MAX_DECK_PAGES,
     MAX_ENTRIES, MAX_KEYS, MIN_INTERVAL_SECONDS, Macropad, MacropadChange, Outcome, PageName,
-    Playlist, PlaylistRequest, Status, Tick,
+    Playlist, PlaylistRequest, RunLimits, Status, Tick,
 };
 pub use error::{Error, Result};
 pub use listen::{ServeConfig, serve};

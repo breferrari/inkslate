@@ -1,6 +1,9 @@
-use super::{Dock, Slot};
+use inkslate_core::{Action, ActionName, RunId};
+
+use super::run::{Run, log_press};
+use super::{Dock, Screen, Slot};
 use crate::sign::{self, TAG_DIGITS};
-use crate::{Result, clock};
+use crate::{Result, clock, log};
 
 /// The first line of a press: the format's name and version.
 const PRESS_VERSION: &str = "press 1";
@@ -18,6 +21,22 @@ pub(crate) enum Pressed {
     Stale(Option<String>),
     /// The press was taken. The page as it now is, when there is one.
     Accepted(Option<String>),
+}
+
+/// What a press led to by the time the slot is let go.
+enum Taken {
+    /// The answer.
+    Answered(Pressed),
+    /// The press of a key is recorded. Its command, if it has one, is not
+    /// started yet.
+    Key(Option<Run>),
+}
+
+/// What the actions' states say of a press of a key.
+enum Turn {
+    Recorded,
+    Started(RunId),
+    Running,
 }
 
 /// A press as the reader sent it.
@@ -60,38 +79,122 @@ impl<'a> Press<'a> {
 impl Dock {
     /// Takes a press from the reader named `device_id`, if `token` is its
     /// pull token and the press is signed with its action secret.
+    ///
+    /// A key's command starts after the slot is let go, and the answer waits
+    /// for it a while.
     pub(crate) fn press(&self, device_id: &str, token: &str, body: &[u8]) -> Result<Pressed> {
+        match self.take_press(device_id, token, body)? {
+            Taken::Answered(answer) => return Ok(answer),
+            Taken::Key(None) => {}
+            Taken::Key(Some(run)) => {
+                let _ = run.start().recv_timeout(self.limits.answer);
+            }
+        }
         let devices = self.devices()?;
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(Pressed::Denied);
+        };
+        let screen = self.settled_screen(device)?;
+        Ok(Pressed::Accepted(screen.map(|Screen { text, time }| {
+            sign::served(device, &text, &time)
+        })))
+    }
+
+    /// Checks a press and records it, with the slot held.
+    fn take_press(&self, device_id: &str, token: &str, body: &[u8]) -> Result<Taken> {
+        let devices = self.devices()?;
+        let Some(device) = devices.authenticate(device_id, token) else {
+            return Ok(Taken::Answered(Pressed::Denied));
         };
         let lock = self.data.lock_slot(&device.id)?;
         // The token and the secret may have been replaced during the wait.
         let devices = self.devices()?;
         let Some(device) = devices.authenticate(device_id, token) else {
-            return Ok(Pressed::Denied);
+            return Ok(Taken::Answered(Pressed::Denied));
         };
         let slot = Slot {
             device: device.clone(),
             _lock: lock,
         };
         let Some(secret) = &device.action_secret else {
-            return Ok(Pressed::Denied);
+            return Ok(Taken::Answered(Pressed::Denied));
         };
         let Some(press) = Press::read(body) else {
-            return Ok(Pressed::Refused);
+            return Ok(Taken::Answered(Pressed::Refused));
         };
         if !sign::verifies(secret, press.signed, press.mac) {
-            return Ok(Pressed::Refused);
+            return Ok(Taken::Answered(Pressed::Refused));
         }
         let now = clock::unix_now();
         let fresh = press.count > self.settle_count(&slot)?;
-        match self.pending(&device.id, now)? {
-            Some(held) if fresh && held.approval.id() == press.page => {
-                self.decide(&slot, held, &press, now)
+        if let Some(held) = self.pending(&device.id, now)? {
+            if fresh && held.approval.id() == press.page {
+                return self.decide(&slot, held, &press, now).map(Taken::Answered);
             }
-            _ => Ok(Pressed::Stale(self.screen_now(device)?)),
+        } else if let Some(pad) = self.pad(device)?
+            && fresh
+            && pad.page == press.page
+        {
+            let key = |action: &Action| action.name.as_str() == press.action;
+            return match pad.actions.into_iter().find(key) {
+                Some(action) => self.take_key(&slot, action, press.count, now),
+                None => Ok(Taken::Answered(Pressed::Refused)),
+            };
         }
+        Ok(Taken::Answered(Pressed::Stale(self.screen_now(device)?)))
+    }
+
+    /// Records the press of a key. The counter is stored before the run is,
+    /// and the run before anything starts, so a failure in between starts
+    /// nothing. A press during a run uses its counter up too: it must not
+    /// start one when it is sent again later.
+    fn take_key(&self, slot: &Slot, action: Action, count: u64, now: u64) -> Result<Taken> {
+        let device = &slot.device;
+        let Action { name, command, .. } = action;
+        let turn = self.data.change_action_states(|states| -> Result<Turn> {
+            self.keep_count(slot, count)?;
+            if states.is_running(&name) {
+                return Ok(Turn::Running);
+            }
+            if command.is_none() {
+                states.press(&name, now);
+                return Ok(Turn::Recorded);
+            }
+            Ok(Turn::Started(states.start(&name, now)?))
+        })?;
+        Ok(match (turn, command) {
+            (Turn::Started(id), Some(command)) => Taken::Key(Some(Run {
+                data: self.data.clone(),
+                device: device.id.clone(),
+                action: name,
+                id,
+                command,
+                limit: self.limits.run,
+            })),
+            (Turn::Running, _) => {
+                log_press(&device.id, &name, "refused, it is running");
+                Taken::Answered(Pressed::Stale(self.screen_now(device)?))
+            }
+            _ => {
+                log_press(&device.id, &name, "recorded, it has no command");
+                Taken::Key(None)
+            }
+        })
+    }
+
+    /// Marks every command that was running when the last host stopped as
+    /// one whose end is not known, and names their actions. None is started
+    /// again. For the start of a host, before it takes a press.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::Core`] when the record cannot be read or written.
+    pub fn abandon_runs(&self) -> Result<Vec<ActionName>> {
+        if let Some(damage) = self.data.mend_action_states()? {
+            log::error(damage);
+        }
+        self.data
+            .change_action_states(|states| Ok(states.abandon()))
     }
 }
 

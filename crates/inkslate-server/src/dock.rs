@@ -5,6 +5,7 @@ mod image;
 mod macropad;
 mod playlist;
 mod press;
+mod run;
 mod status;
 
 use inkslate_core::{
@@ -28,6 +29,7 @@ pub use playlist::{
     EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
 };
 pub(crate) use press::Pressed;
+pub use run::RunLimits;
 pub use status::Status;
 
 const CHART: &str = "chart";
@@ -43,6 +45,7 @@ pub struct Dock {
     data: DataDir,
     profiles: ProfileRegistry,
     renderer: Renderer,
+    limits: RunLimits,
 }
 
 /// A reader whose slot is held: what every change to its files takes, so none
@@ -101,7 +104,14 @@ impl Dock {
             data,
             profiles: ProfileRegistry::builtin()?,
             renderer: Renderer::new()?,
+            limits: RunLimits::default(),
         })
+    }
+
+    /// The dock with other limits on the commands that presses run.
+    #[must_use]
+    pub fn with_limits(self, limits: RunLimits) -> Self {
+        Self { limits, ..self }
     }
 
     /// The registered readers, read from the devices file.

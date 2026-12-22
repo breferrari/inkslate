@@ -49,6 +49,18 @@ pub fn serve(dock: Arc<Dock>, config: ServeConfig) -> Result<()> {
             Some(mcp) => Some(bind(mcp.port).await?),
             None => None,
         };
+        // Not before the ports are taken: they tell a second host from the
+        // first, whose commands still run.
+        match dock.abandon_runs() {
+            Ok(names) => {
+                for name in names {
+                    log::line(format_args!(
+                        "press  {name}: the last host stopped during it"
+                    ));
+                }
+            }
+            Err(e) => log::error(e),
+        }
         let (stop, stopped) = watch::channel(false);
         tokio::spawn(async move {
             let _ = tokio::signal::ctrl_c().await;
