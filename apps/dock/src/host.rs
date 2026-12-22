@@ -66,9 +66,13 @@ impl Settings {
     }
 
     /// Sends a request for `path`, a POST when it has a body, and gives the
-    /// status and the body of the answer.
+    /// status and the body of the answer. Connecting is also what puts a
+    /// frame that is still owed on the panel: the request itself does not.
     #[inline(never)]
     fn send(&self, path: &[u8], body: &[u8]) -> Result<(u16, Vec<u8>), Error> {
+        if system::dsn_wifi_connect() < 0 {
+            return Err(Error::Unavailable);
+        }
         let address = self.address(path);
         let request = if body.is_empty() {
             Request::get(&address)
@@ -90,9 +94,6 @@ impl Settings {
     /// [`Error::Unavailable`] when it does not answer or answers anything
     /// but a description or "none".
     pub fn screen(&self) -> Result<Answer, Error> {
-        if system::dsn_wifi_connect() < 0 {
-            return Err(Error::Unavailable);
-        }
         let (status, body) = self.send(b"/screen", &[])?;
         match status {
             200 => String::from_utf8(body)
