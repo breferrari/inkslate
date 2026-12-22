@@ -279,15 +279,17 @@ fn children<'a>(
             }
             "digits" => {
                 let (hours, minutes) = pair(said).ok_or(refused)?;
-                let tens = (hours >= 10).then(|| digit(hours / 10));
-                HStack::new(10)
-                    .extend(tens.into_iter().chain([
-                        digit(hours % 10),
-                        squares(2, 2, DOT, DIGIT * 2 / 3 - DOT / 2, true),
-                        digit(minutes / 10 % 10),
-                        digit(minutes % 10),
-                    ]))
-                    .boxed()
+                let mut row = HStack::new(10);
+                if hours >= 10 {
+                    row = row.push(digit(hours / 10));
+                }
+                row.extend(vec![
+                    digit(hours % 10),
+                    squares(2, 2, DOT, DIGIT * 2 / 3 - DOT / 2, true),
+                    digit(minutes / 10 % 10),
+                    digit(minutes % 10),
+                ])
+                .boxed()
             }
             "squares" => match pair(said) {
                 Some((done, total)) if total <= MAX_SQUARES => squares(
