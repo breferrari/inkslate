@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-22  
-**Status**: Draft. The owner asked for it on 2026-12-22 and has not yet answered [the questions](#questions-for-the-owner). Not built. A throwaway build was measured and run in the emulator; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
+**Status**: Approved by the owner on 2026-12-22, with the two answers under [What the owner decided](#what-the-owner-decided). Not built. A throwaway build was measured and run in the emulator; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
 **Input**: The [Now Playing design](../../docs/ui-ux-mockup.md#now-playing): a cover, and `Prev`, `Pause` or `Play`, and `Next`.
 
 ## Why this spec?
@@ -110,10 +110,12 @@ Not run: the X3, the Picco, a failed download, and landscape.
 - **The page's tag does not cover the picture.** It comes over the same HTTPS address as the frame, which has no tag either. Someone who could change it could show a wrong cover, and nothing more.
 - **Little memory is left**, about 220 bytes. The next feature of the app has to make room first.
 
-## Questions for the owner
+## What the owner decided
 
-1. **Do keys come with each payload?** Recommended: yes. A script that sends the track sends the names too, and there is nothing else to set or to clear. The other way is a setting for each reader, which survives a script that forgets them.
-2. **Is one fixed label, `Play/Pause`, enough?** Recommended: yes. In the design the key changes between `Pause` and `Play`. That would let a payload rename a key, which spec 006 forbids for safety.
+On 2026-12-22, on the two questions this spec first asked:
+
+1. **The keys come with each payload.** A script that sends the track sends the names too, and there is nothing else to set or to clear.
+2. **The middle key has one fixed label, `Play/Pause`.** In the design it changes between `Pause` and `Play`. That would let a payload rename a key, which spec 006 forbids for safety.
 
 ## Constitution alignment
 
