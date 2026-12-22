@@ -125,6 +125,12 @@ fn pair(said: &str) -> Option<(u32, u32)> {
     Some((number(first)?, number(second)?))
 }
 
+/// `view` as the one type this app outlines and fills. The toolkit's code for an outline
+/// or a fill is copied for every type of view it goes on.
+fn same_type<'a>(view: impl View<Msg> + 'a) -> impl View<Msg> + 'a {
+    view.padding(0)
+}
+
 /// Small bold words in paper on an ink plate of this shape.
 pub fn plate(words: &str, pad: (i32, i32), shape: Shape) -> AnyView<'_, Msg> {
     Text::new(words)
@@ -193,8 +199,7 @@ fn button<'a>(said: &'a str, place: u8, buttons: &Buttons) -> AnyView<'a, Msg> {
     };
     let text = Text::new(label).foreground(ink);
     let text = if buttons.live { text.bold() } else { text };
-    let capsule = text
-        .frame(NATURAL.height(BUTTON).max_width(INFINITY))
+    let capsule = same_type(text.frame(NATURAL.height(BUTTON).max_width(INFINITY)))
         .background(Shape::Capsule, paint);
     if !buttons.live {
         return capsule.boxed();
@@ -260,7 +265,9 @@ fn children<'a>(
                     .extend(children(lines, depth + 1, buttons)?)
                     .padding(12)
                     .boxed();
-                VStack::new(0).extend(vec![label, inside]).border(3).boxed()
+                same_type(VStack::new(0).extend(vec![label, inside]))
+                    .border(3)
+                    .boxed()
             }
             "text" => {
                 let (style, words) = word(said);
