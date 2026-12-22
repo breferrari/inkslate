@@ -6,8 +6,9 @@ The reader side of [inkslate](../../README.md)'s live dock: a
 
 It is outside the host's Cargo workspace, because it builds for RV32IM with
 its own toolchain. The plans are in
-[`specs/002-live-dock/plan.md`](../../specs/002-live-dock/plan.md) and, for buttons,
-[`specs/004-agent-approvals/plan.md`](../../specs/004-agent-approvals/plan.md).
+[`specs/002-live-dock/plan.md`](../../specs/002-live-dock/plan.md), for buttons in
+[`specs/004-agent-approvals/plan.md`](../../specs/004-agent-approvals/plan.md), and for
+the macropad in [`specs/006-macropad/plan.md`](../../specs/006-macropad/plan.md).
 
 ## Settings
 
@@ -31,7 +32,7 @@ Without it the app works as before and no button takes a tap. `inkslate device a
 
 ## What it shows
 
-- The screen the host describes for the reader's current layout, at most 1,024 bytes of [description](../../specs/003-one-design/contracts/screen-description.md), in [version 3](../../specs/004-agent-approvals/contracts/actions.md).
+- The screen the host describes for the reader's current layout, at most 1,024 bytes of [description](../../specs/003-one-design/contracts/screen-description.md), in [version 3](../../specs/004-agent-approvals/contracts/actions.md), or [version 4](../../specs/006-macropad/contracts/macropad.md) for a [macropad](#the-macropad).
 - An approval an agent asked for, while one is pending, with `Reject` and `Approve`.
 - When the host has a picture instead, the frame, if it is 1-bit (`--mode mono1`). A picture in grays is not drawn; the sleep screen still shows it.
 - The last screen it read, at once on start, before it asks the host.
@@ -55,6 +56,22 @@ After the last page comes the first. A swipe right is the firmware's Back, and l
 - The corner says when a page was last set, such as `as of Dec 21, 13:42`, or `No host, Dec 21, 13:42` while the host is away. The first page's date is kept on the card with it.
 - While a question has live buttons, keys and swipes stay with it, no page turns, and no deck is asked for.
 - A button on a page of the deck takes no tap, even if the page's tag verifies. A page the app cannot read is passed over.
+
+### The macropad
+
+A macropad is one to six keys in place of the layout, by [its contract](../../specs/006-macropad/contracts/macropad.md). A key shows its label and its last state, and is solid while that state is `ON`. A press is signed as a [button's](#buttons) is.
+
+| To | Keys | Touch |
+|---|---|---|
+| Move between keys | Left, Right | |
+| Press a key | Confirm | Tap |
+| Turn the deck's pages | Up, Down | Swipe up or down |
+| Ask the host | Up or Down, without a deck | Tap beside the keys |
+
+- A key takes one tap or two, as the operator chose for its action. One that takes two reads `Tap again` after the first.
+- While a press is out, its key and the corner read `Sending...`. The corner says `No answer` when none came: the command may have run.
+- For three seconds after a press ends, every key takes two taps. The firmware keeps a tap made while the press was out and gives it to the next page, where it would press again. It is counted by the reader's clock, so on a reader whose clock does not run it holds until the app is opened again.
+- On a page that does not verify, that came from the card, or that is in the deck, the keys take no tap, and are drawn as dead buttons are.
 
 ### Buttons
 
@@ -167,7 +184,7 @@ dsn test
 
 `dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). See [Tools](#tools). `dsn check` reads the image already built, so run `dsn build` first.
 
-The pages under `tests/fixtures/net/` were served by a real host, except the ones [`tests/fixtures/deck.py`](tests/fixtures/deck.py) writes: the deck's, by its contract, and the one of 1,024 bytes. It needs no host, and writes the same bytes each time:
+The pages under `tests/fixtures/net/` were served by a real host, except the ones [`tests/fixtures/deck.py`](tests/fixtures/deck.py) writes: the deck's, by its contract, the macropad's, and the one of 1,024 bytes. It needs no host, and writes the same bytes each time:
 
 ```bash
 python tests/fixtures/deck.py tests/fixtures
