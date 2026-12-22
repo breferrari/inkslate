@@ -60,8 +60,8 @@ pub struct Buttons {
 pub enum Refused {
     /// Not a description, or one of a version this app does not read.
     Version,
-    /// A line this app does not understand, counted from 1.
-    Line(usize),
+    /// A line this app does not understand.
+    Line,
 }
 
 /// The lines of a description, found a byte at a time: the standard line
@@ -69,8 +69,6 @@ pub enum Refused {
 struct Lines<'a> {
     text: &'a str,
     at: usize,
-    /// The line that starts at `at`, counted from 1.
-    line: usize,
     /// How many cards and buttons have been read so far.
     cards: u8,
     buttons: u8,
@@ -81,7 +79,6 @@ impl<'a> Lines<'a> {
         Lines {
             text,
             at: 0,
-            line: 1,
             cards: 0,
             buttons: 0,
         }
@@ -101,7 +98,6 @@ impl<'a> Lines<'a> {
 
     fn step(&mut self) {
         self.at = self.end() + 1;
-        self.line += 1;
     }
 }
 
@@ -233,7 +229,7 @@ fn children<'a>(
         if indent != depth {
             break;
         }
-        let refused = Refused::Line(lines.line);
+        let refused = Refused::Line;
         lines.step();
         let (kind, said) = word(rest);
         made.push(match kind {
@@ -371,13 +367,13 @@ pub fn read(text: &str, mut buttons: Buttons) -> Result<(&str, Vec<AnyView<'_, M
     let band = lines
         .peek()
         .and_then(|line| line.strip_prefix("band "))
-        .ok_or(Refused::Line(2))?;
+        .ok_or(Refused::Line)?;
     lines.step();
     let marked = mark(&mut lines).is_some();
     buttons.live &= marked;
     let views = children(&mut lines, 0, &buttons)?;
     match lines.peek() {
-        Some(_) => Err(Refused::Line(lines.line)),
+        Some(_) => Err(Refused::Line),
         None => Ok((band, views)),
     }
 }
