@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-22  
-**Status**: Approved by the owner on 2026-12-22, with the two answers under [What the owner decided](#what-the-owner-decided). Not built. A throwaway build was measured and run in the emulator; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
+**Status**: Approved by the owner on 2026-12-22, with the two answers under [What the owner decided](#what-the-owner-decided). Built, and run in the emulator only; the state of the work is in [tasks.md](./tasks.md). A throwaway build was measured and run in the emulator; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
 **Input**: The [Now Playing design](../../docs/ui-ux-mockup.md#now-playing): a cover, and `Prev`, `Pause` or `Play`, and `Next`.
 
 ## Why this spec?
@@ -63,7 +63,7 @@ A command that does not send the track leaves the page as it was, until somethin
 - **FR-005**: The page MUST name its cover with a value that changes exactly when the picture does. The app MUST ask for the cover only when that value changes or the card has none.
 - **FR-006**: The app MUST NOT show the cover of another track. If a download fails it draws none, and asks for it again at the next ask.
 - **FR-007**: A page with a cover MUST have a new description version, so that an app from before this spec shows its update screen. A page without one keeps its version of today.
-- **FR-008**: The label of a key is the operator's, so the middle one reads `Play/Pause`. The `PLAYING` or `PAUSED` pill says which it is.
+- **FR-008**: The label of a key is the operator's, so the middle one reads `Play / Pause`. With the spaces it breaks between its words on a narrow key. The `PLAYING` or `PAUSED` pill says which it is.
 - **FR-009**: The docs MUST have a working example for one player on macOS and one on Linux.
 
 ### Non-functional requirements

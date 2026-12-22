@@ -21,7 +21,7 @@ What has run on a reader, as of 2026-12-21:
 | Approvals | An approval and a rejection, each read back on the host | `Approve` worked. `Reject` took no tap, which is open as `T160` in the [approval tasks](specs/004-agent-approvals/tasks.md) |
 | `WAITING` sleep frame | Seen in the emulator only | Not tried |
 
-The other readers are untested. The frame deck and the macropad are built, and have run in the emulator only.
+The other readers are untested. The frame deck, the macropad, and the cover and keys of Now Playing are built, and have run in the emulator only.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
@@ -82,7 +82,7 @@ Three hardware checks come before renderer work: same-sleep display of a newly d
 - Layout content comes from caller-supplied structured payloads passed to `dock_set_layout` or the matching CLI command and persisted in the local state store. Images are prepared by the caller and pushed with `dock_set_image`. The daemon does not fetch or generate those sources.
 - Private MCP/CLI use `tailscale serve` on HTTPS 8443. The public BMP pull uses `tailscale funnel` on HTTPS 443, backed by a BMP-only local listener.
 - Core dock layouts: `Command`, `AI Art`, `Focus`, `Agent Feed`, and `Now Playing`, each as a stamped sleep snapshot. The snapshot rules are in [the layout spec](docs/frame-layouts-mvp.md#modes).
-- `Now Playing` is a Phase 1 sleep snapshot. A host script or agent pushes the track payload on change, for example from macOS Now Playing, the Spotify Web API, or Linux `playerctl`. The daemon does not call those APIs.
+- `Now Playing` is a Phase 1 sleep snapshot. A host script or agent pushes the track payload on change, for example from macOS Now Playing, the Spotify Web API, or Linux `playerctl`. The daemon does not call those APIs. In the dock app it also has the cover and up to three keys, by [spec 007](specs/007-now-playing/spec.md), built on 2026-12-22.
 - A playlist advances when the daemon’s host-side scheduler tick renders the next item into the device frame slot. The reader frame GET stays read-only.
 - Layouts render at the profile’s portrait and landscape sizes.
 - Dithering uses `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. The served frame is a 2-bit native-palette BMP at `DeviceProfile.sleep_screen_size`. Rotate 90° only when `Device.orientation` differs from that sleep-screen size, using `landscape-cw` or `landscape-ccw`.

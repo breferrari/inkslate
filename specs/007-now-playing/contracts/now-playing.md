@@ -38,7 +38,7 @@ pill line PLAYING
 spacer
 h 12
  key line prev 1 - Prev
- key line toggle 1 - Play/Pause
+ key line toggle 1 - Play / Pause
  key line next 1 - Next
 now 13:42
 tag 5b0e...

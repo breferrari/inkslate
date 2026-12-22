@@ -75,7 +75,7 @@ The app is GPL-3.0-only, as the repository is. Its dependencies were read on 202
 
 On 2026-12-21 the dock app drew all four layouts on an X4 Pro. It was quick, and it looked nothing like the sleep frames. Three facts decided what to do about that.
 
-- **The app cannot match the frames.** Its toolkit has three fixed faces, no grays, and no way to load a font. The app has about 1 KB of memory to spare. On the reader the title face drew at body size.
+- **The app cannot match the frames.** Its toolkit has three fixed faces, no grays, and no way to load a font. The app has a few hundred bytes of memory to spare. On the reader the title face drew at body size.
 - **The host can match the app.** It draws with its own fonts and shapes, so it can draw anything the toolkit can.
 - **Neither face changes by itself.** The app redraws only when it is touched, and an idle app sleeps after ten minutes. A sleep frame changes only when the reader sleeps again.
 
@@ -133,6 +133,8 @@ Phase 1 stays a set of host-rendered snapshots. The layouts already specified co
 **Declarative Macropad (Phase 2B).** The host renders one grid of labeled, stateful keys. That grid is the interactive surface for Agent Approvals, media control, task triage, home or lab toggles, meeting replies, and habit check-ins. Agent Approvals is the first page to ship: a pending decision with Approve, Show Diff, and Reject.
 
 [Spec 006](../specs/006-macropad/spec.md) decided on 2026-12-22 how a key does something. A press may run a command on the host, because presses that are only recorded do nothing while no agent runs. Only the operator adds a command, on the CLI: an agent that could name one would turn a tailnet tool into a shell. Two taps are the default, and the operator may choose one for a harmless action. A security review before the merge showed that a press held back on the network could run days later, so a macropad's page expires, which an approval did already.
+
+[Spec 007](../specs/007-now-playing/spec.md) decided on 2026-12-22 that the transport buttons of Now Playing are those same actions, named by each payload, and not a player the host knows. The host stays free of player APIs. The middle key has one fixed label, because a label that follows the payload would let an agent rename what a key says it does. The cover's identity is inside its file, so the page and the picture on the card cannot disagree about which cover it is.
 
 **Hardened action channel.** Built by [spec 004](../specs/004-agent-approvals/spec.md). The frame GET stays read-only. Presses go to `POST /d/{device_id}/action`, behind the pull token. The host honors only the actions of the reader's active page and returns `403` for anything else. Each press carries an HMAC-SHA256 signature, the identity of its page, and a counter, so a captured POST cannot be replayed. The signing key is a per-device `action_secret`. It is provisioned on the SD card and is never sent over the network.
 

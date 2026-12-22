@@ -266,7 +266,7 @@ Shared render result:
 }
 ```
 
-`source` is a caller-supplied label such as `Apple Music` or `Spotify`. Artwork is optional and uses either `artwork_base64` or `artwork_path`. `artwork_base64` MUST be rejected above 10 MB decoded. `artwork_path` MUST resolve inside the configured host media directory after canonicalization. A host script or agent pushes this payload on track change. The daemon does not call Apple Music, Spotify, or `playerctl`. In Phase 1 the reader pulls only on `sleep.enter`, so the snapshot is the last played track from that sleep. Progress and playing state are stored for Phase 2 and are not drawn on the Phase 1 snapshot.
+`source` is a caller-supplied label such as `Apple Music` or `Spotify`. Artwork is optional and uses either `artwork_base64` or `artwork_path`. `artwork_base64` MUST be rejected above 10 MB decoded. `artwork_path` MUST resolve inside the configured host media directory after canonicalization. A host script or agent pushes this payload on track change. The daemon does not call Apple Music, Spotify, or `playerctl`. In Phase 1 the reader pulls only on `sleep.enter`, so the snapshot is the last played track from that sleep. Progress and playing state are stored for Phase 2 and are not drawn on the Phase 1 snapshot. [Spec 007](../007-now-playing/contracts/now-playing.md) adds an optional `keys`: one to three names of the operator's actions, shown in the dock app only.
 
 ### `dock_set_layout`
 

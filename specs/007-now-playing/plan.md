@@ -22,7 +22,7 @@ A `media` payload may name up to three actions. The host stores their names with
 
 ## Memory
 
-The throwaway build: 61,216 bytes of 61,440, with heap 4,528 and stack 1,960 at their peaks. If the finished app does not fit, the check that a failed page asks for no cover goes first, for the tag already warns. Then stop and ask the owner.
+The app is 61,168 bytes of 61,440, with heap 4,528 and stack 2,076 at their peaks. The app of spec 006 was 61,264. One drawing now makes a whole time, not one digit, which paid for the cover.
 
 ## What is assumed
 

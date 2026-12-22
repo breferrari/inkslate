@@ -6,7 +6,7 @@
 
 ## Preview
 
-These screens are 1:1 captures from the e-ink simulator, not photographs. The host and the reader app draw Command, Focus, Agent Feed, and Now Playing in this design. Agent Approvals is built too, with plainer buttons than its capture. The Macropad is built, with plainer keys than its capture. The cover and the transport buttons on Now Playing are designed and not built. The Frame Deck is built too, as plain pages with their place in the band. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
+These screens are 1:1 captures from the e-ink simulator, not photographs. The host and the reader app draw Command, Focus, Agent Feed, and Now Playing in this design. Agent Approvals is built too, with plainer buttons than its capture. The Macropad is built, with plainer keys than its capture. Now Playing has its cover and, as plain keys, its transport buttons. The Frame Deck is built too, as plain pages with their place in the band. Open the [layout notes](docs/ui-ux-mockup.md) or run the [interactive simulator](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html).
 
 While the reader sleeps, it shows a frame the host rendered:
 
@@ -29,7 +29,7 @@ While it is awake, the dock app draws the same four layouts on the reader, with 
 <img src="docs/mockup/previews/frame-deck.png" width="24%" alt="Frame deck in the dock app">
 </p>
 
-Left to right: [Now Playing](docs/ui-ux-mockup.md#now-playing), [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck). The buttons of Agent Approvals and the keys of the Macropad are built, and the Frame Deck without its card, its buttons, and its dots.
+Left to right: [Now Playing](docs/ui-ux-mockup.md#now-playing), [Agent Approvals](docs/ui-ux-mockup.md#agent-approvals), [Macropad](docs/ui-ux-mockup.md#macropad), and [Frame Deck](docs/ui-ux-mockup.md#frame-deck). The buttons of Agent Approvals, the keys of the Macropad, and those of Now Playing are built, and the Frame Deck without its card, its buttons, and its dots.
 
 ## How it works
 
@@ -68,6 +68,7 @@ sequenceDiagram
 - An agent asks for an approval with `dock_ask` and reads the outcome with `dock_answer` and the id it was given. The request takes the reader's screen and its sleep frame until it is answered, withdrawn, or past its time limit. The reader is not told when one is waiting: the owner sees it when they next look.
 - A reader can have a deck: one to eight more pages for the app to keep on its card and flip with no network. The host stores and serves it, set with `inkslate deck` or `dock_deck`. Keys, or swipes up and down, turn the pages.
 - A macropad is one to six keys in place of the layout. The operator adds each action on the CLI: a label, a command, and one tap or two. An agent picks which keys show, with `dock_macropad`, and never sees or changes a command. A press runs its command at most once and expires within 10 minutes. Whoever holds the reader can press its keys, so add only actions you accept from anyone at the desk.
+- Now Playing shows the track's cover in the app, and one to three of those actions as keys, such as `Prev`, `Play / Pause`, and `Next`. The host calls no player: a script sends the track, and a key runs the script. [`examples/now-playing/`](examples/now-playing/README.md) has one for macOS and one for Linux.
 - The reasons for this split are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Supported devices
@@ -142,7 +143,9 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`specs/005-frame-deck/contracts/deck.md`](specs/005-frame-deck/contracts/deck.md) | What the screen route answers for a deck, and how one is set |
 | [`specs/006-macropad/spec.md`](specs/006-macropad/spec.md) | The macropad: keys on the reader that run commands the operator added (built, with its [plan](specs/006-macropad/plan.md) and [tasks](specs/006-macropad/tasks.md)) |
 | [`specs/006-macropad/contracts/macropad.md`](specs/006-macropad/contracts/macropad.md) | The keys, their states, and how long a press is good for |
-| [`specs/007-now-playing/spec.md`](specs/007-now-playing/spec.md) | Now Playing in the dock app, with its cover and buttons (approved, not built) |
+| [`specs/007-now-playing/spec.md`](specs/007-now-playing/spec.md) | Now Playing in the dock app, with its cover and buttons (built, with its [plan](specs/007-now-playing/plan.md) and [tasks](specs/007-now-playing/tasks.md)) |
+| [`specs/007-now-playing/contracts/now-playing.md`](specs/007-now-playing/contracts/now-playing.md) | The page with a cover and keys, and how the app gets the cover |
+| [`examples/now-playing/README.md`](examples/now-playing/README.md) | Scripts that send the track from Music on macOS and from `playerctl` on Linux |
 | [`apps/dock/README.md`](apps/dock/README.md) | The reader app: settings, tools, checks, and running it without a reader |
 | [`plugins/inkslate/README.md`](plugins/inkslate/README.md) | Setting up a reader for the sleep frame, with the Funnel command |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |

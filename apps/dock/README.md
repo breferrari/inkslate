@@ -32,7 +32,7 @@ Without it the app works as before and no button takes a tap. `inkslate device a
 
 ## What it shows
 
-- The screen the host describes for the reader's current layout, at most 1,024 bytes of [description](../../specs/003-one-design/contracts/screen-description.md), in [version 3](../../specs/004-agent-approvals/contracts/actions.md), or [version 4](../../specs/006-macropad/contracts/macropad.md) for a [macropad](#the-macropad).
+- The screen the host describes for the reader's current layout, at most 1,024 bytes of [description](../../specs/003-one-design/contracts/screen-description.md), in [version 3](../../specs/004-agent-approvals/contracts/actions.md), or [version 4](../../specs/006-macropad/contracts/macropad.md) for a [macropad](#the-macropad) or a page with keys, or [version 5](../../specs/007-now-playing/contracts/now-playing.md) for [Now Playing](#now-playing) with a cover.
 - An approval an agent asked for, while one is pending, with `Reject` and `Approve`.
 - When the host has a picture instead, the frame, if it is 1-bit (`--mode mono1`). A picture in grays is not drawn; the sleep screen still shows it.
 - The last screen it read, at once on start, before it asks the host.
@@ -73,6 +73,14 @@ A macropad is one to six keys in place of the layout, by [its contract](../../sp
 - A macropad's page is good for a few minutes. A press for one that expired is refused, and the app sends it once more for the new page by itself, if the host's counter shows it was never taken and the key is still the same.
 - For three seconds after a press ends, the key that was pressed takes two taps. Other keys keep theirs. The firmware keeps the second half of a double tap while the press is out and gives it to the next page, where it would press again. It is counted by the reader's clock, so on a reader whose clock does not run it holds until another key is pressed or the app is opened again.
 - On a page that does not verify, that came from the card, or that is in the deck, the keys take no tap, and are drawn as dead buttons are.
+
+### Now Playing
+
+The track's cover, its texts, and up to three keys, by [its contract](../../specs/007-now-playing/contracts/now-playing.md). The keys are used as a [macropad's](#the-macropad) are.
+
+- The app keeps one cover on the card. It asks for one only when the page names another, so a pause downloads nothing.
+- A cover that is not this page's is not drawn. Its place stays empty, and the keys work.
+- For a page that does not verify, no cover is asked for.
 
 ### Buttons
 
@@ -185,10 +193,11 @@ dsn test
 
 `dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). See [Tools](#tools). `dsn check` reads the image already built, so run `dsn build` first.
 
-The pages under `tests/fixtures/net/` were served by a real host, except the ones [`tests/fixtures/deck.py`](tests/fixtures/deck.py) writes: the deck's, by its contract, the macropad's, and the one of 1,024 bytes. It needs no host, and writes the same bytes each time:
+The pages under `tests/fixtures/net/` were served by a real host, except the ones two scripts write by the contracts. [`tests/fixtures/deck.py`](tests/fixtures/deck.py) writes the deck's, the macropad's, and the one of 1,024 bytes. [`tests/fixtures/playing.py`](tests/fixtures/playing.py) writes Now Playing's, with its covers. They need no host, and write the same bytes each time:
 
 ```bash
 python tests/fixtures/deck.py tests/fixtures
+python tests/fixtures/playing.py tests/fixtures
 ```
 
 A reader with the test secret in `tests/fixtures/storage/*/app/dock` verifies them, so a page changed by hand needs its tag again: HMAC-SHA256 of every byte before the `tag` line, keyed with the secret's 64 characters as text.
