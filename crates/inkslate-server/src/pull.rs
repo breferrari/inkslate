@@ -131,7 +131,7 @@ async fn action(
     })
     .await;
     match pressed {
-        Ok(Pressed::Accepted(text)) => page(StatusCode::OK, text),
+        Ok(Pressed::Accepted(text)) => page(StatusCode::OK, text.unwrap_or_default()),
         Ok(Pressed::Stale(text)) => page(StatusCode::CONFLICT, text.unwrap_or_default()),
         Ok(Pressed::Refused) => StatusCode::FORBIDDEN.into_response(),
         Ok(Pressed::Denied) => StatusCode::UNAUTHORIZED.into_response(),

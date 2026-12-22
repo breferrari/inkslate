@@ -651,3 +651,43 @@ async fn damaged_metadata_still_serves() {
     assert_eq!(bytes(response).await, whole);
     assert_eq!(host.dock.status(None).unwrap().problems.len(), 1);
 }
+
+#[tokio::test]
+async fn older_counter_taken_over() {
+    let host = Host::new();
+    host.ask();
+    let mut held: serde_json::Value = host
+        .data
+        .read_slot_json(&desk(), "approval.json")
+        .unwrap()
+        .unwrap();
+    assert!(held.get("count").is_none());
+    held["count"] = 41.into();
+    host.data
+        .write_slot_json(&desk(), "approval.json", &held)
+        .unwrap();
+    host.data.remove_slot_file(&desk(), "count.json").unwrap();
+
+    assert_eq!(host.mark().await.1, 41);
+    host.dock.withdraw(None, None).unwrap();
+    let id = host.ask();
+    assert_eq!(host.mark().await, (id.clone(), 41));
+    let old = host.send(host.press(&id, "approve", 41)).await;
+    assert_eq!(old.status(), StatusCode::CONFLICT);
+    let new = host.send(host.press(&id, "approve", 42)).await;
+    assert_eq!(new.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn damaged_counter_goes_on() {
+    let host = Host::new();
+    let id = host.ask();
+    host.data
+        .write_slot_file(&desk(), "count.json", b"{")
+        .unwrap();
+    let (_, count) = host.mark().await;
+    assert!(count > 1_700_000_000, "{count}");
+    assert_eq!(host.mark().await.1, count, "it is settled once");
+    let taken = host.send(host.press(&id, "approve", count + 1)).await;
+    assert_eq!(taken.status(), StatusCode::OK);
+}

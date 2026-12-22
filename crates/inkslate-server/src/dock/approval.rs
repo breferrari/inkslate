@@ -2,22 +2,21 @@ use inkslate_core::{Approval, ApprovalState, Device, DeviceId, NewApproval};
 use inkslate_render::{ACTION_APPROVE, ACTION_REJECT, Description, PageMark};
 use serde::{Deserialize, Serialize};
 
+use super::press::{Press, Pressed};
 use super::{Dock, Slot, is_damage, readable_or_logged};
-use crate::sign::{self, TAG_DIGITS};
-use crate::{Error, Result, clock};
+use crate::{Error, Result, clock, sign};
 
 const APPROVAL_FILE: &str = "approval.json";
 const WAITING_FILE: &str = "waiting.bmp";
 
-/// The first line of a press: the format's name and version.
-const PRESS_VERSION: &str = "press 1";
-
-/// What the host keeps for a reader's approval. `count` is the highest
-/// press counter accepted for the reader, and outlives the approval.
+/// What the host keeps for a reader's approval.
 #[derive(Serialize, Deserialize)]
-struct Held {
-    approval: Approval,
-    count: u64,
+pub(super) struct Held {
+    pub(super) approval: Approval,
+    /// The reader's press counter, in a record from before it had a file of
+    /// its own.
+    #[serde(default, skip_serializing)]
+    count: Option<u64>,
 }
 
 /// Where an approval stands, as its asker reads it.
@@ -36,58 +35,6 @@ pub struct Outcome {
     /// When a pending approval expires, as an RFC 3339 UTC time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
-}
-
-/// What the action route answers a press.
-#[derive(Debug)]
-pub(crate) enum Pressed {
-    /// An unknown reader, a wrong token, or a reader with actions off.
-    Denied,
-    /// A body that cannot be read, a wrong signature, or an action the page
-    /// does not have.
-    Refused,
-    /// A press for a page that is no longer the reader's, with the page as
-    /// it now is.
-    Stale(Option<String>),
-    /// The press was taken. The page that says so.
-    Accepted(String),
-}
-
-/// A press as the reader sent it.
-struct Press<'a> {
-    page: &'a str,
-    action: &'a str,
-    count: u64,
-    signed: &'a [u8],
-    mac: &'a str,
-}
-
-impl<'a> Press<'a> {
-    /// Reads the five lines of a press. `None` for anything else.
-    fn read(body: &'a [u8]) -> Option<Self> {
-        let text = std::str::from_utf8(body).ok()?;
-        let mac_at = text.len().checked_sub("mac \n".len() + TAG_DIGITS)?;
-        let (signed, last) = text.split_at_checked(mac_at)?;
-        let mac = last.strip_prefix("mac ")?.strip_suffix('\n')?;
-        let mut lines = signed.strip_suffix('\n')?.split('\n');
-        if lines.next()? != PRESS_VERSION {
-            return None;
-        }
-        let page = lines.next()?.strip_prefix("page ")?;
-        let action = lines.next()?.strip_prefix("action ")?;
-        let count = lines.next()?.strip_prefix("count ")?;
-        let plain = count.bytes().all(|digit| digit.is_ascii_digit());
-        if lines.next().is_some() || !plain {
-            return None;
-        }
-        Some(Self {
-            page,
-            action,
-            count: count.parse().ok()?,
-            signed: signed.as_bytes(),
-            mac,
-        })
-    }
 }
 
 impl Dock {
@@ -111,27 +58,26 @@ impl Dock {
             )));
         }
         let now = clock::unix_now();
-        let count = match self.stored(&device.id) {
-            Ok(None) => 0,
+        match self.stored(&device.id) {
             Ok(Some(held)) if held.approval.is_pending(now) => {
                 return Err(Error::Approval(format!(
                     "{} already has a pending approval; wait for its answer or withdraw it",
                     device.id
                 )));
             }
-            Ok(Some(held)) => held.count,
-            // Counters go up by one a press, so the clock is above every one
-            // the lost record could have held.
-            Err(e) if is_damage(&e) => now,
-            Err(e) => return Err(e),
-        };
+            Err(e) if !is_damage(&e) => return Err(e),
+            _ => {}
+        }
         let approval = Approval::ask(new, now)?;
         let frame =
             self.renderer
                 .waiting(&approval, &clock::hour_minute(now), &self.target(device)?)?;
         self.data
             .write_slot_file(&device.id, WAITING_FILE, &frame.bmp)?;
-        let held = Held { approval, count };
+        let held = Held {
+            approval,
+            count: None,
+        };
         self.keep(&slot, &held)?;
         Ok(outcome(device, &held.approval, now))
     }
@@ -204,50 +150,27 @@ impl Dock {
         Ok(outcome(device, &held.approval, now))
     }
 
-    /// Takes a press from the reader named `device_id`, if `token` is its
-    /// pull token and the press is signed with its action secret.
-    pub(crate) fn press(&self, device_id: &str, token: &str, body: &[u8]) -> Result<Pressed> {
-        let devices = self.devices()?;
-        let Some(device) = devices.authenticate(device_id, token) else {
-            return Ok(Pressed::Denied);
-        };
-        let lock = self.data.lock_slot(&device.id)?;
-        // The token and the secret may have been replaced during the wait.
-        let devices = self.devices()?;
-        let Some(device) = devices.authenticate(device_id, token) else {
-            return Ok(Pressed::Denied);
-        };
-        let slot = Slot {
-            device: device.clone(),
-            _lock: lock,
-        };
-        let Some(secret) = &device.action_secret else {
-            return Ok(Pressed::Denied);
-        };
-        let Some(press) = Press::read(body) else {
-            return Ok(Pressed::Refused);
-        };
-        if !sign::verifies(secret, press.signed, press.mac) {
-            return Ok(Pressed::Refused);
-        }
-        let now = clock::unix_now();
-        let Some(mut held) = self
-            .pending(&device.id, now)?
-            .filter(|held| held.approval.id() == press.page && press.count > held.count)
-        else {
-            return Ok(Pressed::Stale(self.screen_now(device)?));
-        };
+    /// Takes a fresh press for a reader's pending approval, and gives the page
+    /// that says what was decided.
+    pub(super) fn decide(
+        &self,
+        slot: &Slot,
+        mut held: Held,
+        press: &Press<'_>,
+        now: u64,
+    ) -> Result<Pressed> {
         let state = match press.action {
             ACTION_APPROVE => ApprovalState::Approved,
             ACTION_REJECT => ApprovalState::Rejected,
             _ => return Ok(Pressed::Refused),
         };
         held.approval.settle(state, now)?;
-        held.count = press.count;
-        self.keep(&slot, &held)?;
+        self.keep_count(slot, press.count)?;
+        self.keep(slot, &held)?;
         let time = clock::hour_minute(now);
         let decided = Description::approval(&held.approval, state, &time, None).to_text();
-        Ok(Pressed::Accepted(sign::served(device, &decided, &time)))
+        let page = sign::served(&slot.device, &decided, &time);
+        Ok(Pressed::Accepted(Some(page)))
     }
 
     /// The page of a reader's pending approval, as it is stored: without the
@@ -257,9 +180,10 @@ impl Dock {
         let Some(held) = self.pending(&device.id, now)? else {
             return Ok(None);
         };
+        let count = self.count(&device.id)?;
         let mark = device.action_secret.as_ref().map(|_| PageMark {
             id: held.approval.id().to_owned(),
-            count: held.count,
+            count,
         });
         let (_, asked_at) = held.approval.state(now);
         let page = Description::approval(
@@ -287,7 +211,7 @@ impl Dock {
 
     /// A reader's approval while it waits for its answer. It is on top of
     /// whatever else the reader shows.
-    fn pending(&self, id: &DeviceId, now: u64) -> Result<Option<Held>> {
+    pub(super) fn pending(&self, id: &DeviceId, now: u64) -> Result<Option<Held>> {
         Ok(self.held(id)?.filter(|held| held.approval.is_pending(now)))
     }
 
@@ -295,7 +219,15 @@ impl Dock {
         Ok(self.data.read_slot_json(id, APPROVAL_FILE)?)
     }
 
+    /// The press counter in a reader's approval of an earlier version.
+    pub(super) fn count_of_old(&self, id: &DeviceId) -> Result<u64> {
+        Ok(self.stored(id)?.and_then(|held| held.count).unwrap_or(0))
+    }
+
+    /// Stores a reader's approval. The counter is settled first, for the
+    /// record this replaces can be the only one that holds it.
     fn keep(&self, slot: &Slot, held: &Held) -> Result<()> {
+        self.settle_count(slot)?;
         Ok(self
             .data
             .write_slot_json(&slot.device.id, APPROVAL_FILE, held)?)
@@ -322,50 +254,5 @@ fn outcome(device: &Device, approval: &Approval, now: u64) -> Outcome {
         state,
         at: clock::utc(at),
         expires_at: (state == ApprovalState::Pending).then(|| clock::utc(approval.expires_at())),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const MAC: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    fn body(lines: &str) -> String {
-        format!("{lines}mac {MAC}\n")
-    }
-
-    #[test]
-    fn press_read() {
-        let text = body("press 1\npage 9f2c41d07a3be518\naction approve\ncount 42\n");
-        let press = Press::read(text.as_bytes()).unwrap();
-        assert_eq!(press.page, "9f2c41d07a3be518");
-        assert_eq!(press.action, "approve");
-        assert_eq!(press.count, 42);
-        assert_eq!(press.mac, MAC);
-        assert_eq!(
-            press.signed,
-            b"press 1\npage 9f2c41d07a3be518\naction approve\ncount 42\n"
-        );
-    }
-
-    #[test]
-    fn other_bodies_refused() {
-        for lines in [
-            "press 2\npage a\naction approve\ncount 1\n",
-            "page a\naction approve\ncount 1\n",
-            "press 1\npage a\naction approve\n",
-            "press 1\npage a\naction approve\ncount +1\n",
-            "press 1\npage a\naction approve\ncount 1\nextra 1\n",
-            "press 1\naction approve\npage a\ncount 1\n",
-            "press 1\r\npage a\r\naction approve\r\ncount 1\r\n",
-        ] {
-            assert!(Press::read(body(lines).as_bytes()).is_none(), "{lines:?}");
-        }
-        let whole = body("press 1\npage a\naction approve\ncount 1\n");
-        assert!(Press::read(whole.trim_end().as_bytes()).is_none());
-        assert!(Press::read(&whole.as_bytes()[..whole.len() - 3]).is_none());
-        assert!(Press::read(b"").is_none());
-        assert!(Press::read(&[0xff; 80]).is_none());
     }
 }

@@ -1,7 +1,9 @@
 mod approval;
+mod count;
 mod deck;
 mod image;
 mod playlist;
+mod press;
 mod status;
 
 use inkslate_core::{
@@ -17,13 +19,13 @@ use sha2::{Digest, Sha256};
 use crate::{Error, ImageSource, Result, clock, log, sign};
 
 pub use approval::Outcome;
-pub(crate) use approval::Pressed;
 pub use deck::{Deck, DeckPage, DeckRequest, MAX_DECK_PAGES, PageName};
 pub use image::ImageRequest;
 pub(crate) use image::MEDIA_TYPES;
 pub use playlist::{
     EntryRequest, MAX_ENTRIES, MIN_INTERVAL_SECONDS, Playlist, PlaylistRequest, Tick,
 };
+pub(crate) use press::Pressed;
 pub use status::Status;
 
 const CHART: &str = "chart";
@@ -343,6 +345,9 @@ impl Dock {
         let Some(device) = devices.authenticate(device_id, token) else {
             return Ok(ServedScreen::Denied);
         };
+        if device.action_secret.is_some() {
+            self.mend_count(device)?;
+        }
         let Some(Screen { text, time }) = self.settled_screen(device)? else {
             return Ok(ServedScreen::Absent);
         };
