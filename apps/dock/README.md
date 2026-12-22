@@ -70,7 +70,7 @@ A macropad is one to six keys in place of the layout, by [its contract](../../sp
 
 - A key takes one tap or two, as the operator chose for its action. One that takes two reads `Tap again` after the first.
 - While a press is out, its key and the corner read `Sending...`. The corner says `No answer` when none came: the command may have run.
-- For three seconds after a press ends, every key takes two taps. The firmware keeps a tap made while the press was out and gives it to the next page, where it would press again. It is counted by the reader's clock, so on a reader whose clock does not run it holds until the app is opened again.
+- For three seconds after a press ends, the key that was pressed takes two taps. Other keys keep theirs. The firmware keeps the second half of a double tap while the press is out and gives it to the next page, where it would press again. It is counted by the reader's clock, so on a reader whose clock does not run it holds until another key is pressed or the app is opened again.
 - On a page that does not verify, that came from the card, or that is in the deck, the keys take no tap, and are drawn as dead buttons are.
 
 ### Buttons

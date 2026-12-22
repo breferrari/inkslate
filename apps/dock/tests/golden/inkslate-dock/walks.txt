@@ -95,3 +95,4 @@ macropad-in-deck macropad-in-deck waiting
 macropad-in-deck-tap deck waiting
 macropad-old unknown waiting
 macropad-button unknown waiting
+macropad-other macropad-other waiting

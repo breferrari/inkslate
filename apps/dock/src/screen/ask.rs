@@ -113,7 +113,7 @@ impl Dock {
             }
             _ => None,
         };
-        self.pressed = Some(system::dsn_time());
+        self.pressed = Some((place, system::dsn_time()));
         self.unsent = sent.is_none();
         self.away &= self.unsent;
         sent

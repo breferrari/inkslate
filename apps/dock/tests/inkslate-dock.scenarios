@@ -115,8 +115,10 @@ walk macropad-longest sizes=480x800 fs=fixtures/storage/macropad-longest net=fix
 walk macropad-wide-longest sizes=800x480 fs=fixtures/storage/macropad-wide-longest net=fixtures/net expect="MACROPAD 1/4" : t400,470
 # A key that takes one tap sends on it, by touch and by Confirm. One that takes two is armed first.
 walk macropad-sent sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="ON" : @"Desk Lamp"
-# A tap made while a press is out reaches the next page: just after an answer, one tap only arms.
+# The second half of a double tap reaches the next page: just after an answer, one tap on the same key only arms.
 walk macropad-late sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : @"Desk Lamp" @"Desk Lamp"
+# Another key keeps its one tap.
+walk macropad-other sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="In Call, DND" : @"Desk Lamp" @"In Call, DND"
 walk macropad-armed sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : @"Deploy Staging"
 walk macropad-twice sizes=480x800 board=touch fs=fixtures/storage/macropad net=fixtures/net expect="ON" : @"Deploy Staging" @"Tap again"
 walk macropad-confirm sizes=480x800 board=buttons fs=fixtures/storage/macropad net=fixtures/net expect="Tap again" : c

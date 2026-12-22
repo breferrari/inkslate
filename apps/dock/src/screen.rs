@@ -38,9 +38,10 @@ pub enum Msg {
 const NEXT: u8 = 1;
 const BEFORE: u8 = host::DECK;
 
-/// For this many seconds after a press is answered, a key that takes one tap
-/// takes two: the firmware keeps a tap made while the press was out, and gives
-/// it to the page that is drawn next.
+/// For this many seconds after a press is answered, the key that was pressed
+/// takes two taps, even if it is one that takes one: the firmware keeps the
+/// second half of a double tap while the press is out, and gives it to the page
+/// that is drawn next.
 const LATE: u32 = 3;
 
 /// The band's name when the host gave none.
@@ -92,8 +93,9 @@ pub struct Dock {
     away: bool,
     /// The last press got no answer.
     unsent: bool,
-    /// When the last press ended, by the reader's clock in seconds.
-    pressed: Option<u32>,
+    /// The place of the last button or key pressed, and when its press ended, by
+    /// the reader's clock in seconds.
+    pressed: Option<(u8, u32)>,
     focus: Focus,
 }
 
@@ -128,10 +130,11 @@ impl Dock {
         matches!(self.shown, Shown::Page) && describe::keys(&self.page.text)
     }
 
-    /// Whether a tap may have been made while the last press was out.
-    fn late(&self) -> bool {
+    /// Whether a tap on the key at `place` may have been made while its last
+    /// press was out.
+    fn late(&self, place: u8) -> bool {
         self.pressed
-            .is_some_and(|at| system::dsn_time().wrapping_sub(at) < LATE)
+            .is_some_and(|(last, at)| last == place && system::dsn_time().wrapping_sub(at) < LATE)
     }
 
     /// What a key or a swipe asks for that turns the page `by` places, or
@@ -268,7 +271,9 @@ impl Screen for Dock {
             }
             Msg::Act(place) if armed == Some(place) => self.request = Some(Request::Press(place)),
             Msg::Act(place) => self.armed = Some(place),
-            Msg::Send(place) if armed != Some(place) && self.late() => self.armed = Some(place),
+            Msg::Send(place) if armed != Some(place) && self.late(place) => {
+                self.armed = Some(place)
+            }
             // Nothing is sent while another request waits.
             Msg::Send(place) => self.request = self.request.or(Some(Request::Press(place))),
             Msg::Disarm | Msg::Settle => {}
