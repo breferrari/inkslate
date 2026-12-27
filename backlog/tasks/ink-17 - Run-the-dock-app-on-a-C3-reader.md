@@ -4,10 +4,12 @@ title: Run the dock app on a C3 reader
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:46Z'
-updated_date: '2026-12-27T12:00:18Z'
+updated_date: '2026-12-27T12:24:31Z'
 field_updated_at:
   content: '2026-12-27T12:00:18.606Z'
-labels: []
+  labels: '2026-12-27T12:24:31.490Z'
+labels:
+  - waits
 milestone: m-1
 dependencies: []
 references:

@@ -4,10 +4,12 @@ title: Check the gray sleep images on a real Xteink X4
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:32Z'
-updated_date: '2026-12-27T11:45:15Z'
+updated_date: '2026-12-27T12:24:30Z'
 field_updated_at:
   content: '2026-12-27T11:45:15.490Z'
-labels: []
+  labels: '2026-12-27T12:24:30.776Z'
+labels:
+  - waits
 milestone: m-0
 dependencies: []
 references:
