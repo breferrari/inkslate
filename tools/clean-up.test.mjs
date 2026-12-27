@@ -62,6 +62,9 @@ git(repo, 'config', 'status.showUntrackedFiles', 'no') // a person's own setting
 // Finished: what a build made is no reason to stay, and a branch may have lost its worktree already.
 merged('done'); for (const d of ['target', 'apps/dock/target', 'apps/dock/build']) { mkdirSync(join(at('done'), d), { recursive: true }); writeFileSync(join(at('done'), d, 'x'), 'x') }
 mkdirSync(join(at('done'), '.specify')); writeFileSync(join(at('done'), '.specify', 'feature.json'), '{}')
+// The last commit came from another clone, and this one never fetched it: only GitHub has it.
+const far = join(dir, 'far'); task('copy'); git(dir, 'clone', '-q', '-b', 'copy', repo, far); commit(far, 'from another clone')
+git(far, 'update-ref', `refs/pull/${pulls.length + 1}/head`, 'HEAD'); pull('copy', 'MERGED', git(far, 'rev-parse', 'HEAD')); git(repo, 'remote', 'add', 'origin', far)
 merged('raced'); merged('done-no-tree'); git(repo, 'worktree', 'remove', at('done-no-tree'))
 
 const state = () => git(repo, 'for-each-ref') + git(repo, 'worktree', 'list', '--porcelain')
@@ -88,6 +91,7 @@ const real = cleanUp([], { GIT_DIR: join(repo, '.git'), GIT_WORK_TREE: repo })
 check('it ends well', real.status === 0, `exit ${real.status}, said ${real.said}`)
 check('a merged task loses its worktree', !existsSync(at('done')), real.said)
 check('what another run removed is no failure', !has('raced') && !existsSync(at('raced')) && !/git failed/.test(real.said), real.said)
+check('a local copy that is only behind goes', !has('copy') && !existsSync(at('copy')), real.said)
 check('and its branch', !has('done'), real.said)
 check('a merged branch without a worktree goes too', !has('done-no-tree'), real.said)
 for (const [branch, why] of Object.entries(refused)) {

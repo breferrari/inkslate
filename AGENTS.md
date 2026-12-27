@@ -97,6 +97,8 @@ Use `tools/backlog` to change tasks, not an editor. It runs a pinned Backlog.md 
 
 A doubled task shows when the push of the claim is rejected because the branch name is taken, or after a fetch, when `tools/backlog task list` says "Conflicting task IDs across branches". A doubled document or decision shows only in `tools/backlog doc list` and `tools/backlog decision list`.
 
+The same message comes from an old local copy of a merged branch, or from a reference to a branch that GitHub deleted. Run `git fetch --prune` and `tools/clean-up` first, and go on only if the message is still there. Never give a task that is on `main` a new id, unless both sides are merged.
+
 For one task that began with a title, start again, as step 3 of [`/next-task`](.claude/skills/next-task/SKILL.md) says. For a feature that is shaped already, give its tasks new ids. If one side is merged, the other does it. If neither is, whoever notices does it, and pushes at once so that the other sees it. Do it before you bring `main` in. It touches no file of the other branch:
 
 ```bash

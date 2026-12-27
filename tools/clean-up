@@ -37,6 +37,13 @@ const files = path => [
   // Git was told not to look at these, so status says nothing about them.
   ...git('-C', path, 'ls-files', '-v', '-z').split('\0').filter(l => /^[a-zS]/.test(l)).map(l => `${l.slice(2)} (hidden from git status)`),
 ]
+// The local copy may only be behind, when the last commits came from another clone. GitHub keeps the head of a merged pull request.
+const behind = (tip, pull) => {
+  try {
+    try { git('cat-file', '-e', `${pull.headRefOid}^{commit}`) } catch { git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', `refs/pull/${pull.number}/head`) }
+    git('merge-base', '--is-ancestor', tip, pull.headRefOid); return true
+  } catch { return false }
+}
 const extra = (from, branch) => { try { return git('log', '--format=%h %s', `${from}..refs/heads/${branch}`, '--').split('\n').filter(Boolean) } catch { return [] } }
 
 // Another run may take the same worktree or branch away first. What is gone is done, not a failure.
@@ -59,7 +66,7 @@ for (const [branch, tip] of branches) {
   if (tree?.locked !== undefined) { keep(`its worktree is locked${tree.locked && ` (${tree.locked})`}`); continue }
   if (!pull) { keep('no merged pull request'); continue }
   if (open) { keep(`#${open.number} is still open`); continue }
-  if (pull.headRefOid !== tip) {
+  if (pull.headRefOid !== tip && !behind(tip, pull)) {
     const more = extra(pull.headRefOid, branch)
     ask(`its last commit is not the last commit of #${pull.number}${more.length ? `. Not in the pull request: ${some(more)}` : ''}`); continue
   }
