@@ -115,6 +115,25 @@ tools/backlog task list --json | node -e 'for (const t of JSON.parse(require("fs
 
 The list also reads other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog.
 
+### Questions
+
+A question that holds up work is on a task as a question, also when the spec has it in its text. The spec keeps its text, and the backlog holds what is open.
+
+```bash
+tools/backlog task ask ink-N "Which one? (FR-003)"
+tools/backlog task list --needs-feedback --plain      # what waits for an answer
+tools/backlog task answer ink-N 1 "The first one"     # 1 is the number of the question
+```
+
+It goes on the task it blocks. If that task does not exist yet, it goes on the feature's "Shape" task, the one that ends in an approved spec and plan. If the feature has none, create it:
+
+```bash
+tools/backlog task create "Shape ..." --ref specs/NNN-name/spec.md \
+  --ac "The maintainer approved spec.md" --ac "The maintainer approved plan.md"
+```
+
+A "Shape" task is not a task to build. The steps after the plan do not count it as one of the feature's tasks. An open question does not take a task off the ready list: pass over a task that has one.
+
 ## Repo rules
 
 These rules come from the constitution. A change that violates a principle needs an explicit constitution amendment first.
