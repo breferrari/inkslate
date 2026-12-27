@@ -1,0 +1,41 @@
+---
+id: INK-13
+title: Try the deck on a reader
+status: To verify
+assignee: []
+created_date: '2026-12-27T11:22:36Z'
+updated_date: '2026-12-27T11:23:39Z'
+field_updated_at:
+  content: '2026-12-27T11:23:39.512Z'
+labels: []
+dependencies: []
+references:
+  - specs/005-frame-deck/spec.md
+ordinal: 13000
+workflow_history:
+  - at: '2026-12-27T11:22:38Z'
+    status: To verify
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+From T192 in specs/005-frame-deck/tasks.md. The deck has run in the emulator only. This is what only a panel and a hand can show. Put the current build on the reader first (INK-1).
+
+What to try: set a deck of four pages with `inkslate deck set`, open the app, and flip with swipes and with the page keys.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Spec 005 says how far a finger must move for a swipe
+- [ ] #2 It says whether `1/4` in the band was enough to make the owner try one
+- [ ] #3 It says how much of a page shows through after several flips
+- [ ] #4 It has the time of an ask over Funnel with a deck and without one
+- [ ] #5 Pages were turned by touch and by keys
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+<!-- SECTION:NOTES:END -->
