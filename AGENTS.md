@@ -63,8 +63,8 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 **Several at once.** Agents work side by side, each in its own worktree and branch, and none has to know what the others do.
 
-- The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. So commit and push a new task, decision, or document as soon as it is created. If two clones still got the same id, the tool says so: the one that merges second brings `main` into its branch and renumbers its own with `tools/backlog doctor --fix`.
-- Only the branch that holds a task edits it, answers to its questions included. If two did, git reports a conflict in the task's file: the second keeps both changes.
+- The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. So commit and push a new task, decision, or document as soon as it is created. If two clones still got the same id, the tool says so: the one that merges second brings `main` into its branch and renumbers its own with `tools/backlog doctor --fix --yes`.
+- Only the branch that holds a task edits it, answers to its questions included. If a pushed branch changed it, the tool refuses the edit here and names that branch: make the edit there. If neither was pushed, git reports a conflict in the task's file, and the second keeps both changes.
 
 **A task is kept true as part of the work.** Whoever works on a task MUST do this:
 
