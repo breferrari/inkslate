@@ -1,8 +1,8 @@
 # inkslate Constitution
 
-**Version**: 1.7.1  
+**Version**: 1.8.0  
 **Ratified**: 2026-12-20  
-**Amended**: 2026-12-21  
+**Amended**: 2026-12-27  
 **Status**: Binding
 
 inkslate is an open-source smart dock display platform for every device supported by CrossPoint Reader. A `DeviceProfile` describes a hardware model. A registered `Device` is one reader. The Xteink X4 Pro is one reference profile. These principles govern every spec, plan, and implementation. A change that violates a principle requires an explicit constitution amendment before it lands.
@@ -22,6 +22,7 @@ Implementation details such as listen ports, URL paths, layout field lists, and 
 - **1.6.2** (2026-12-21): The frame contract names `sleep_screen_size`, matching principle I, instead of the profile’s resolution.
 - **1.7.0** (2026-12-21): In Phase 2 a device app MAY lay out and draw a host-sent description built from a fixed component vocabulary. On an X4 Pro, a full host frame took seconds to draw inside the app sandbox, printed every gray as solid ink, and could not mark a button. The host still decides the content, and pictures are still rendered on the host.
 - **1.7.1** (2026-12-21): Principle III names the screen description beside the frame as something the device pulls from the read-only endpoint. It adds no write route.
+- **1.8.0** (2026-12-27): Principle V keeps the tasks of a feature in `backlog/`, where each points at its spec. No `tasks.md` is written for new work. The `tasks.md` of an earlier spec stays as the record of what was done.
 
 ## Core Principles
 
@@ -87,11 +88,11 @@ inkslate prefers stock CrossPoint Reader (latest stable release forward) plus SD
 
 Every feature starts as a numbered spec directory before implementation.
 
-- New work MUST land as `specs/NNN-<slug>/spec.md`, then `plan.md`, then `tasks.md`.
+- New work MUST land as `specs/NNN-<slug>/spec.md`, then `plan.md`, then tasks in `backlog/` that point at the spec.
 - `spec.md` defines the problem, user stories, requirements, out-of-scope items, and open hardware questions.
 - `plan.md` records the technical approach, contracts, and constitution check.
-- `tasks.md` is an ordered, checkable implementation list.
-- Implementation MUST NOT start until those three files exist and the constitution check in `plan.md` passes.
+- The tasks of a feature are an ordered, checkable list: each has criteria that can be checked, and their order is their dependencies.
+- Implementation MUST NOT start until the spec, the plan and the tasks exist and the constitution check in `plan.md` passes.
 - The host stack MUST be recorded in `plan.md` before renderer work starts.
 - Hardware facts that are still unverified on a given profile MUST be listed as open questions and closed during hardware verification for that profile.
 
