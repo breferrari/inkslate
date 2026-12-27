@@ -10,12 +10,28 @@ One task, one worktree, one pull request.
 **This or `/speckit-implement`?** Use this for the one next ready task, of any feature or of none, such as a fix or a "Shape" task. It plans the task and waits for a yes. Use `/speckit-implement` to go through all the tasks of one feature, phase by phase, with its checklist gate. Both keep the tasks true in the same way, so one can go on where the other stopped.
 
 1. **Clean up** what an earlier session left: `tools/clean-up`. It removes the worktree and local branch of each merged pull request. Pass on every line that says `you decide`, and go on.
-2. **Find it.** `git fetch`, then `tools/backlog task list --ready --json`. Take the first. Pass over one whose description starts with `Waits for`, unless what it waits for is there now. Pass over one with an open question (`needsFeedback` is true) too. If none is left, say what blocks the rest and stop.
+2. **Find it.** `git fetch`, then list the candidates:
+
+   ```sh
+   node -e '
+   const run = c => require("child_process").execSync(c, { encoding: "utf8" })
+   const list = f => JSON.parse(run("tools/backlog task list --json" + f)).tasks
+   const tasks = list(""), main = run("git ls-tree -r --name-only origin/main backlog/tasks")
+   const met = new Set([...list(" --completed"), ...tasks.filter(t => ["Done", "To verify"].includes(t.status))].map(t => t.id))
+   for (const t of tasks) if (t.status === "To Do" && !t.needsFeedback && t.dependencies.every(d => met.has(d)))
+     console.log(t.id, main.includes("/" + t.id.toLowerCase() + " - ") ? "" : "(not on main)", t.title)'
+   ```
+
+   It is the ready list, plus the tasks whose unfinished dependencies are all in To verify: for taking work, those count as met. It leaves out tasks with an open question. Go through it from the top:
+   - A task that is `(not on main)` cannot be claimed yet. Pass over it, and name the branch it is on: `git log --all --source -1 --format=%S -- 'backlog/tasks/ink-N - *'`.
+   - The list has no descriptions. Read each candidate with `tools/backlog task view ink-N --plain` before you take it. Pass over one whose description starts with `Waits for`, unless what it waits for is there now.
+
+   Take the first that is left. If none is, say what blocks the rest and stop.
 3. **Claim it.** Make a worktree beside this one from `origin/main`. In it, set the task to In Progress and assign it. Commit that and push the branch right away, so others see it is taken. From a fork, open a draft pull request too.
 4. **Plan.** Read the task, its spec, and the constitution. A task that begins with "Shape" ends in tasks, not in code: go through `/speckit-specify`, `/speckit-clarify` if something is open, and `/speckit-plan`. Wait for the maintainer's approval of the spec before the plan, and of the plan before `/speckit-tasks`. That step creates the feature's tasks and sets the "Shape" task Done, all in this one pull request. `/speckit-specify` always makes a new directory: a spec the task already refers to is context to read, never the directory to write. Your worktree is new, so Spec Kit does not know the feature there: name the new directory on each later step as `specs/NNN-name`, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. For any other, write a short plan in the task, show it, and **wait for a yes from the person you work for**. No answer is not a yes.
 5. **Build, test first.** One failing test per criterion, failing for the right reason. Unit tests sit beside the code, tests of the public API in the crate's `tests/`, and the app's walks in `apps/dock/tests/`. Tick each criterion in the commit that meets it.
 6. **Check.** Run the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards): the four host commands, and the app's three from `apps/dock/` if that folder changed. Read the change against the Rust standards there. For anything on screen, look at it in portrait and in landscape, and with keys alone and touch alone. Open every new reference screen before keeping it.
-7. **Close.** Give each criterion its evidence, set the task to Done, or to To verify if every open criterion is something the maintainer can try right now, and say in the task what to try. Update the spec if behaviour changed, and any document the change made stale. All of it goes in the same pull request.
+7. **Close.** Give each criterion its evidence, and set the task to Done when every criterion is met. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. Update the spec if behaviour changed, and any document the change made stale. All of it goes in the same pull request.
 8. **Open the pull request** against `main`, assigned to `@me` if you have write access. Read the task once more: a pull request is not ready while a task it touches says something else than the work. Report what was checked and what was not. The maintainer merges.
 9. **Clean up once it is merged.** From another worktree with the current `main`, run `tools/clean-up`. If it says `you decide`, ask the person you work for: never force it. It leaves the remote branch, and so does GitHub in this repository. Delete your own there.
 

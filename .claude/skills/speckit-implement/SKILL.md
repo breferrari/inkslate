@@ -163,7 +163,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Respect dependencies**: Run sequential tasks in dependency order, parallel tasks can run together
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
-   - **Validation checkpoints**: Verify each phase completion before proceeding. A task in To verify, whose open criteria only the maintainer can try, does not hold up the next phase
+   - **Validation checkpoints**: Verify each phase completion before proceeding. A task in To verify does not hold up the next phase: for taking work, a dependency in To verify counts as met
    - **Claim a task**: Work on a branch, in a worktree of its own. Set the task to In Progress and assign it, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`, in the commit that starts it. Push that commit, so others see it is taken. Pass over a task somebody else has
    - **Pull requests**: Each one leaves the host and the reader app working together, and holds one task, or tasks of one phase that belong together. The maintainer merges
 
@@ -181,7 +181,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
    - **IMPORTANT** Tick each criterion in the commit that meets it, with `tools/backlog task edit ink-N --check-ac <index>`, and note its evidence on the task. Never tick one that was not met.
-   - **IMPORTANT** For completed tasks, make sure to set the end state in the pull request that finishes them, by the rule in [`AGENTS.md`](../../../AGENTS.md#tasks): Done when every criterion is met, or To verify when every open criterion is something the maintainer can try right now, and the task says what to try.
+   - **IMPORTANT** For completed tasks, make sure to set the end state in the pull request that finishes them, by the rule in [`AGENTS.md`](../../../AGENTS.md#tasks): Done when every criterion is met. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done.
    - A question that holds up a task goes on it with `tools/backlog task ask`. Go on with a task that does not wait for it.
    - A choice between alternatives that the spec, the plan and the recorded decisions do not settle needs the maintainer's yes. Ask it on the task, and record the answer as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Name the decision on the task with `tools/backlog task edit ink-N --add-decision decision-N`.
 

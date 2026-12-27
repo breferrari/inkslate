@@ -55,7 +55,7 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
-**What a status says.** A task is In Progress while somebody builds it. It goes to To verify when all that can be built is merged and every open criterion is something the maintainer can try right now, and the task says what to try. It is Done when every criterion is met.
+**What a status says.** A task is In Progress while somebody builds it. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency in To verify counts as met. The ready list leaves such a task out, so [`/next-task`](.claude/skills/next-task/SKILL.md) looks for it with a command of its own.
 
 **A task is kept true as part of the work.** Whoever works on a task MUST do this:
 
