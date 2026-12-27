@@ -58,7 +58,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Goal
 
-Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, and the feature's tasks in the backlog, which `tasks.md` lists) before implementation. When `data-model.md` exists, also check constrained-field task citations and constraint consistency against it. This command MUST run only after `/speckit-tasks` has successfully produced the tasks and a complete `tasks.md`.
+Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, and the feature's tasks in the backlog) before implementation. When `data-model.md` exists, also check constrained-field task citations and constraint consistency against it. This command MUST run only after `/speckit-tasks` has successfully produced the feature's tasks.
 
 ## Operating Constraints
 
@@ -70,15 +70,15 @@ Identify inconsistencies, duplications, ambiguities, and underspecified items ac
 
 ### 1. Initialize Analysis Context
 
-Run `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` once from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
+Run `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --include-tasks` once from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
-- TASKS = FEATURE_DIR/tasks.md (the ids), and the tasks themselves: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full
+- TASKS = the feature's tasks in the backlog: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
 - CONTRACTS = FEATURE_DIR/contracts/ (optional)
 - DATA_MODEL = FEATURE_DIR/data-model.md (optional)
 
-Note the commit you read. Abort with an error message if any required file is missing or the feature has no tasks (instruct the user to run missing prerequisite command).
+Note the commit you read. The script checks spec.md and plan.md, so check the tasks yourself. Abort with an error message if any required file is missing or the feature has no tasks in the backlog (instruct the user to run missing prerequisite command).
 For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
 ### 2. Load Artifacts (Progressive Disclosure)
@@ -109,12 +109,8 @@ Load only the minimal necessary context from each artifact:
 - Task IDs and statuses
 - Descriptions and acceptance criteria
 - Phase grouping and story (labels)
-- Dependencies (none between two tasks: they are parallel)
+- Dependencies, which are the order (none between two tasks: they are parallel)
 - Referenced file paths
-
-**From tasks.md:**
-
-- Task IDs, their order, and the phases
 
 **From data-model.md (if present):**
 
@@ -188,7 +184,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 - Two places that cannot both be true, in the spec, its contracts, the plan, the constitution or the tasks
 - A task that promises something which needs work from a task it does not wait for
-- Ids in tasks.md without a task, or tasks of the feature that tasks.md does not list (in specs 001 to 007, `tasks.md` is the record of what was done before the backlog, and its old `T` ids are not findings)
+- In specs 001 to 007, the old `T` ids of `tasks.md` are a record and not findings
 
 #### G. Refute Each Finding
 
@@ -205,7 +201,7 @@ Use this heuristic to prioritize findings:
 - **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 
-For the checks this repository adds: a requirement part or a step of the plan without a task, a principle no task names, and a promise without its dependency are **HIGH**, unless CRITICAL applies. A task that serves nothing, and a tasks.md that does not match the backlog, are **MEDIUM**. An ambiguity is **HIGH** when two people could follow every word and build things so different that the maintainer would send one back, and nothing in the spec, the plan, the tasks or what they point to settles it.
+For the checks this repository adds: a requirement part or a step of the plan without a task, a principle no task names, and a promise without its dependency are **HIGH**, unless CRITICAL applies. A task that serves nothing is **MEDIUM**. An ambiguity is **HIGH** when two people could follow every word and build things so different that the maintainer would send one back, and nothing in the spec, the plan, the tasks or what they point to settles it.
 
 ### 6. Produce Compact Analysis Report
 
