@@ -62,7 +62,7 @@ Identify inconsistencies, duplications, ambiguities, and underspecified items ac
 
 ## Operating Constraints
 
-**STRICTLY READ-ONLY**: Do **not** modify any files or tasks, also when the fix is obvious. The one thing this command may write is a new backlog task for each finding the user accepts in step 8. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
+**STRICTLY READ-ONLY**: Do **not** modify any files or tasks, also when the fix is obvious. The one thing this command may write is a new backlog task for each finding the maintainer accepts in step 8. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
 
 **Constitution Authority**: The project constitution (`.specify/memory/constitution.md`) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `/speckit-analyze`.
 
@@ -77,8 +77,14 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
 - TASKS = the feature's tasks in the backlog: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
+- PLAN_OF_TASKS = the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes
 - CONTRACTS = FEATURE_DIR/contracts/ (optional)
 - DATA_MODEL = FEATURE_DIR/data-model.md (optional)
+- RESEARCH = FEATURE_DIR/research.md (optional)
+- QUICKSTART = FEATURE_DIR/quickstart.md (optional)
+- CHECKLISTS = FEATURE_DIR/checklists/ (optional)
+
+Optional means that the feature may not have it. **Where it exists, reading it is required.** The script does not list checklists/, so look in FEATURE_DIR yourself.
 
 Note the commit you read. The script checks spec.md and plan.md, so check the tasks yourself. Abort with an error message if any required file is missing or the feature has no tasks in the backlog (instruct the user to run missing prerequisite command).
 For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
@@ -105,6 +111,16 @@ Load only the minimal necessary context from each artifact:
 **From contracts/ (if present):**
 
 - Numbered rules and table rows
+
+**From research.md, quickstart.md and checklists/ (each one that exists):**
+
+- research.md: the decisions, their rationale, and the alternatives that were turned down
+- quickstart.md: the scenarios, what they need, and the results they expect
+- checklists/: the items still unticked, and what each one asks about
+
+**From the plan of tasks:**
+
+- The goal, independent test and checkpoint of each phase, the dependencies, and the implementation strategy
 
 **From the backlog tasks:**
 
@@ -184,7 +200,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 - Task-stated field constraints that contradict data-model.md, even when a valid citation is present. Compare any clearly identified field's task prose even when its citation is missing; check length, nullable/required status, enum values, and validation rules
 - For each field mismatch, identify the exact `Entity.field`, task ID, canonical and task-stated restrictions, and both source locations. Do not flag citation-only tasks or semantically matching paraphrases for omitting/rewording constraint values. Do not invent canonical values when the source restriction is unclear; use the existing ambiguity/underspecification passes for unclear definitions
 
-- Two places that cannot both be true, in the spec, its contracts, the plan, the constitution or the tasks
+- Two places that cannot both be true, in the spec, its contracts, the plan, any other file of the feature, the constitution, the tasks or their plan
 - A task that promises something which needs work from a task it does not wait for
 - In specs 001 to 007, the old `T` ids of `tasks.md` are a record and not findings
 
@@ -312,7 +328,7 @@ After reporting, check if `.specify/extensions.yml` exists in the project root.
 
 ### Analysis Guidelines
 
-- **NEVER modify files** (this is read-only analysis; step 8 only creates the tasks the user accepted)
+- **NEVER modify files** (this is read-only analysis; step 8 only creates the tasks the maintainer accepted)
 - **NEVER hallucinate missing sections** (if absent, report them accurately)
 - **Prioritize constitution violations** (these are always CRITICAL)
 - **Use examples over exhaustive rules** (cite specific instances, not generic patterns)
