@@ -188,7 +188,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 - Two places that cannot both be true, in the spec, its contracts, the plan, the constitution or the tasks
 - A task that promises something which needs work from a task it does not wait for
-- Ids in tasks.md without a task, or tasks of the feature that tasks.md does not list
+- Ids in tasks.md without a task, or tasks of the feature that tasks.md does not list (in specs 001 to 007, `tasks.md` is the record of what was done before the backlog, and its old `T` ids are not findings)
 
 #### G. Refute Each Finding
 
@@ -307,7 +307,7 @@ After reporting, check if `.specify/extensions.yml` exists in the project root.
 - **NEVER hallucinate missing sections** (if absent, report them accurately)
 - **Prioritize constitution violations** (these are always CRITICAL)
 - **Use examples over exhaustive rules** (cite specific instances, not generic patterns)
-- **Report zero issues gracefully** (emit success report with coverage statistics)
+- **Report zero issues gracefully** (emit success report with coverage statistics, and say "Nothing found")
 
 ## Context
 

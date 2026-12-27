@@ -114,6 +114,7 @@ For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot
 also reads other branches, so the task's file in this checkout decides its status, and one without
 a file here is not done. If a task is not Done, name it and stop, unless the person you work for
 asks to go on. The exception is a task in To verify that only waits for a reader: name it, and go on.
+Tasks you create later go on a branch from there, never on `main` itself.
 
 ### 2. Load Artifacts (Progressive Disclosure)
 
@@ -149,7 +150,7 @@ Load only the minimal necessary context from each artifact:
 Create an internal model (do not echo raw artifacts):
 
 - **Requirements inventory**: one stable key per FR-### / SC-### / user-story acceptance
-  scenario (e.g. `US1/AC2`), plus the plan decisions and constitution principles that
+  scenario (e.g. `US1/AC2`), edge case and table row, plus every part of the plan and the constitution principles that
   impose buildable obligations: every MUST rule the feature's code could break. Split an item
   that asks for several things into its parts. What is asked for in several places is one part.
 - **Code-scope map**: from the file paths named in `plan.md` and the tasks, plus a keyword
@@ -276,7 +277,10 @@ Then create the tasks and append their ids to the **end** of `tasks.md`, per the
    separately-numbered one below it — do not touch the old one.
 5. Check that each new task is in the feature's list once.
 
-**If there are no actionable findings** (`converged` outcome):
+**If open tasks cover every finding that is left**: create nothing, leave `tasks.md` unchanged, and
+name those tasks. This is not `converged`: the work is known, not built.
+
+**If there are no findings** (`converged` outcome):
 
 - Do **not** modify `tasks.md` at all — no empty phase header — and create no task.
 - Report: **"✅ Converged — the implementation satisfies the spec, plan, and tasks."**
