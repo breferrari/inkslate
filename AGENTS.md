@@ -51,7 +51,7 @@ Read these before specifying, planning, or implementing:
 
 ## Tasks
 
-Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No other document holds the state of a task. The backlog also holds the open [questions](#questions), the [decisions](#decisions), and a [milestone](#milestones) for each feature. The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for reports from outside; each becomes a task that links back.
+Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No other document holds the state of a task. The backlog also holds the open [questions](#questions), the [decisions](#decisions), and a [milestone](#milestones) for each feature. The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for people [without write access](#how-work-moves); each becomes a task that links back.
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
@@ -72,16 +72,16 @@ This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for i
 
 1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. What is open goes on the feature's "Shape" task as a question, and what the plan decides goes to `backlog/decisions/`. The maintainer approves the spec, then the plan. After the plan, wait for that approval.
 2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, in the feature's milestone, after the maintainer's yes to the list. Then `/speckit-analyze` reports what does not fit, before the first task is taken. Each finding the maintainer accepts becomes a task. The others create nothing. The "Shape" task is Done once the feature's tasks exist. The spec, the plan, and the tasks reach `main` in the pull request of that "Shape" task, before any of the feature's build tasks is taken.
-3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
+3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`, and one task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
 6. **Look back:** when each of a feature's tasks is Done, or in To verify and waits only for a reader, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
 
-A small fix skips step 1. For anything larger, open an issue before you build it.
+A small fix skips step 1.
 
-**Without write access,** work from a fork. Open a draft pull request when you take a task, so others see it is taken.
+**With write access,** the task is the entry: create it, and open no issue. **Without write access,** open an issue for anything larger than a small fix. It becomes a task that links back. Then work from a fork. Open a draft pull request when you take a task, so others see it is taken.
 
-`/speckit-constitution` establishes or amends the project principles. Optional quality command: `/speckit-checklist`. It offers a task for what a checklist leaves open, in the same way.
+`/speckit-constitution` establishes or amends the project principles. Optional quality command: `/speckit-checklist`. It runs after the plan, because its script needs one, and before `/speckit-tasks`. It offers a task for what a checklist leaves open, in the same way.
 
 The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other agents can add native Spec Kit commands with:
 
@@ -157,7 +157,7 @@ An open question does not take a task off the ready list: pass over a task that 
 
 ### Decisions
 
-A decision made while shaping or building is recorded in `backlog/decisions/`: a choice of a plan, a ruling the maintainer gives in answer to a question, or a choice between alternatives that a task had to make. It names the spec or the task it came from. New decisions go there, and the earlier ones are in [`docs/decisions.md`](docs/decisions.md), which stays as it is.
+A decision made while shaping or building is recorded in `backlog/decisions/`: a choice of a plan, a ruling the maintainer gives in answer to a question, or a choice between alternatives that a task had to make. It names the spec or the task it came from. New decisions go there, and the earlier ones are in [`docs/decisions.md`](docs/decisions.md). That file is not moved or rewritten into the backlog, and it is still corrected when a fact in it goes stale. A decision here may link an ADR in `docs/adr/`, and does not replace it.
 
 A ruling that answers a question on a task:
 
@@ -202,7 +202,7 @@ These rules come from the constitution. A change that violates a principle needs
 - Keep Phase 0 and Phase 1 working on every CrossPoint device, including ESP32-C3 readers without PSRAM. Host-side rendering is what makes that possible.
 - Mark profiles `upstream-documented` until physical-device testing in Step 0. Do not treat unverified gray levels, controllers, or power-detect behavior as confirmed. Use `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Serve a 2-bit BMP with native palette `0/85/170/255`.
 - Implement the host as one Rust Cargo workspace. The crates are in [`plan.md`](specs/001-smart-dock-mvp/plan.md#host-stack).
-- Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback requires an ADR: a decision in `backlog/decisions/` with Context, Decision, and Consequences, accepted before the work starts. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
+- Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback requires an ADR in `docs/adr/NNNN-<slug>.md` with Context, Decision, and Consequences. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
 - Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_deck`, `dock_macropad`, `dock_status`, `dock_list_devices`, `dock_ask`, `dock_answer`, and `dock_withdraw`. The action secret is managed with `inkslate device actions`, never over MCP. Actions, and the commands they run, are managed with `inkslate action`: no tool adds, changes, or reads a command.
 - The public listener has three routes per device and no others: the frame, the screen description, and `POST /d/{device_id}/action`. The deck is an answer of the screen route, `?deck`, not a fourth. A press is accepted only with a valid signature under the device's action secret.
 - Publish the public frame pull with Tailscale Funnel on HTTPS 443. Publish tailnet MCP/CLI with `tailscale serve` on HTTPS 8443.

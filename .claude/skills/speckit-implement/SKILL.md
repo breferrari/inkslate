@@ -165,7 +165,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **File-based coordination**: Tasks affecting the same files must run sequentially
    - **Validation checkpoints**: Verify each phase completion before proceeding. A task in To verify does not hold up the next phase: for taking work, a dependency in To verify counts as met
    - **Claim a task**: Work on a branch, in a worktree of its own. Set the task to In Progress and assign it, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`, in the commit that starts it. Push that commit, so others see it is taken. Pass over a task somebody else has
-   - **Pull requests**: Each one leaves the host and the reader app working together, and holds one task, or tasks of one phase that belong together. The maintainer merges
+   - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Each pull request leaves the host and the reader app working together. The maintainer merges
 
 7. Implementation execution rules:
    - **Setup first**: Initialize project structure, dependencies, configuration

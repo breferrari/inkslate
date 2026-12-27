@@ -12,6 +12,8 @@ disable-model-invocation: false
 ---
 
 
+**When**: This command runs after `/speckit-plan`, and before `/speckit-tasks`. Its script stops without a plan.md.
+
 ## Checklist Purpose: "Unit Tests for English"
 
 **CRITICAL CONCEPT**: Checklists are **UNIT TESTS FOR REQUIREMENTS WRITING** - they validate the quality, clarity, and completeness of requirements in a given domain.
