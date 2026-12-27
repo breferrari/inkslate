@@ -39,6 +39,11 @@ const files = path => [
 ]
 const extra = (from, branch) => { try { return git('log', '--format=%h %s', `${from}..refs/heads/${branch}`, '--').split('\n').filter(Boolean) } catch { return [] } }
 
+// Another run may take the same worktree or branch away first. What is gone is done, not a failure.
+const holds = path => git('worktree', 'list', '--porcelain', '-z').split('\0').includes(`worktree ${path}`)
+const stands = branch => git('for-each-ref', '--format=%(refname:lstrip=2)', `refs/heads/${branch}`).split('\n').includes(branch)
+const drop = (left, ...a) => { try { git(...a) } catch (e) { if (left()) throw e } }
+
 let failed = false
 const say = (what, name, text) => console.log(`${what.padEnd(12)} ${name}: ${text}`)
 for (const t of trees) if (!t.branch && !t.main) say('keep', t.path, 'it has no branch')
@@ -59,14 +64,14 @@ for (const [branch, tip] of branches) {
     ask(`its last commit is not the last commit of #${pull.number}${more.length ? `. Not in the pull request: ${some(more)}` : ''}`); continue
   }
   try {
-    if (tree && !existsSync(tree.path)) { ask(`merged in #${pull.number}, but its folder is missing: ${tree.path}`); continue }
-    const there = tree ? files(tree.path) : []
+    if (tree && !existsSync(tree.path) && holds(tree.path)) { ask(`merged in #${pull.number}, but its folder is missing: ${tree.path}`); continue }
+    const there = tree && existsSync(tree.path) ? files(tree.path) : []
     if (there.length) { ask(`merged in #${pull.number}, but ${tree.path} still has ${some(there)}`); continue }
     if (!dry) {
-      if (tree) git('worktree', 'remove', tree.path) // never --force: git looks once more by itself
-      git('branch', '-D', branch) // -d refuses, because a squash merge leaves the branch's own commits unmerged
+      if (tree) drop(() => holds(tree.path), 'worktree', 'remove', tree.path) // never --force: git looks once more by itself
+      drop(() => stands(branch), 'branch', '-D', branch) // -d refuses, because a squash merge leaves the branch's own commits unmerged
     }
     say(dry ? 'would remove' : 'removed', branch, `merged in #${pull.number}, last commit ${tip.slice(0, 10)}${tree ? `, with its worktree ${tree.path}` : ''}`)
-  } catch (e) { failed = true; ask(`git failed: ${why(e)}`) }
+  } catch (e) { if (!stands(branch)) { say('removed', branch, 'by another run'); continue } failed = true; ask(`git failed: ${why(e)}`) }
 }
 process.exit(failed ? 1 : 0)

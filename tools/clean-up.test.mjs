@@ -62,7 +62,7 @@ git(repo, 'config', 'status.showUntrackedFiles', 'no') // a person's own setting
 // Finished: what a build made is no reason to stay, and a branch may have lost its worktree already.
 merged('done'); for (const d of ['target', 'apps/dock/target', 'apps/dock/build']) { mkdirSync(join(at('done'), d), { recursive: true }); writeFileSync(join(at('done'), d, 'x'), 'x') }
 mkdirSync(join(at('done'), '.specify')); writeFileSync(join(at('done'), '.specify', 'feature.json'), '{}')
-merged('done-no-tree'); git(repo, 'worktree', 'remove', at('done-no-tree'))
+merged('raced'); merged('done-no-tree'); git(repo, 'worktree', 'remove', at('done-no-tree'))
 
 const state = () => git(repo, 'for-each-ref') + git(repo, 'worktree', 'list', '--porcelain')
 const before = state(), same = name => check(name, state() === before && existsSync(at('done')), 'something was removed')
@@ -81,9 +81,13 @@ check('--dry-run says what it would remove', shown.status === 0 && /would remove
 same('--dry-run removes nothing')
 
 // A hook leaves GIT_DIR behind, which would point every question at one worktree.
+// Another run removes `raced` just before this one does.
+const realGit = execFileSync('sh', ['-c', 'command -v git'], { env, encoding: 'utf8' }).trim()
+writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *"worktree remove ${at('raced')}") "${realGit}" "$@"; "${realGit}" branch -qD raced;; esac\nexec "${realGit}" "$@"\n`); chmodSync(join(bin, 'git'), 0o755)
 const real = cleanUp([], { GIT_DIR: join(repo, '.git'), GIT_WORK_TREE: repo })
 check('it ends well', real.status === 0, `exit ${real.status}, said ${real.said}`)
 check('a merged task loses its worktree', !existsSync(at('done')), real.said)
+check('what another run removed is no failure', !has('raced') && !existsSync(at('raced')) && !/git failed/.test(real.said), real.said)
 check('and its branch', !has('done'), real.said)
 check('a merged branch without a worktree goes too', !has('done-no-tree'), real.said)
 for (const [branch, why] of Object.entries(refused)) {
