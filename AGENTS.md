@@ -118,7 +118,9 @@ Use `tools/backlog` to change tasks, not an editor. It runs a pinned Backlog.md 
 
 ### The same id twice
 
-It shows by itself: the push of the claim is rejected because the branch name is taken, or `tools/backlog task list` says "Conflicting task IDs across branches" after a fetch. The branch that is merged keeps the ids. If neither is, the one that pushed first does. The other gives its own tasks new ids before it brings `main` in, and touches no file of the other branch:
+A doubled task shows when the push of the claim is rejected because the branch name is taken, or after a fetch, when `tools/backlog task list` says "Conflicting task IDs across branches". A doubled document or decision shows only in `tools/backlog doc list` and `tools/backlog decision list`.
+
+For one task that began with a title, start again, as step 3 of [`/next-task`](.claude/skills/next-task/SKILL.md) says. For a feature that is shaped already, give its tasks new ids. If one side is merged, the other does it. If neither is, whoever notices does it, and pushes at once so that the other sees it. Do it before you bring `main` in. It touches no file of the other branch:
 
 ```bash
 git fetch
@@ -132,7 +134,9 @@ tools/backlog config set checkActiveBranches true
 tools/backlog draft promote draft-N                  # each of them, in the same order: it gets a free id
 ```
 
-A task keeps its text and state, and the dependencies between your tasks follow. Create the document and the decision again with the new task ids in their text, and link them with `--add-doc` and `--add-decision`. Do not use `tools/backlog doctor --fix` for this: it goes by file name, and may renumber the task that is on `main`.
+A task keeps its text and state, and the dependencies between your tasks follow. Create the document and the decision again with the new task ids in their text, link them with `--add-doc` and `--add-decision`, and change the old ids in the spec's files too. If the branch has an old id in its name, rename it with `git branch -m`. Do not use `tools/backlog doctor --fix` for this: it goes by file name, and may renumber the task that is on `main`.
+
+If both sides are merged, `task list` fails for everyone. On a branch from `main`, delete the backlog files of the side that keeps its ids, do the same steps for the other side, bring the deleted files back with `git restore`, and open a pull request.
 
 ### The tasks of one feature
 
