@@ -21,49 +21,87 @@ Read these before specifying, planning, or implementing:
 - [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html))
 - [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) — MVP specification
 - [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) — MVP implementation plan
-- [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — MVP task list
+- [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — what was done for the MVP before the backlog
 - [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) — Phase 2 live dock specification (draft)
 - [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) — plan for its first increment, described screens
 - [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame
 - [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) — its plan
-- [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) — its task list
+- [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) — what was done for it before the backlog
 - [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) — Agent Approvals: buttons, signed presses, and one page that uses them
 - [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan
 - [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) — the screen description, version 3, and the signed press
-- [`specs/004-agent-approvals/tasks.md`](specs/004-agent-approvals/tasks.md) — its task list
+- [`specs/004-agent-approvals/tasks.md`](specs/004-agent-approvals/tasks.md) — what was done for it before the backlog
 - [`specs/005-frame-deck/spec.md`](specs/005-frame-deck/spec.md) — the local frame deck: pages the reader flips without the network
 - [`specs/005-frame-deck/plan.md`](specs/005-frame-deck/plan.md) — its plan
 - [`specs/005-frame-deck/contracts/deck.md`](specs/005-frame-deck/contracts/deck.md) — what the screen route answers with a deck
-- [`specs/005-frame-deck/tasks.md`](specs/005-frame-deck/tasks.md) — its task list
+- [`specs/005-frame-deck/tasks.md`](specs/005-frame-deck/tasks.md) — what was done for it before the backlog
 - [`specs/006-macropad/spec.md`](specs/006-macropad/spec.md) — the macropad: keys on the reader that run the operator's commands
 - [`specs/006-macropad/plan.md`](specs/006-macropad/plan.md) — its plan
 - [`specs/006-macropad/contracts/macropad.md`](specs/006-macropad/contracts/macropad.md) — the screen description, version 4, and what a press runs
-- [`specs/006-macropad/tasks.md`](specs/006-macropad/tasks.md) — its task list
+- [`specs/006-macropad/tasks.md`](specs/006-macropad/tasks.md) — what was done for it before the backlog
 - [`specs/007-now-playing/spec.md`](specs/007-now-playing/spec.md) — Now Playing in the dock app, with its cover and buttons
 - [`specs/007-now-playing/plan.md`](specs/007-now-playing/plan.md) — its plan
 - [`specs/007-now-playing/contracts/now-playing.md`](specs/007-now-playing/contracts/now-playing.md) — the page, version 5, and its cover
-- [`specs/007-now-playing/tasks.md`](specs/007-now-playing/tasks.md) — its task list
+- [`specs/007-now-playing/tasks.md`](specs/007-now-playing/tasks.md) — what was done for it before the backlog
 
-## Spec Kit workflow
+## Who decides
 
-This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit). Follow the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`, then `tasks.md`. Implementation starts only after those files exist and the constitution check in `plan.md` passes.
+- **The maintainer** is [@breferrari](https://github.com/breferrari). The specs call them the owner. They decide scope, releases, and the constitution, approve specs and plans, and merge. Offer ideas, don't schedule them.
+- **You** are whoever is contributing, or the agent working for them. An agent asks the person it works for before it starts a task or publishes in their name. Only the maintainer's own yes counts as the maintainer's.
 
-Core commands:
+## Tasks
 
-1. `/speckit-constitution` — establish or amend project principles
-2. `/speckit-specify` — create the baseline specification
-3. `/speckit-plan` — create the implementation plan
-4. `/speckit-tasks` — generate the actionable task list
-5. `/speckit-implement` — execute the implementation
-6. `/speckit-converge` — assess the codebase and append remaining work as tasks
+Tasks live only in [`backlog/`](backlog/tasks), with their order, state, and questions. No other document holds the state of a task. The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for reports from outside; each becomes a task that links back.
 
-Optional quality commands: `/speckit-clarify`, `/speckit-analyze`, `/speckit-checklist`.
+**No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
-Initialized Spec Kit command skills live in the skill directory created by `specify init`. Other agents can add native Spec Kit commands with:
+**What a status says.** A task is In Progress while somebody builds it. It goes to To verify when all that can be built is merged and every open criterion is something the maintainer can try right now, and the task says what to try. It is Done when every criterion is met.
+
+**A task is kept true as part of the work.** Whoever works on a task MUST do this:
+
+- The task moves to In Progress in the commit that starts it.
+- Each criterion is ticked in the commit that meets it.
+- The pull request that finishes the task sets its end state before it is merged.
+- A pull request is not ready while a task it touches says something else than the work.
+
+**The emulator and the readers.** A pass on a reader's real firmware in the emulator meets a criterion about how the app behaves. What only a panel or a hand can show stays open for the maintainer, and holds up nothing else.
+
+## How work moves
+
+This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) up to the plan, and [Backlog.md](https://github.com/MrLesk/Backlog.md) for the tasks.
+
+1. **Shape:** `/speckit-specify`, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. The maintainer approves the spec, then the plan. Stop after the plan.
+2. **Split:** `/split-plan` turns the plan into tasks. It also writes the feature's `tasks.md`, which the constitution asks for: the ids of its tasks in order, and nothing about their state. Then `/check-spec` reports what does not fit, before the first task is taken.
+3. **Build:** `/next-task` takes one task to a pull request against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
+4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
+5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
+6. **Look back:** when a feature's tasks are all done, `/find-gaps` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
+
+A small fix skips step 1. For anything larger, open an issue before you build it.
+
+**Without write access,** work from a fork. Open a draft pull request when you take a task, so others see it is taken.
+
+`/speckit-constitution` establishes or amends the project principles. Optional quality commands: `/speckit-clarify`, `/speckit-checklist`.
+
+The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other agents can add native Spec Kit commands with:
 
 ```bash
 specify integration install <key>
 ```
+
+Spec Kit's own tasks, implement, analyze, and converge steps are not used here, because they keep tasks in a second place. Installing or updating Spec Kit may bring them back: remove them again.
+
+## Commands
+
+```bash
+tools/backlog task list --ready --plain   # what can be taken now
+tools/backlog task view ink-N --plain     # one task in full
+tools/backlog board                       # the board; `tools/backlog browser` opens it as a page
+tools/clean-up --dry-run                  # which merged worktrees and branches would go
+node tools/clean-up.test.mjs              # after a change to tools/clean-up
+```
+
+Use `tools/backlog` to change tasks, not an editor. It runs a pinned Backlog.md through `npx`, so it needs Node and installs nothing. `tools/backlog instructions` explains it. The checks before a commit are under [Rust standards](#rust-standards).
 
 ## Repo rules
 
