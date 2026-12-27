@@ -98,14 +98,14 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 6. **Create the tasks**: Add the feature's milestone if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. It has the name of the feature's directory. Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
 
-   **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task to it in one call:
+   **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task and the "Shape" task to it in one call:
 
    ```sh
    tools/backlog doc create "Plan of tasks: NNN-name" -l plan-of-tasks -c "$(cat <file>)"
    tools/backlog task edit ink-N ink-M --add-doc doc-N
    ```
 
-   If the feature has the document already, change it with `tools/backlog doc edit doc-N --content "$(cat <file>)"`.
+   If the feature has the document already, change it with `tools/backlog doc edit doc-N --content "$(cat <file>)"`. That replaces the whole text, so start the file from `tools/backlog doc view doc-N --json`, or from the document's file in `backlog/docs/` without its frontmatter.
 
 7. **Check the result**:
    - `tools/backlog doc view doc-N --plain` shows the whole plan of tasks, and `tools/backlog task view ink-N --plain` names the document on each task

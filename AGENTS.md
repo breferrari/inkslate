@@ -91,7 +91,9 @@ specify integration install <key>
 
 The steps are Spec Kit's own, changed where they read or write tasks, questions, decisions, and milestones. So are single lines of the plan and checklist templates. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
 
-Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without a stop. There `/speckit-implement` stops by itself, because the feature's tasks are not on `main` yet.
+Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without waiting for one.
+
+That cycle cannot run through in one go here. `/speckit-implement` stops until the pull request of the "Shape" task is merged, because the feature's tasks are not on `main` before that. Run `/speckit-implement` again after the merge.
 
 ## Commands
 
@@ -123,11 +125,12 @@ Both lists also read other branches. `tools/backlog task view ink-N --plain` sho
 
 ### The plan of tasks
 
-What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it, and every task it creates links to it.
+What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it, and the "Shape" task and every task it creates link to it. The tool cannot edit the text of a milestone, so the plan of tasks is not kept there.
 
 ```bash
 tools/backlog doc list --search "Plan of tasks: NNN-name" --plain   # its id
 tools/backlog doc view doc-N --plain
+tools/backlog doc edit doc-N --content "$(cat <file>)"               # replaces the whole text
 ```
 
 Specs 001 to 007 have it in their `tasks.md`.

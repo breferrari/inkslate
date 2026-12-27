@@ -4,7 +4,7 @@ workflow:
   name: "Full SDD Cycle"
   version: "1.0.2"
   author: "GitHub"
-  description: "Runs specify → plan → tasks → implement with review gates"
+  description: "Runs specify → plan → tasks with review gates. Implement then stops until the pull request with the tasks is merged"
 
 requires:
   # Gate verdict inputs require CLI 0.15.1 or later.
@@ -73,6 +73,9 @@ steps:
     input:
       args: "{{ inputs.spec }}"
 
+  # In this repository, implement stops here on the first run. The spec, the
+  # plan, and the tasks reach main in the pull request of the "Shape" task,
+  # before any build task is taken. After the merge, run /speckit-implement.
   - id: implement
     command: speckit.implement
     integration: "{{ inputs.integration }}"
