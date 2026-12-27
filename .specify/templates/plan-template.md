@@ -51,7 +51,7 @@ specs/[###-feature]/
 ├── data-model.md        # Phase 1 output (/speckit-plan command)
 ├── quickstart.md        # Phase 1 output (/speckit-plan command)
 ├── contracts/           # Phase 1 output (/speckit-plan command)
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+└── tasks.md             # Ids of the feature's tasks, in order (/split-plan command - NOT created by /speckit-plan)
 ```
 
 ### Source Code (repository root)

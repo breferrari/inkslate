@@ -1,0 +1,36 @@
+---
+name: next-task
+description: Take the next ready inkslate task from Backlog.md (tools/backlog) and carry it to one pull request. Use in this repository when the user says "take next", "next task" or "keep going", or when no specific task is named. Do not pick work from ROADMAP.md, which describes the phases and only points at tasks.
+---
+
+# next-task
+
+One task, one worktree, one pull request.
+
+1. **Clean up** what an earlier session left: `tools/clean-up`. It removes the worktree and local branch of each merged pull request. Pass on every line that says `you decide`, and go on.
+2. **Find it.** `git fetch`, then `tools/backlog task list --ready --json`. Take the first. Pass over one whose description starts with `Waits for`, unless what it waits for is there now. If none is left, say what blocks the rest and stop.
+3. **Claim it.** Make a worktree beside this one from `origin/main`. In it, set the task to In Progress and assign it. Commit that and push the branch right away, so others see it is taken. From a fork, open a draft pull request too.
+4. **Plan.** Read the task, its spec, and the constitution. A task that begins with "Shape" ends in an approved spec and plan, not in code: go through `/speckit-specify` and `/speckit-plan`. For any other, write a short plan in the task, show it, and **wait for a yes from the person you work for**. No answer is not a yes.
+5. **Build, test first.** One failing test per criterion, failing for the right reason. Unit tests sit beside the code, tests of the public API in the crate's `tests/`, and the app's walks in `apps/dock/tests/`. Tick each criterion in the commit that meets it.
+6. **Check.** Run the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards): the four host commands, and the app's three from `apps/dock/` if that folder changed. Read the change against the Rust standards there. For anything on screen, look at it in portrait and in landscape, and with keys alone and touch alone. Open every new reference screen before keeping it.
+7. **Close.** Give each criterion its evidence, set the task to Done, or to To verify if every open criterion is something the maintainer can try right now, and say in the task what to try. Update the spec if behaviour changed, and any document the change made stale. All of it goes in the same pull request.
+8. **Open the pull request** against `main`, assigned to `@me` if you have write access. Read the task once more: a pull request is not ready while a task it touches says something else than the work. Report what was checked and what was not. The maintainer merges.
+9. **Clean up once it is merged.** From another worktree with the current `main`, run `tools/clean-up`. If it says `you decide`, ask the person you work for: never force it. It leaves the remote branch, and so does GitHub in this repository. Delete your own there.
+
+## The emulator and the readers
+
+A pass on a reader's real firmware in the emulator meets a criterion about how the app behaves. What only a panel or a hand can show, such as grays, ghosting, or how a swipe feels, stays an open criterion for the maintainer. A profile never becomes `hardware-verified` from an emulator run. [`apps/dock/README.md`](../../../apps/dock/README.md#run-it-without-a-reader) says how to run it.
+
+## A question comes up
+
+Put it in the task with `tools/backlog task ask` and take another ready task. Answer it yourself only when the spec, the constitution, or a recorded decision already does. `task ask` is for a question that holds up the work. A step that only the maintainer can do, such as a check on a reader, is not one: it stays an open criterion.
+
+## Stop and ask when
+
+- the task contradicts the spec or a principle of the constitution
+- the task is really two tasks
+- something would be destroyed outside this branch
+- you would post upstream, or write to a reader's card
+- you conclude that something asked for should be dropped or narrowed
+
+You may add. You may not subtract.
