@@ -16,18 +16,20 @@ One task, one worktree, one pull request. The only exception is a test that fail
    ```sh
    node -e '
    const run = c => require("child_process").execSync(c, { encoding: "utf8" })
-   const list = f => JSON.parse(run("tools/backlog task list --json" + f)).tasks
-   const tasks = list(""), main = run("git ls-tree -r --name-only origin/main backlog/tasks")
-   const met = new Set([...list(" --completed"), ...tasks.filter(t => ["Done", "To verify"].includes(t.status))].map(t => t.id))
+   const tasks = JSON.parse(run("tools/backlog task list --json")).tasks
+   const main = {}; let id
+   for (const line of run("git grep -hE \"^(id|status): \" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
+     const [key, value] = line.split(": "); if (key === "id") id = value; else main[id] ??= value
+   }
    const phase = t => +(t.labels.find(l => /^phase-\d+$/.test(l)) ?? "phase-0").slice(6)
    const rank = t => phase(t) || (t.labels.includes("finding") ? -1 : 0)
-   const found = tasks.filter(t => t.status === "To Do" && !t.needsFeedback && !t.labels.includes("waits") && t.dependencies.every(d => met.has(d)))
+   const found = tasks.filter(t => t.status === "To Do" && !t.needsFeedback && !t.labels.includes("waits") && t.dependencies.every(d => ["Done", "To verify"].includes(main[d])))
    const feature = t => t.milestone ?? t.id, order = [...new Set(found.map(feature))]
    found.sort((a, b) => order.indexOf(feature(a)) - order.indexOf(feature(b)) || rank(a) - rank(b))
-   for (const t of found) console.log(t.id, main.includes("/" + t.id.toLowerCase() + " - ") ? "" : "(not on main)", t.title, t.labels.join(" "))'
+   for (const t of found) console.log(t.id, main[t.id] ? "" : "(not on main)", t.title, t.labels.join(" "))'
    ```
 
-   It is the ready list, plus the tasks whose open dependencies are all in To verify, without the ones that have an open question or the label `waits`. Within a feature, findings come first, then the phases. Take the first one. Pass over `(not on main)`: that task arrives with a pull request that is still open. If none is left, say what blocks the rest and stop.
+   It has each To Do task whose dependencies are all Done or in To verify on `origin/main`, without the ones that have an open question or the label `waits`. A dependency that is finished only on another branch does not count: its code is not in your worktree yet. Within a feature, findings come first, then the phases. Take the first one. Pass over `(not on main)`: that task arrives with a pull request that is still open. If none is left, say what blocks the rest and stop.
 3. **Claim it.** Make a worktree beside this one on a branch named after the task: `git worktree add -b ink-N <folder> origin/main`. In it, set the task to In Progress and assign it. Commit that and push the branch right away. If the branch exists, the tool says the task is assigned, or the push is rejected, somebody else has it: remove what you made and take the next one. For work without a task, use `git worktree add --detach <folder> origin/main`, create the task there with its criteria, and `git switch -c ink-N` before you claim it. From a fork, open a draft pull request too.
 4. **Plan.** Read the task, its spec, and the constitution. A task that begins with "Shape" ends in tasks, not in code: go through `/speckit-specify`, `/speckit-clarify` if something is open, and `/speckit-plan`. Wait for the maintainer's approval of the spec before the plan, and of the plan before `/speckit-tasks`. That step creates the feature's tasks and sets the "Shape" task Done, all in this one pull request. `/speckit-specify` always makes a new directory: a spec the task already refers to is context to read, never the directory to write. Your worktree is new, so Spec Kit does not know the feature there: name the new directory on each later step as `specs/NNN-name`, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. For any other, write a short plan in the task, show it, and **wait for a yes from the person you work for**. No answer is not a yes.
 5. **Build, test first.** One failing test per criterion, failing for the right reason. Unit tests sit beside the code, tests of the public API in the crate's `tests/`, and the app's walks in `apps/dock/tests/`. Tick each criterion in the commit that meets it.
