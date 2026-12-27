@@ -18,12 +18,12 @@ One task, one worktree, one pull request. The only exception is a test that fail
    const run = c => require("child_process").execSync(c, { encoding: "utf8" })
    const tasks = JSON.parse(run("tools/backlog task list --json")).tasks
    const main = {}; let task
-   for (const line of run("git grep -hE \"^(id|status|updated_date): \" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
-     const [key, value] = line.split(": "); if (key === "id") task = main[value] = {}; else task[key] ??= value
+   for (const line of run("git grep -hE \"^((id|status|updated_date|labels): |  - waits)\" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
+     const [key, value] = line.split(": "); if (key === "id") task = main[value] = {}; else if (/\bwaits\b/.test(line)) task.waits = true; else task[key] ??= value
    }
    const phase = t => +(t.labels.find(l => /^phase-\d+$/.test(l)) ?? "phase-0").slice(6)
    const rank = t => phase(t) || (t.labels.includes("finding") ? -1 : 0)
-   const found = tasks.filter(t => t.status === "To Do" && main[t.id] && main[t.id].updated_date == t.updatedAt && !t.needsFeedback && !t.labels.includes("waits") && t.dependencies.every(d => ["Done", "To verify"].includes(main[d]?.status)))
+   const found = tasks.filter(t => t.status === "To Do" && main[t.id] && main[t.id].updated_date == t.updatedAt && !t.needsFeedback && !t.labels.includes("waits") && !main[t.id].waits && t.dependencies.every(d => ["Done", "To verify"].includes(main[d]?.status)))
    const feature = t => t.milestone ?? t.id, order = [...new Set(found.map(feature))]
    found.sort((a, b) => order.indexOf(feature(a)) - order.indexOf(feature(b)) || rank(a) - rank(b))
    for (const t of found) console.log(t.id, t.title, t.labels.join(" "))'
