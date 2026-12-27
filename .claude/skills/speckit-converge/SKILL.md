@@ -287,6 +287,9 @@ Then create the tasks, per the append contract:
 4. Never reuse or renumber existing IDs. If a prior Convergence phase exists, add a new,
    separately-numbered one after it — do not touch the old one.
 5. Check that each new task is in the feature's list once.
+6. Commit and push the new tasks on a branch from `origin/main`, and open a pull request with nothing
+   but them. The feature is built, so there is no other work to carry them, and each can be taken by
+   somebody else once it is merged.
 
 **If open tasks cover every finding that is left**: create nothing, and name
 those tasks. This is not `converged`: the work is known, not built.

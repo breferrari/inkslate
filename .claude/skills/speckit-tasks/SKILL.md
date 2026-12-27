@@ -215,7 +215,7 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
 
 ### Rules of This Repository
 
-- **One pull request.** One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Say so in both descriptions. Each pull request leaves the host and the reader app working together. A reader with an older app must still be served.
+- **One pull request.** One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Give both tasks the label `shared-pr`, and make that task depend on the test. Each pull request leaves the host and the reader app working together. A reader with an older app must still be served.
 - **Principles.** A task that touches a principle of the constitution names it by number in its criteria.
 - **Readers.** A pass on a reader's real firmware in the emulator meets a criterion about how the app behaves. What only a reader can show is a criterion of its own, or a task of its own, so that it holds up nothing else. The task says what to try.
 

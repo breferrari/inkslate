@@ -61,7 +61,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 1. Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
    - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
    - The script checks plan.md. Check the tasks yourself: list the tasks in the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. If there are none, STOP and suggest running `/speckit-tasks` first
-   - `git fetch`, and check that spec.md, plan.md and the tasks are on `origin/main`. If they are only on another branch, STOP and name it: they reach `main` in the pull request of the feature's "Shape" task, before a build task is taken
+   - Run it in a checkout of `origin/main`. If spec.md, plan.md or the tasks are not there yet, the pull request of the feature's "Shape" task is still open: STOP and name it
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
    - Treat checklist markers as a read-only gate: scan checkbox state, report status, and ask before proceeding when needed; do NOT modify checklist files or markers
@@ -154,7 +154,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Kubernetes/k8s**: `*.secret.yaml`, `secrets/`, `.kube/`, `kubeconfig*`, `*.key`, `*.crt`
 
 5. Parse the feature's tasks and extract:
-   - **Task phases**: Setup, Tests, Core, Integration, Polish (the `phase-N` label). A task with the label `finding` and no phase comes before them
+   - **Task phases**: Setup, Tests, Core, Integration, Polish (the `phase-N` label). A task with the label `finding` and no phase comes before them, here and in next-task
    - **Task dependencies**: Sequential vs parallel execution rules (a task waits for its dependencies; tasks without one between them are parallel)
    - **Task details**: ID, status, description, file paths, acceptance criteria, story label
    - **Execution flow**: Order and dependency requirements
@@ -165,8 +165,8 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
    - **Validation checkpoints**: Verify each phase completion before proceeding, against its checkpoint and independent test in the plan of tasks. A task in To verify does not hold up the next phase: for taking work, a dependency in To verify counts as met
-   - **Claim a task**: Work on a branch, in a worktree of its own. Set the task to In Progress and assign it, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`, in the commit that starts it. Push that commit, so others see it is taken. Pass over a task somebody else has
-   - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Each pull request leaves the host and the reader app working together. The maintainer merges
+   - **Claim a task**: As step 3 of [next-task](../next-task/SKILL.md) says, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`. Pass over a task somebody else has, and one with the label `waits`
+   - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Both tasks have the label `shared-pr`, and that task depends on the test. Each pull request leaves the host and the reader app working together. The maintainer merges
 
 7. Implementation execution rules:
    - **Setup first**: Initialize project structure, dependencies, configuration

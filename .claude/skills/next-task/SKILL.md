@@ -1,16 +1,17 @@
 ---
 name: next-task
-description: Take the next ready inkslate task from Backlog.md (tools/backlog) and carry it to one pull request. Use in this repository when the user says "take next", "next task" or "keep going", or when no specific task is named. To build a whole feature phase by phase, use speckit-implement. Do not pick work from ROADMAP.md, which describes the phases and only points at tasks.
+description: Take the next ready inkslate task from Backlog.md (tools/backlog) and carry it to one pull request. Use in this repository when the user says "take next", "next task" or "keep going", or when no specific task is named. Also use it to start work that has no task yet, with a title. To build a whole feature phase by phase, use speckit-implement. Do not pick work from ROADMAP.md, which describes the phases and only points at tasks.
+argument-hint: "A task id, or a title for work that has no task yet. Empty takes the next one"
 ---
 
 # next-task
 
-One task, one worktree, one pull request.
+One task, one worktree, one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Both tasks have the label `shared-pr`, and that task depends on the test: claim both together, on the branch of the test.
 
 **This or `/speckit-implement`?** Use this for the one next ready task, of any feature or of none, such as a fix or a "Shape" task. It plans the task and waits for a yes. Use `/speckit-implement` to go through all the tasks of one feature, phase by phase, with its checklist gate. Both keep the tasks true in the same way, so one can go on where the other stopped.
 
 1. **Clean up** what an earlier session left: `tools/clean-up`. It removes the worktree and local branch of each merged pull request. Pass on every line that says `you decide`, and go on.
-2. **Find it.** `git fetch`, then list the candidates:
+2. **Find it.** With a task id, take that task. With a title, the work has no task yet: go to step 3. With neither, `git fetch` and list what can be taken, first things first:
 
    ```sh
    node -e '
@@ -18,16 +19,16 @@ One task, one worktree, one pull request.
    const list = f => JSON.parse(run("tools/backlog task list --json" + f)).tasks
    const tasks = list(""), main = run("git ls-tree -r --name-only origin/main backlog/tasks")
    const met = new Set([...list(" --completed"), ...tasks.filter(t => ["Done", "To verify"].includes(t.status))].map(t => t.id))
-   for (const t of tasks) if (t.status === "To Do" && !t.needsFeedback && t.dependencies.every(d => met.has(d)))
-     console.log(t.id, main.includes("/" + t.id.toLowerCase() + " - ") ? "" : "(not on main)", t.title)'
+   const phase = t => +(t.labels.find(l => /^phase-\d+$/.test(l)) ?? "phase-0").slice(6)
+   const rank = t => phase(t) || (t.labels.includes("finding") ? -1 : 0)
+   const found = tasks.filter(t => t.status === "To Do" && !t.needsFeedback && !t.labels.includes("waits") && t.dependencies.every(d => met.has(d)))
+   const feature = t => t.milestone ?? t.id, order = [...new Set(found.map(feature))]
+   found.sort((a, b) => order.indexOf(feature(a)) - order.indexOf(feature(b)) || rank(a) - rank(b))
+   for (const t of found) console.log(t.id, main.includes("/" + t.id.toLowerCase() + " - ") ? "" : "(not on main)", t.title, t.labels.join(" "))'
    ```
 
-   It is the ready list, plus the tasks whose unfinished dependencies are all in To verify: for taking work, those count as met. It leaves out tasks with an open question. Go through it from the top:
-   - A task that is `(not on main)` cannot be claimed yet. Pass over it, and name the branch it is on: `git log --all --source -1 --format=%S -- 'backlog/tasks/ink-N - *'`.
-   - The list has no descriptions. Read each candidate with `tools/backlog task view ink-N --plain` before you take it. Pass over one whose description starts with `Waits for`, unless what it waits for is there now.
-
-   Take the first that is left. If none is, say what blocks the rest and stop.
-3. **Claim it.** Make a worktree beside this one from `origin/main`. In it, set the task to In Progress and assign it. Commit that and push the branch right away, so others see it is taken. From a fork, open a draft pull request too.
+   It is the ready list, plus the tasks whose open dependencies are all in To verify, without the ones that have an open question or the label `waits`. Within a feature, findings come first, then the phases. Take the first one. Pass over `(not on main)`: that task arrives with a pull request that is still open. If none is left, say what blocks the rest and stop.
+3. **Claim it.** Make a worktree beside this one on a branch named after the task: `git worktree add -b ink-N <folder> origin/main`. In it, set the task to In Progress and assign it. Commit that and push the branch right away. If the branch exists, the tool says the task is assigned, or the push is rejected, somebody else has it: leave it to them and take the next one. For work without a task, use `git worktree add --detach <folder> origin/main`, create the task there with its criteria, and `git switch -c ink-N` before you claim it. From a fork, open a draft pull request too.
 4. **Plan.** Read the task, its spec, and the constitution. A task that begins with "Shape" ends in tasks, not in code: go through `/speckit-specify`, `/speckit-clarify` if something is open, and `/speckit-plan`. Wait for the maintainer's approval of the spec before the plan, and of the plan before `/speckit-tasks`. That step creates the feature's tasks and sets the "Shape" task Done, all in this one pull request. `/speckit-specify` always makes a new directory: a spec the task already refers to is context to read, never the directory to write. Your worktree is new, so Spec Kit does not know the feature there: name the new directory on each later step as `specs/NNN-name`, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. For any other, write a short plan in the task, show it, and **wait for a yes from the person you work for**. No answer is not a yes.
 5. **Build, test first.** One failing test per criterion, failing for the right reason. Unit tests sit beside the code, tests of the public API in the crate's `tests/`, and the app's walks in `apps/dock/tests/`. Tick each criterion in the commit that meets it.
 6. **Check.** Run the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards): the four host commands, and the app's three from `apps/dock/` if that folder changed. Read the change against the Rust standards there. For anything on screen, look at it in portrait and in landscape, and with keys alone and touch alone. Open every new reference screen before keeping it.

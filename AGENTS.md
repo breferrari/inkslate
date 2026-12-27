@@ -55,7 +55,14 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
-**What a status says.** A task is In Progress while somebody builds it. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency in To verify counts as met. The ready list leaves such a task out, so [`/next-task`](.claude/skills/next-task/SKILL.md) looks for it with a command of its own.
+**What a status says.** A task is In Progress while somebody builds it. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency in To verify counts as met. The ready list leaves such a task out, so [`/next-task`](.claude/skills/next-task/SKILL.md) lists what can be taken with a command of its own. A task with the label `waits` waits for something else, such as a reader nobody has or a result that is not there yet. Its description starts with `Waits for`. Nobody takes it while it has the label, and whoever brings what it waits for takes the label off.
+
+**How a task reaches `main`.** Work that has no task yet starts with one: the worktree comes from `origin/main`, the task is created and claimed there, and it reaches `main` with that work's pull request. A task made for later, such as a request or an accepted finding, goes on the branch of the work at hand and reaches `main` with that pull request. Only when there is no such work does it get a pull request of its own, with nothing but the tasks.
+
+**Several at once.** Agents work side by side, each in its own worktree and branch, and none has to know what the others do.
+
+- The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. So commit and push a new task, decision, or document as soon as it is created. If two clones still got the same id, the tool says so: the one that merges second brings `main` into its branch and renumbers its own with `tools/backlog doctor --fix`.
+- Only the branch that holds a task edits it, answers to its questions included. If two did, git reports a conflict in the task's file: the second keeps both changes.
 
 **A task is kept true as part of the work.** Whoever works on a task MUST do this:
 
@@ -93,12 +100,12 @@ The steps are Spec Kit's own, changed where they read or write tasks, questions,
 
 Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without waiting for one.
 
-That cycle cannot run through in one go here. `/speckit-implement` stops until the pull request of the "Shape" task is merged, because the feature's tasks are not on `main` before that. Run `/speckit-implement` again after the merge.
+That cycle cannot run through in one go here. `/speckit-implement` stops until the pull request of the "Shape" task is merged, because the feature's spec and tasks are not on `main` before that. Run `/speckit-implement` again after the merge.
 
 ## Commands
 
 ```bash
-tools/backlog task list --ready --plain   # what can be taken now
+tools/backlog task list --ready --plain   # tasks with no open dependency
 tools/backlog task view ink-N --plain     # one task in full
 tools/backlog board                       # the board; `tools/backlog browser` opens it as a page
 tools/clean-up --dry-run                  # which merged worktrees and branches would go
