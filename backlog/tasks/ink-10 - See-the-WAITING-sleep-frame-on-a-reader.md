@@ -4,12 +4,13 @@ title: See the WAITING sleep frame on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:30Z'
-updated_date: '2026-12-27T11:45:18Z'
+updated_date: '2026-12-27T12:24:32Z'
 field_updated_at:
-  content: '2026-12-27T11:45:18.440Z'
+  content: '2026-12-27T12:24:32.809Z'
 labels: []
 milestone: m-2
-dependencies: []
+dependencies:
+  - INK-9
 references:
   - ROADMAP.md
   - specs/004-agent-approvals/spec.md

@@ -4,9 +4,9 @@ title: Look at a cover on each panel
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:41Z'
-updated_date: '2026-12-27T12:00:23Z'
+updated_date: '2026-12-27T12:24:54Z'
 field_updated_at:
-  content: '2026-12-27T12:00:23.129Z'
+  content: '2026-12-27T12:24:54.674Z'
 labels: []
 milestone: m-5
 dependencies:
@@ -35,7 +35,7 @@ What to try: send a track with artwork, for example with a script of `examples/n
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+A study of how the client runs on the reader is under way, and its outcome may change this task. ROADMAP.md is unchanged by it.
 
 As the task list had it before the backlog (T235): T235 On readers, with the other open checks: how a cover looks on each panel. Blocks nothing
 <!-- SECTION:NOTES:END -->

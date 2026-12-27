@@ -4,9 +4,9 @@ title: Call each MCP tool from another tailnet device
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:25Z'
-updated_date: '2026-12-27T12:00:12Z'
+updated_date: '2026-12-27T12:24:33Z'
 field_updated_at:
-  content: '2026-12-27T12:00:12.130Z'
+  content: '2026-12-27T12:24:33.433Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -30,7 +30,7 @@ What to try: publish the MCP listener with `tailscale serve` on HTTPS 8443, conn
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Every tool the server lists was called from a tailnet device that is not the host
-- [ ] #2 After each tool that changes something, `inkslate status` on the host shows the change
+- [ ] #2 After each tool, the frame store changed as specified
 <!-- AC:END -->
 
 ## Implementation Notes

@@ -4,15 +4,16 @@ title: Shape more than one macropad page
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:23:04Z'
-updated_date: '2026-12-27T12:00:46Z'
+updated_date: '2026-12-27T12:24:34Z'
 field_updated_at:
-  content: '2026-12-27T12:00:46.210Z'
+  content: '2026-12-27T12:24:34.134Z'
 labels: []
 dependencies: []
 references:
   - ROADMAP.md
   - specs/006-macropad/spec.md
   - specs/007-now-playing/plan.md
+  - specs/002-live-dock/spec.md
 ordinal: 25000
 workflow_history:
   - at: '2026-12-27T11:23:06Z'
