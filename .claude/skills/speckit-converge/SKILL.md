@@ -291,9 +291,9 @@ Then create the tasks, per the append contract:
 4. Never reuse or renumber existing IDs. If a prior Convergence phase exists, add a new,
    separately-numbered one after it — do not touch the old one.
 5. Check that each new task is in the feature's list once.
-6. Commit and push the new tasks on a branch from `origin/main`, and open a pull request with nothing
-   but them. The feature is built, so there is no other work to carry them, and each can be taken by
-   somebody else once it is merged.
+6. Name the branch after the first new task, `ink-N`, commit the new tasks and push. If building goes
+   on now, claim that task on this branch and build it there: its pull request brings the others to
+   `main`. If nobody builds now, open the pull request with the tasks alone.
 
 **If open tasks cover every finding that is left**: create nothing, and name
 those tasks. This is not `converged`: the work is known, not built.
