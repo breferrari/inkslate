@@ -103,6 +103,16 @@ node tools/clean-up.test.mjs              # after a change to tools/clean-up
 
 Use `tools/backlog` to change tasks, not an editor. It runs a pinned Backlog.md through `npx`, so it needs Node and installs nothing. `tools/backlog instructions` explains it. The checks before a commit are under [Rust standards](#rust-standards).
 
+### The tasks of one feature
+
+A feature's tasks are the ones that refer to its spec. `--search` does not look at references, so use this, once as it is and once with `--completed`:
+
+```bash
+tools/backlog task list --json | node -e 'for (const t of JSON.parse(require("fs").readFileSync(0)).tasks) if (t.references.some(r => r.includes("specs/NNN-name/"))) console.log(t.id, t.status, t.title)'
+```
+
+The list also reads other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog.
+
 ## Repo rules
 
 These rules come from the constitution. A change that violates a principle needs an explicit constitution amendment first.
