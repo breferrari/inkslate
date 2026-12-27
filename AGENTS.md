@@ -63,7 +63,7 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 **Several at once.** Agents work side by side, each in its own worktree and branch, and none has to know what the others do.
 
-- The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. So commit and push a new task, decision, or document as soon as it is created. If two clones still got the same id, the tool says so: the one that merges second brings `main` into its branch and renumbers its own with `tools/backlog doctor --fix --yes`.
+- The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. Push what you created before you build on it, with one push for all of it. Two agents can get [the same id](#the-same-id-twice) only in separate clones that both have not pushed.
 - Only the branch that holds a task edits it, answers to its questions included. If a pushed branch changed it, the tool refuses the edit here and names that branch: make the edit there. If neither was pushed, git reports a conflict in the task's file, and the second keeps both changes.
 
 **A task is kept true as part of the work.** Whoever works on a task MUST do this:
@@ -115,6 +115,24 @@ node tools/clean-up.test.mjs              # after a change to tools/clean-up
 ```
 
 Use `tools/backlog` to change tasks, not an editor. It runs a pinned Backlog.md through `npx`, so it needs Node and installs nothing. `tools/backlog instructions` explains it. The checks before a commit are under [Rust standards](#rust-standards).
+
+### The same id twice
+
+It shows by itself: the push of the claim is rejected because the branch name is taken, or `tools/backlog task list` says "Conflicting task IDs across branches" after a fetch. The branch that is merged keeps the ids. If neither is, the one that pushed first does. The other gives its own tasks new ids before it brings `main` in, and touches no file of the other branch:
+
+```bash
+git fetch
+tools/backlog config set checkActiveBranches false   # the tool now sees this checkout alone
+tools/backlog task demote ink-N                      # each task you made; the answer names its draft
+tools/backlog doc archive doc-N                      # a document you made, if its id is double
+tools/backlog doc delete doc-N
+tools/backlog decision archive decision-N            # and a decision
+tools/backlog decision delete decision-N
+tools/backlog config set checkActiveBranches true
+tools/backlog draft promote draft-N                  # each of them, in the same order: it gets a free id
+```
+
+A task keeps its text and state, and the dependencies between your tasks follow. Create the document and the decision again with the new task ids in their text, and link them with `--add-doc` and `--add-decision`. Do not use `tools/backlog doctor --fix` for this: it goes by file name, and may renumber the task that is on `main`.
 
 ### The tasks of one feature
 
