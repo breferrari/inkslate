@@ -4,7 +4,7 @@
 
 The reader stays a thin display client. Layouts, dithering, playlists, CLI, and MCP control live on the host. In Phase 2 the reader may also lay out a screen the host describes from a fixed component vocabulary, and send the host a signed press of a button on it; pictures stay host-rendered. Phase 0 and Phase 1 use stock CrossPoint SD plugins, CUSTOM sleep, and a token-gated Tailscale Funnel pull.
 
-This file is the entry point for contributors. [`README.md`](README.md) is the short project overview. Decisions, architecture, hardware, layouts, the roadmap, and the MVP specs live in the documents below.
+This file is the entry point for contributors. [`README.md`](README.md) is the short project overview. Decisions, architecture, hardware, layouts, the roadmap, and the specs live in the documents below.
 
 ## Required reading
 
@@ -19,30 +19,7 @@ Read these before specifying, planning, or implementing:
 - [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) — the design the dock app and the sleep frame share, panel rules, and the interactive simulator
 - [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) — the sleep-frame layouts the host rendered before that design, on record
 - [`docs/mockup/index.html`](docs/mockup/index.html) — interactive e-ink simulator ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html))
-- [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) — MVP specification
-- [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) — MVP implementation plan
-- [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) — what was done for the MVP before the backlog
-- [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) — Phase 2 live dock specification (draft)
-- [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) — plan for its first increment, described screens
-- [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) — one design for the dock app and the sleep frame
-- [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) — its plan
-- [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) — what was done for it before the backlog
-- [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) — Agent Approvals: buttons, signed presses, and one page that uses them
-- [`specs/004-agent-approvals/plan.md`](specs/004-agent-approvals/plan.md) — its plan
-- [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) — the screen description, version 3, and the signed press
-- [`specs/004-agent-approvals/tasks.md`](specs/004-agent-approvals/tasks.md) — what was done for it before the backlog
-- [`specs/005-frame-deck/spec.md`](specs/005-frame-deck/spec.md) — the local frame deck: pages the reader flips without the network
-- [`specs/005-frame-deck/plan.md`](specs/005-frame-deck/plan.md) — its plan
-- [`specs/005-frame-deck/contracts/deck.md`](specs/005-frame-deck/contracts/deck.md) — what the screen route answers with a deck
-- [`specs/005-frame-deck/tasks.md`](specs/005-frame-deck/tasks.md) — what was done for it before the backlog
-- [`specs/006-macropad/spec.md`](specs/006-macropad/spec.md) — the macropad: keys on the reader that run the operator's commands
-- [`specs/006-macropad/plan.md`](specs/006-macropad/plan.md) — its plan
-- [`specs/006-macropad/contracts/macropad.md`](specs/006-macropad/contracts/macropad.md) — the screen description, version 4, and what a press runs
-- [`specs/006-macropad/tasks.md`](specs/006-macropad/tasks.md) — what was done for it before the backlog
-- [`specs/007-now-playing/spec.md`](specs/007-now-playing/spec.md) — Now Playing in the dock app, with its cover and buttons
-- [`specs/007-now-playing/plan.md`](specs/007-now-playing/plan.md) — its plan
-- [`specs/007-now-playing/contracts/now-playing.md`](specs/007-now-playing/contracts/now-playing.md) — the page, version 5, and its cover
-- [`specs/007-now-playing/tasks.md`](specs/007-now-playing/tasks.md) — what was done for it before the backlog
+- the spec, the plan, and the contracts of the feature your task refers to, under [`specs/`](specs). For specs 001 to 007, also their `tasks.md`, the record of what was done
 
 ## Who decides
 
