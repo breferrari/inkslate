@@ -75,7 +75,7 @@ This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for i
 3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
-6. **Look back:** when a feature's tasks are all done, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
+6. **Look back:** when each of a feature's tasks is Done, or in To verify and waits only for a reader, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
 
 A small fix skips step 1. For anything larger, open an issue before you build it.
 
@@ -107,13 +107,19 @@ Use `tools/backlog` to change tasks, not an editor. It runs a pinned Backlog.md 
 
 ### The tasks of one feature
 
-A feature's tasks are the ones that refer to its spec. `--search` does not look at references, so use this, once as it is and once with `--completed`:
+A task belongs to the feature whose [milestone](#milestones) it is in. A further `--ref` to another spec is context. To see what is built and what is open, list the milestone, once as it is and once with `--completed`:
+
+```bash
+tools/backlog task list -m "NNN-name" --plain
+```
+
+To read everything that touches a spec, list the tasks that refer to it. `--search` does not look at references, so use this, in the same two ways:
 
 ```bash
 tools/backlog task list --json | node -e 'for (const t of JSON.parse(require("fs").readFileSync(0)).tasks) if (t.references.some(r => r.includes("specs/NNN-name/"))) console.log(t.id, t.status, t.title)'
 ```
 
-The list also reads other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog. A task that begins with "Shape" is not one to build: leave it out.
+Both lists also read other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog. A task that begins with "Shape" is not one to build: leave it out.
 
 ### Name the feature
 
@@ -175,7 +181,10 @@ An answer that only states a fact, such as a measurement, is not a decision.
 
 ### Milestones
 
-A feature is a milestone in the backlog, named like its directory in `specs/`. Every task that refers to the spec is in it, so the board groups them. A task without a spec has none.
+A feature is a milestone in the backlog, named like its directory in `specs/`. A feature gets its milestone with its first task. Each task that is part of the feature is in it, so the board groups them: its "Shape" task, its build tasks, and what `/speckit-analyze`, `/speckit-checklist`, and `/speckit-converge` add. A task without a spec has none.
+
+- A task from `/speckit-converge` goes into the feature's milestone also when that opens a completed milestone again. A gap means the feature is not complete.
+- New work that only refers to an earlier spec gets the `--ref`, and no milestone of that feature. A "Shape" task for such work gets its own when `/speckit-specify` has made the new directory.
 
 ```bash
 tools/backlog milestone list --show-completed         # is it there already?

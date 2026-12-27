@@ -104,11 +104,12 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
-- TASKS = the feature's tasks in the backlog: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
+- TASKS = the tasks in the feature's milestone: list them as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says, then read each in full. A task of another milestone that refers to this spec does not count here. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
 - CONTRACTS = FEATURE_DIR/contracts/ (if present)
 - CONSTITUTION = `.specify/memory/constitution.md` (if present)
-The script checks `spec.md` and `plan.md`, so check the tasks yourself.
-If `spec.md` or `plan.md` is missing, or the feature has no tasks in the backlog, STOP with a clear, actionable message naming the
+The script checks `spec.md` and `plan.md`, so check the tasks yourself. A spec from 001 to 007 whose work
+was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them.
+If `spec.md` or `plan.md` is missing, or the feature has no tasks in either place, STOP with a clear, actionable message naming the
 prerequisite command to run (`/speckit-specify` for a missing spec, `/speckit-plan` for a missing plan,
 `/speckit-tasks` for missing tasks). Do not produce partial output.
 For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
@@ -268,7 +269,8 @@ Then create the tasks, per the append contract:
 
    A task that touches a principle names it by number in its criteria. A finding on one user
    story also has its label, such as `US1`. The milestone is the feature's
-   own. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says.
+   own, also when that opens a completed milestone again: a gap means the feature is not
+   complete. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says.
 
    `<source-ref>` traces the task to its origin: e.g. `FR-003`, `SC-002`,
    `US1/AC2`, `plan: storage decision`, `Constitution II`.

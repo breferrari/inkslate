@@ -189,8 +189,8 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
 5. **Title**: Imperative, clear on its own on the board
 6. **Description**: Clear action with exact file path
 7. **Acceptance criteria**: At least one. Each can be checked by a test or by a person
-8. **Reference**: `--ref` to the feature's spec.md. Every later step finds the tasks through it
-9. **Milestone**: `-m` with the feature's milestone, for every task
+8. **Reference**: `--ref` to the feature's spec.md, for whoever reads the spec's tasks. A `--ref` to another spec is context
+9. **Milestone**: `-m` with the feature's milestone, for every task. It says which feature the task counts for. New work that only refers to this spec, and is not part of the feature, gets no milestone of it
 
 **Examples**:
 
@@ -200,7 +200,7 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
 - ✅ CORRECT: `"Implement UserService" -l phase-3,US1 -d "In src/services/user_service.py ..." --ac "..." --dep ink-32 --ref ...`
 - ❌ WRONG: `"Create the User model" --ref ...` (missing phase and story label, file path, and criteria)
 - ❌ WRONG: `- [ ] T001 [US1] Create model` in tasks.md (a second place for the task and its state)
-- ❌ WRONG: `"Create the User model" -l phase-3,US1 -d "..." --ac "..."` (missing reference: no later step finds it)
+- ❌ WRONG: `"Create the User model" -l phase-3,US1 -d "..." --ac "..."` (missing reference and milestone: no later step finds it)
 - ❌ WRONG: `"Create the model" -l phase-3,US1 -d "Create the model" ...` (missing file path)
 
 ### Rules of This Repository
