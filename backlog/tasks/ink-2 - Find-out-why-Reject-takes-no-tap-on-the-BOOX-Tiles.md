@@ -4,12 +4,13 @@ title: Find out why Reject takes no tap on the BOOX Tiles
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:11Z'
-updated_date: '2026-12-27T11:45:18Z'
+updated_date: '2026-12-27T12:00:05Z'
 field_updated_at:
-  content: '2026-12-27T11:45:18.381Z'
+  content: '2026-12-27T12:00:05.200Z'
 labels: []
 milestone: m-2
-dependencies: []
+dependencies:
+  - INK-1
 references:
   - specs/004-agent-approvals/spec.md
 ordinal: 2000

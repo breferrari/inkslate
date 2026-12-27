@@ -4,12 +4,13 @@ title: Try the macropad on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:39Z'
-updated_date: '2026-12-27T11:45:21Z'
+updated_date: '2026-12-27T12:00:05Z'
 field_updated_at:
-  content: '2026-12-27T11:45:21.289Z'
+  content: '2026-12-27T12:00:05.771Z'
 labels: []
 milestone: m-4
-dependencies: []
+dependencies:
+  - INK-1
 references:
   - specs/006-macropad/spec.md
 ordinal: 14000

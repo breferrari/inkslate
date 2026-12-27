@@ -4,12 +4,13 @@ title: Try the deck on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:36Z'
-updated_date: '2026-12-27T11:45:19Z'
+updated_date: '2026-12-27T12:00:05Z'
 field_updated_at:
-  content: '2026-12-27T11:45:19.797Z'
+  content: '2026-12-27T12:00:05.547Z'
 labels: []
 milestone: m-3
-dependencies: []
+dependencies:
+  - INK-1
 references:
   - specs/005-frame-deck/spec.md
 ordinal: 13000
@@ -32,7 +33,7 @@ What to try: set a deck of four pages with `inkslate deck set`, open the app, an
 - [ ] #2 It says whether `1/4` in the band was enough to make the owner try one
 - [ ] #3 It says how much of a page shows through after several flips
 - [ ] #4 It has the time of an ask over Funnel with a deck and without one
-- [ ] #5 Pages were turned by touch and by keys
+- [ ] #5 It was tried on two readers, one with touch and one with page keys, such as the BOOX Tiles and the X4 Pro, and spec 005 names both
 <!-- AC:END -->
 
 ## Implementation Notes
