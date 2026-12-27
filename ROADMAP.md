@@ -33,7 +33,7 @@ The other readers are untested. The frame deck, the macropad, and the cover and 
 | Phase 2 live dock | Boards whose CrossPoint build includes the `dessen` runtime | `/plugins/` dock app, Funnel frame pull, input map, return to reader |
 | Phase 2 overlays | Profiles with `has_rtc`, `has_frontlight`, or a known `power_detect` | Clock/battery overlay and frontlight toggle inside the `dessen` app, when the runtime exposes them. Open as `INK-28` |
 | Phase 2 C3 budget | ESP32-C3 X3/X4 | Dock app stays within the 64 KB `dessen` app limit; `dsn report` records the fit |
-| Phase 2 PSRAM | ESP32-S3 + PSRAM boards | Larger `dessen` apps allowed; delivery stays Funnel HTTPS pull |
+| Phase 2 PSRAM | ESP32-S3 + PSRAM boards | An app that declares `requires` `psram` may ask for up to 4 MB; delivery stays Funnel HTTPS pull |
 
 Button-only devices use physical-key maps. Touch devices may add tap targets. Missing frontlight, RTC, or charge-detect simply omits those controls.
 
@@ -100,7 +100,7 @@ Three hardware checks come before renderer work: same-sleep display of a newly d
 
 The requirements, acceptance scenarios, and open questions are in [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md). Its first increment, described screens, is built and ran on an X4 Pro on 2026-12-21. How the dock looks, awake and asleep, is in [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md): one design for the dock app and the sleep frame. Its four layouts are built on both sides. Both faces were checked on an X4 Pro on 2026-12-21, and the owner accepted each pair.
 
-**What `dessen` is:** [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader and the FreeInk SDK. The name is the Free-Ink project name. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is currently pre-release v0.2.0. A `dessen` app compiles to a `.bin` in `/plugins/` and runs inside the reader firmware. inkslate does not fork CrossPoint to ship the live dock.
+**What `dessen` is:** [`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader and the FreeInk SDK. The name is the Free-Ink project name. CrossPoint merged the integration into its `develop` branch on 2026-12-25 ([PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)). No stable release includes it yet: 2.1.0 does not. The runtime is currently pre-release v0.2.0. A `dessen` app compiles to a `.bin` in `/plugins/` and runs inside the reader firmware. inkslate does not fork CrossPoint to ship the live dock.
 
 **Goal:** A reader can sit as a live glanceable display, with a documented path back to reading. The preferred device runtime is a `dessen` app built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. If `dessen` stalls, PR #4559 remains unmerged, or the runtime cannot expose the required syscalls, a documented firmware-fork fallback may be chosen through an ADR. Full layout composition stays on the host. The Phase 2 app may draw only lightweight live tick overlays (clock digits or an active countdown) on top of the host-rendered frame. Phases 0–1 stay sleep-screen snapshots on stock CrossPoint stable. Phase 2 needs a CrossPoint build that includes the chosen runtime. Until PR #4559 lands in a stable release, that build may be newer than the Phase 0–1 baseline.
 
@@ -122,7 +122,7 @@ The full contract is in [architecture](docs/architecture.md#phase-2-device-runti
 
 **App shape:**
 
-- Ship the dock as a `.bin` under `/plugins/`. ESP32-C3 boards run apps up to 64 KB. ESP32-S3 boards with PSRAM can run larger apps. Keep the C3 build inside that budget and record it with `dsn report`.
+- Ship the dock as a `.bin` under `/plugins/`. ESP32-C3 boards run apps up to 64 KB. On ESP32-S3 boards with PSRAM an app that declares `requires` `psram` may ask for up to 4 MB, and then installs on no C3 reader. Keep the C3 build inside that budget and record it with `dsn report`.
 - Draw with reader fonts, shapes, and bitmaps. JPEG and PNG conversion uses the reader’s cover converter. The host-rendered BMP remains the frame contract; the app downloads and draws it.
 - Use unified input events: taps, long presses, swipes, and physical keys, on touch and button-only boards.
 - Join Wi-Fi, make HTTP/HTTPS requests with custom headers, and download the current frame to the SD card.

@@ -40,7 +40,7 @@ flowchart LR
 | Field | Role |
 | --- | --- |
 | `id`, `name` | Stable model slug and display name |
-| `mcu`, `has_psram` | Hardware tier for the Phase 2 `dessen` app budget: C3 apps up to 64 KB; S3 + PSRAM may run larger apps |
+| `mcu`, `has_psram` | Hardware tier for the Phase 2 `dessen` app budget: C3 apps up to 64 KB; on S3 + PSRAM an app that declares `requires` `psram` may ask for up to 4 MB |
 | `width`, `height`, `orientations` | Logical raster size for each supported orientation |
 | `sleep_screen_size` | Exact `width` and `height` the sleep screen draws; the renderer does not guess this |
 | `panel_controllers` | Controllers this model may probe, for example `ssd1677`, `uc8179`, `uc8279` |
@@ -126,7 +126,7 @@ flowchart TD
   All --> Overlays
 ```
 
-Phase 0–1 work on C3, S3, and C61 boards because the host renders the frame. Phase 2 keeps Funnel pull and runs a `dessen` app: C3 apps stay within 64 KB, and S3 boards with PSRAM may run larger apps. Overlays appear only when the profile has the hardware and the runtime exposes the control.
+Phase 0–1 work on C3, S3, and C61 boards because the host renders the frame. Phase 2 keeps Funnel pull and runs a `dessen` app: C3 apps stay within 64 KB, and on S3 boards with PSRAM an app that declares `requires` `psram` may ask for up to 4 MB. Overlays appear only when the profile has the hardware and the runtime exposes the control.
 
 ## Remote-access paths
 
@@ -181,7 +181,7 @@ The invariant is: frame pull public and read-only on `funnel:443`, control plane
 
 ### Phase 2 device runtime — `dessen` app
 
-[`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) runs sandboxed RISC-V apps from `/plugins/` on CrossPoint Reader. CrossPoint integration is in review at [PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). The runtime is pre-release v0.2.0. The Phase 2 dock is one such app, built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. [`Free-Ink/dessen-apps`](https://github.com/Free-Ink/dessen-apps) holds XPUI reference apps.
+[`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) runs sandboxed RISC-V apps from `/plugins/` on CrossPoint Reader. CrossPoint merged the integration into its `develop` branch on 2026-12-25 ([PR #4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)). No stable release includes it yet: 2.1.0 does not. The runtime is pre-release v0.2.0. The Phase 2 dock is one such app, built with [`dsn`](https://github.com/Free-Ink/dessen-cli) and [XPUI](https://github.com/XPUI-Framework/xpui-framework), C, or Rust. [`Free-Ink/dessen-apps`](https://github.com/Free-Ink/dessen-apps) holds XPUI reference apps.
 
 ```mermaid
 sequenceDiagram
@@ -243,7 +243,7 @@ Phase 2 cannot close without a working live dock. An upstream proposal is a mile
 | Public endpoint | One token-gated HTTPS GET | The frame and description GETs, plus one signed action POST |
 | Works on any Wi-Fi | Yes | Yes |
 | Device identity | Funnel pull token in plugin config | The pull token for every route; an `action_secret` that signs presses and never travels |
-| Hardware tier | Every CrossPoint device | C3 within 64 KB; S3 + PSRAM may run larger apps |
+| Hardware tier | Every CrossPoint device | C3 within 64 KB; up to 4 MB on S3 + PSRAM for an app that declares `requires` `psram` |
 | Host complexity | `serve` + `funnel` | `serve` + `funnel` |
 | Phase | 0–1 default | 2 live dock |
 
