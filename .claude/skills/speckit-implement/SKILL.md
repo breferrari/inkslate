@@ -60,7 +60,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 1. Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
    - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
-   - The script checks plan.md. Check the tasks yourself: list the tasks in the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. If there are none, STOP and suggest running `/speckit-tasks` first. A spec from 001 to 007 whose work was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them. The feature is built then: say so, name what the backlog still has open about that spec, by reference, and stop
+   - The script checks plan.md. Check the tasks yourself: list the tasks in the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. If there are none, STOP and suggest running `/speckit-tasks` first. A spec from 001 to 007 is built, and FEATURE_DIR/tasks.md is the record of that work. Say so, name what is open in its milestone, and go on with those tasks only
    - Run it in a checkout of `origin/main`. If spec.md, plan.md or the tasks are not there yet, the pull request of the feature's "Shape" task is still open: STOP and name it
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
@@ -98,8 +98,8 @@ You **MUST** consider the user input before proceeding (if not empty).
      - Automatically proceed to step 3
 
 3. Load and analyze the implementation context:
-   - **REQUIRED**: Read each task of the feature in full with `tools/backlog task view ink-N --plain`. Its `phase-N` label gives the phase, and its dependencies give the order. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
-   - **REQUIRED**: Read the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes: each phase's goal, independent test and checkpoint, the parallel examples, and the implementation strategy. If there is none, say so, and take them from the user stories in spec.md
+   - **REQUIRED**: Read each task of the feature in full with `tools/backlog task view ink-N --plain`. Its `phase-N` label gives the phase, and its dependencies give the order.
+   - **REQUIRED**: Read the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes: each phase's goal, independent test and checkpoint, the parallel examples, and the implementation strategy. For specs 001 to 007 it is the old `tasks.md`
    - **REQUIRED**: Read plan.md for tech stack, architecture, and file structure
    - **IF EXISTS**: Read data-model.md for entities and relationships
    - **IF EXISTS**: Read contracts/ for API specifications and test requirements
@@ -235,7 +235,7 @@ Report final status with summary of completed work.
 
 ## Done When
 
-- [ ] All tasks of the feature completed, and Done or To verify in the backlog with their met criteria ticked
+- [ ] Every task of the feature is Done, or in To verify, or has the label `waits`, with its met criteria ticked
 - [ ] Implementation validated against specification, plan, and test coverage
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with summary of completed work

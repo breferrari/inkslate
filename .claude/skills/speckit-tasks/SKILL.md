@@ -95,11 +95,11 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Parallel execution examples per story
    - Implementation strategy section (MVP first, incremental delivery)
 
-5. **Show the draft and wait**: Show the maintainer every task (title, phase, story, file paths, criteria, what waits on what), the dependencies section, the parallel examples, and the implementation strategy. Wait for their yes. No answer is not a yes. Until then, write nothing.
+5. **Show the draft and wait**: Show the maintainer every task (title, phase, story, file paths, criteria, what waits on what), the dependencies section, the parallel examples, and the implementation strategy. Name the tasks in the backlog that look the same, because somebody else may have made them. Wait for their yes. No answer is not a yes. Until then, write nothing.
 
 6. **Create the tasks**: Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
 
-   A task of the feature that exists already, such as a finding from `/speckit-checklist`, is part of the plan too: put it in its phase there, and link it like the new ones.
+   A task of the feature that exists already, such as a finding from `/speckit-checklist`, is part of the plan too: name it there before the phases, and link it like the new ones. It keeps the label `finding` and gets no phase label, because findings come first.
 
    **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task and the "Shape" task to it in one call:
 
@@ -108,7 +108,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    tools/backlog task edit ink-N ink-M --add-doc doc-N
    ```
 
-   If the feature has the document already, leave it as it is: `doc edit` replaces the whole text, and another branch may use it. A new task then says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
+   If the feature has a plan of tasks already, leave it as it is: `doc edit` replaces the whole text, and another branch may use it. For specs 001 to 007 it is the old `tasks.md`, and no document is created. A new task then says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
 
 7. **Check the result**:
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
@@ -192,7 +192,7 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
    - Setup phase: the first task depends on nothing
    - Foundational phase: depends on the setup tasks it needs, and blocks every user story: the first tasks of each story depend on it
    - Polish phase: depends on the stories it covers
-4. **Labels**: `phase-N` for every task, and the story label REQUIRED for user story phase tasks only
+4. **Labels**: `phase-N` for every task you create here, and the story label REQUIRED for user story phase tasks only
    - Format: `US1`, `US2`, `US3`, etc. (maps to user stories from spec.md)
    - Setup phase: NO story label
    - Foundational phase: NO story label

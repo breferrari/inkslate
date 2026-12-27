@@ -84,7 +84,7 @@ This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for i
 3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`, and one task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** `/next-task` starts with `tools/clean-up`, which removes the worktree and local branch of each merged task. `--dry-run` only shows. What it leaves for you to decide, never force.
-6. **Look back:** when each of a feature's tasks is Done, or in To verify and waits only for a reader, or has the label `waits`, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
+6. **Look back:** when each of a feature's tasks is Done, or in To verify, or has the label `waits`, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
 
 A [small fix](#tasks) skips steps 1 and 2.
 
@@ -159,7 +159,7 @@ tools/backlog doc list --search "Plan of tasks: NNN-name" --plain   # its id
 tools/backlog doc view doc-N --plain
 ```
 
-Specs 001 to 007 have it in their `tasks.md`.
+For specs 001 to 007, the old `tasks.md` is the plan of tasks, and no document is created. A task added to them says its own purpose and checkpoint, like any task added later.
 
 ### Name the feature
 

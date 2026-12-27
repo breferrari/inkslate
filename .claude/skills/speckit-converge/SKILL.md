@@ -104,12 +104,11 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
-- TASKS = the tasks in the feature's milestone: list them as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says, then read each in full. A task of another milestone that refers to this spec does not count here. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
+- TASKS = the tasks in the feature's milestone: list them as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says, then read each in full. A task of another milestone that refers to this spec does not count here. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of the build work, and what is open is in the milestone.
 - PLAN_OF_TASKS = the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes (if present)
 - CONTRACTS = FEATURE_DIR/contracts/ (if present)
 - CONSTITUTION = `.specify/memory/constitution.md` (if present)
-The script checks `spec.md` and `plan.md`, so check the tasks yourself. A spec from 001 to 007 whose work
-was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them.
+The script checks `spec.md` and `plan.md`, so check the tasks yourself.
 If `spec.md` or `plan.md` is missing, or the feature has no tasks in either place, STOP with a clear, actionable message naming the
 prerequisite command to run (`/speckit-specify` for a missing spec, `/speckit-plan` for a missing plan,
 `/speckit-tasks` for missing tasks). Do not produce partial output.
@@ -118,8 +117,8 @@ For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot
 **Check that the feature is built.** `git fetch`, and work in a checkout of `origin/main`. The list
 also reads other branches, so the task's file in this checkout decides its status, and one without
 a file here is not done. If a task is not Done, name it and stop, unless the person you work for
-asks to go on. The exceptions are a task in To verify that only waits for a reader, and one with the label `waits`:
-name them in the report, and go on.
+asks to go on. A task in To verify, or with the label `waits`, does not stop it: name it in
+the report, and go on.
 Tasks you create later go on a branch from there, never on `main` itself.
 
 ### 2. Load Artifacts (Progressive Disclosure)
@@ -254,7 +253,8 @@ Before creating or appending anything, output a compact, severity-graded summary
 
 A finding that an open task already covers is not actionable: it is only named.
 
-Show the maintainer the tasks you would create (title, criteria, what waits on what) and wait for
+Show the maintainer the tasks you would create (title, criteria, what waits on what), name the
+tasks in the backlog that look the same, because somebody else may have made them, and wait for
 their yes. No answer is not a yes. Where code and spec contradict each other, ask which one is
 right. If they do not answer now, put the question on the task that depends on it, with
 `tools/backlog task ask`. Record the ruling as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Create only what they approved. If they
@@ -276,7 +276,8 @@ Then create the tasks, per the append contract:
      --ref specs/NNN-name/spec.md --doc doc-N
    ```
 
-   `--doc` is the feature's plan of tasks. Leave it out if the feature has none. Do not edit that document: each task
+   `--doc` is the feature's plan of tasks. Leave it out for specs 001 to 007,
+   whose plan of tasks is their old `tasks.md`. Do not edit that document: each task
    says the purpose of the new phase, and the checkpoint or test it is checked against.
 
    A task that touches a principle names it by number in its criteria. A finding on one user
