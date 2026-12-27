@@ -3,7 +3,7 @@
 Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of what was done before.
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/deck.md](./contracts/deck.md)  
-**Status**: The owner approved the spec and the plan on 2026-12-22. Built, and run on real firmware in the emulator the same day. Open: the comparison in T169, and T192 on readers.
+**Status**: The owner approved the spec and the plan on 2026-12-22. Built, and run on real firmware in the emulator the same day. The comparison in T169 is now `INK-12`, and T192 on readers is now `INK-13`.
 
 Task ids continue from [spec 004](../004-agent-approvals/tasks.md), whose last is T165. `[P]` marks a task that touches other files than its neighbours and can run beside them. `[US1]` to `[US4]` name the user story a task serves.
 
