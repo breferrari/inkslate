@@ -58,7 +58,8 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
-1. Run `.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+1. Run `.specify/scripts/bash/check-prerequisites.sh --json --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+   - The script checks plan.md. Check the tasks yourself: list the feature's tasks with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature). If there are none, STOP and suggest running `/speckit-tasks` first
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
    - Treat checklist markers as a read-only gate: scan checkbox state, report status, and ask before proceeding when needed; do NOT modify checklist files or markers
@@ -95,7 +96,7 @@ You **MUST** consider the user input before proceeding (if not empty).
      - Automatically proceed to step 3
 
 3. Load and analyze the implementation context:
-   - **REQUIRED**: Read tasks.md for the phases and the order of the task ids, and list the feature's tasks with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature). Read each task in full with `tools/backlog task view ink-N --plain`. The backlog holds the state, the dependencies and the details
+   - **REQUIRED**: Read each task of the feature in full with `tools/backlog task view ink-N --plain`. Its `phase-N` label gives the phase, and its dependencies give the order. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
    - **REQUIRED**: Read plan.md for tech stack, architecture, and file structure
    - **IF EXISTS**: Read data-model.md for entities and relationships
    - **IF EXISTS**: Read contracts/ for API specifications and test requirements
@@ -150,7 +151,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Kubernetes/k8s**: `*.secret.yaml`, `secrets/`, `.kube/`, `kubeconfig*`, `*.key`, `*.crt`
 
 5. Parse the feature's tasks and extract:
-   - **Task phases**: Setup, Tests, Core, Integration, Polish (the `phase-N` label, and the headings in tasks.md)
+   - **Task phases**: Setup, Tests, Core, Integration, Polish (the `phase-N` label)
    - **Task dependencies**: Sequential vs parallel execution rules (a task waits for its dependencies; tasks without one between them are parallel)
    - **Task details**: ID, status, description, file paths, acceptance criteria, story label
    - **Execution flow**: Order and dependency requirements
@@ -187,7 +188,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Validate that tests pass and coverage meets requirements, with the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards)
    - Confirm the implementation follows the technical plan
 
-Note: This command assumes a complete task breakdown exists in the backlog, listed in tasks.md. If tasks are incomplete or missing, suggest running `/speckit-tasks` first to regenerate the task list.
+Note: This command assumes a complete task breakdown exists in the backlog. If tasks are incomplete or missing, suggest running `/speckit-tasks` first to regenerate the task list.
 
 ## Mandatory Post-Execution Hooks
 
@@ -230,7 +231,7 @@ Report final status with summary of completed work.
 
 ## Done When
 
-- [ ] All tasks listed in tasks.md completed, and Done or To verify in the backlog with their met criteria ticked
+- [ ] All tasks of the feature completed, and Done or To verify in the backlog with their met criteria ticked
 - [ ] Implementation validated against specification, plan, and test coverage
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with summary of completed work
