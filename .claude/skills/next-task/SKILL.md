@@ -18,7 +18,7 @@ One task, one worktree, one pull request. The only exception is a test that fail
    const run = c => require("child_process").execSync(c, { encoding: "utf8" })
    const tasks = JSON.parse(run("tools/backlog task list --json")).tasks
    const main = {}; let task
-   for (const line of run("git grep -hE \"^((id|status|updated_date|labels): |  - waits)\" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
+   for (const line of run("git grep -hE \"^((id|status|updated_date|labels): |  - waits$)\" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
      const [key, value] = line.split(": "); if (key === "id") task = main[value] = {}; else if (/\bwaits\b/.test(line)) task.waits = true; else task[key] ??= value
    }
    const phase = t => +(t.labels.find(l => /^phase-\d+$/.test(l)) ?? "phase-0").slice(6)
