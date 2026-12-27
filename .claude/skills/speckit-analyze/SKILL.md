@@ -76,7 +76,7 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
-- TASKS = the feature's tasks in the backlog: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
+- TASKS = the tasks that refer to the spec: list them with the command by reference in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog. A spec from 001 to 007 whose work was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them.
 - PLAN_OF_TASKS = the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes
 - CONTRACTS = FEATURE_DIR/contracts/ (optional)
 - DATA_MODEL = FEATURE_DIR/data-model.md (optional)
@@ -86,7 +86,7 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 
 Optional means that the feature may not have it. **Where it exists, reading it is required.** The script does not list checklists/, so look in FEATURE_DIR yourself.
 
-Note the commit you read. The script checks spec.md and plan.md, so check the tasks yourself. Abort with an error message if any required file is missing or the feature has no tasks in the backlog (instruct the user to run missing prerequisite command).
+Note the commit you read. The script checks spec.md and plan.md, so check the tasks yourself. Abort with an error message if any required file is missing or the feature has no tasks in either place (instruct the user to run missing prerequisite command).
 For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
 ### 2. Load Artifacts (Progressive Disclosure)

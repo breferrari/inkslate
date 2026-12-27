@@ -60,7 +60,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 1. Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
    - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
-   - The script checks plan.md. Check the tasks yourself: list the tasks in the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. If there are none, STOP and suggest running `/speckit-tasks` first
+   - The script checks plan.md. Check the tasks yourself: list the tasks in the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. If there are none, STOP and suggest running `/speckit-tasks` first. A spec from 001 to 007 whose work was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them. The feature is built then: say so, name what the backlog still has open about that spec, by reference, and stop
    - Run it in a checkout of `origin/main`. If spec.md, plan.md or the tasks are not there yet, the pull request of the feature's "Shape" task is still open: STOP and name it
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
@@ -182,7 +182,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
    - **IMPORTANT** Tick each criterion in the commit that meets it, with `tools/backlog task edit ink-N --check-ac <index>`, and note its evidence on the task. Never tick one that was not met.
-   - **IMPORTANT** For completed tasks, make sure to set the end state in the pull request that finishes them, by the rule in [`AGENTS.md`](../../../AGENTS.md#tasks): Done when every criterion is met. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done.
+   - **IMPORTANT** For completed tasks, make sure to set the end state in the pull request that finishes them, by the rule in [`AGENTS.md`](../../../AGENTS.md#tasks): Done when every criterion is met. It goes to To verify in the pull request that brings the last of what can be built, when the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done.
    - A question that holds up a task goes on it with `tools/backlog task ask`. Go on with a task that does not wait for it.
    - A choice between alternatives that the spec, the plan and the recorded decisions do not settle needs the maintainer's yes. Ask it on the task, and record the answer as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Name the decision on the task with `tools/backlog task edit ink-N --add-decision decision-N`.
 

@@ -55,7 +55,9 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
-**What a status says.** A task is In Progress while somebody builds it. It goes to To verify when all that can be built is merged and the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency in To verify counts as met. The ready list leaves such a task out, so [`/next-task`](.claude/skills/next-task/SKILL.md) lists what can be taken with a command of its own. A task with the label `waits` waits for something else, such as a reader nobody has or a result that is not there yet. Its description starts with `Waits for`. Nobody takes it while it has the label, and whoever brings what it waits for takes the label off.
+**A small fix** is a fix of a bug or of wording that changes nothing a spec describes. It needs no spec and no plan. It has a task, unless it fixes a bug that was just reported. From a fork, the pull request itself is the entry, and whoever merges it creates no task for it.
+
+**What a status says.** A task is In Progress while somebody builds it. It goes to To verify in the pull request that brings the last of what can be built, when the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency in To verify counts as met. The ready list leaves such a task out, so [`/next-task`](.claude/skills/next-task/SKILL.md) lists what can be taken with a command of its own. A task with the label `waits` waits for something else, such as a reader nobody has or a result that is not there yet. Its description starts with `Waits for`. Nobody takes it while it has the label, and whoever brings what it waits for takes the label off.
 
 **How a task reaches `main`.** Work that has no task yet starts with one: the worktree comes from `origin/main`, the task is created and claimed there, and it reaches `main` with that work's pull request. A task made for later, such as a request or an accepted finding, goes on the branch of the work at hand and reaches `main` with that pull request. Only when there is no such work does it get a pull request of its own, with nothing but the tasks.
 
@@ -84,9 +86,9 @@ This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for i
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
 6. **Look back:** when each of a feature's tasks is Done, or in To verify and waits only for a reader, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
 
-A small fix skips step 1.
+A [small fix](#tasks) skips steps 1 and 2.
 
-**With write access,** the task is the entry: create it, and open no issue. **Without write access,** open an issue for anything larger than a small fix. It becomes a task that links back. Then work from a fork. Open a draft pull request when you take a task, so others see it is taken.
+**With write access,** the task is the entry: create it, and open no issue. **Without write access,** open an issue for anything larger than a [small fix](#tasks). It becomes a task that links back. Then work from a fork. Open a draft pull request when you take a task, so others see it is taken.
 
 `/speckit-constitution` establishes or amends the project principles. Optional quality command: `/speckit-checklist`. It runs after the plan, because its script needs one, and before `/speckit-tasks`. It offers a task for what a checklist leaves open, in the same way.
 
@@ -195,6 +197,8 @@ tools/backlog decision create "Use the first one" -s proposed \
   --context "From specs/NNN-name/plan.md. Why it came up" --decision "..." \
   --alternatives "..." --consequences "..."
 tools/backlog decision accept decision-N              # after the maintainer's yes
+tools/backlog decision reject decision-N              # after their no: it stays, as rejected
+tools/backlog decision supersede decision-M --with decision-N   # N replaces the earlier M
 tools/backlog decision list --plain
 ```
 
@@ -237,7 +241,7 @@ These apply to every crate in the workspace.
 - **Types.** Give a value with rules its own type, checked once at the boundary (`DeviceId`, `PullToken`). A secret never appears in `Debug` output or a log, and is compared in constant time.
 - **Errors.** Each library crate has one `Error` enum and a `Result` alias. No `unwrap`, `expect`, or `panic!` outside tests. No `unsafe`.
 - **Docs.** Every public item has a doc comment, and a fallible function has an `# Errors` section. The workspace lints enforce both.
-- **Comments.** Write one only when the code cannot say it: an invariant a caller must hold, a file-format rule, a hardware fact. Do not comment on decisions, history, or what the next line does. Decisions go in [`backlog/decisions/`](#decisions) or the commit message.
+- **Comments.** Write one only when the code cannot say it: an invariant a caller must hold, a file-format rule, a hardware fact. Do not comment on decisions, history, or what the next line does. Decisions go in [`backlog/decisions/`](#decisions). The commit message says why the change was made.
 - **Names.** A name is a short label. Test names are two to four words that name the behaviour.
 - **Dependencies.** Declare them once in `[workspace.dependencies]`. Add one only when the code needs it, with default features off where that trims the build.
 - **Tests.** Unit tests sit beside the code. Tests of the public API go in the crate's `tests/` directory. Test files use `tempfile`, never a shared path.
