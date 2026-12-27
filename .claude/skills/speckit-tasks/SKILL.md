@@ -96,7 +96,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 5. **Show the draft and wait**: Show the maintainer every task (title, phase, story, file paths, criteria, what waits on what), the dependencies section, the parallel examples, and the implementation strategy. Wait for their yes. No answer is not a yes. Until then, write nothing.
 
-6. **Create the tasks**: Add the feature's milestone if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. It has the name of the feature's directory. Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
+6. **Create the tasks**: Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
 
    **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task and the "Shape" task to it in one call:
 
@@ -200,7 +200,7 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
 6. **Description**: Clear action with exact file path
 7. **Acceptance criteria**: At least one. Each can be checked by a test or by a person
 8. **Reference**: `--ref` to the feature's spec.md, for whoever reads the spec's tasks. A `--ref` to another spec is context
-9. **Milestone**: `-m` with the feature's milestone, for every task. It says which feature the task counts for. New work that only refers to this spec, and is not part of the feature, gets no milestone of it
+9. **Milestone**: `-m` with the name of the feature's directory, for every task. It says which feature the task counts for. New work that only refers to this spec, and is not part of the feature, gets no milestone of it
 
 **Examples**:
 

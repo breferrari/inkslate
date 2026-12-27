@@ -282,7 +282,7 @@ tools/backlog task create "<imperative description>" -l finding -m "NNN-name" \
   --ref specs/NNN-name/spec.md
 ```
 
-A CRITICAL or HIGH finding also gets `--priority high`. The milestone is the feature's own. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Findings nobody accepted create nothing.
+A CRITICAL or HIGH finding also gets `--priority high`. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Findings nobody accepted create nothing.
 
 ### 9. Check for extension hooks
 

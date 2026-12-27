@@ -282,7 +282,7 @@ You **MUST** consider the user input before proceeding (if not empty).
      --ref specs/NNN-name/spec.md
    ```
 
-   The milestone is the feature's own. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing.
+   The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing.
 
 **Important**: Each `/speckit-checklist` command invocation uses a short, descriptive checklist filename and either creates a new file or appends to an existing one. This allows:
 

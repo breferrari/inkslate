@@ -108,7 +108,7 @@ Given that feature description, do this:
      ```
      Write the actual resolved directory path value (for example, `specs/003-user-auth`), not the literal string `SPECIFY_FEATURE_DIRECTORY`.
      This allows downstream commands (`/speckit-plan`, `/speckit-tasks`, etc.) to locate the feature directory without relying on git branch name conventions.
-   - Give the feature's "Shape" task the new spec: add the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#milestones) says, then run `tools/backlog task edit ink-N --add-ref specs/NNN-name/spec.md -m "NNN-name"`. If no "Shape" task led to this spec, create one, as [`AGENTS.md`](../../../AGENTS.md#questions) says
+   - Give the feature's "Shape" task the new spec and its milestone, which is the name of the new directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says: `tools/backlog task edit ink-N --add-ref specs/NNN-name/spec.md -m "NNN-name"`. If no "Shape" task led to this spec, create one, as [`AGENTS.md`](../../../AGENTS.md#questions) says
 
    **IMPORTANT**:
    - You must only create one feature per `/speckit-specify` invocation

@@ -275,7 +275,7 @@ Then create the tasks, per the append contract:
    A task that touches a principle names it by number in its criteria. A finding on one user
    story also has its label, such as `US1`. The milestone is the feature's
    own, also when that opens a completed milestone again: a gap means the feature is not
-   complete. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says.
+   complete. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says.
 
    `<source-ref>` traces the task to its origin: e.g. `FR-003`, `SC-002`,
    `US1/AC2`, `plan: storage decision`, `Constitution II`.

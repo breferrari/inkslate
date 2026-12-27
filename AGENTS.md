@@ -201,12 +201,11 @@ A feature is a milestone in the backlog, named like its directory in `specs/`. A
 - New work that only refers to an earlier spec gets the `--ref`, and no milestone of that feature. A "Shape" task for such work gets its own when `/speckit-specify` has made the new directory.
 
 ```bash
-tools/backlog milestone list --show-completed         # is it there already?
-tools/backlog milestone add "NNN-name" -d "The feature in specs/NNN-name/spec.md"
-tools/backlog task edit ink-N -m "NNN-name"
+tools/backlog task edit ink-N -m "NNN-name"           # `task create` takes -m too
+tools/backlog milestone list --show-completed
 ```
 
-Add the milestone first: `-m` takes a name that does not exist without a warning. A phase of the roadmap is made of features, so it is not a milestone of its own: the roadmap holds the phases, and the backlog has one milestone for each feature. The `phase-N` label of a task is a step inside one feature.
+The name on the tasks is the whole milestone, so nobody has to add it first, and features shaped on parallel branches never meet. Do not run `tools/backlog milestone add`: it counts the milestones in its own checkout, so two branches get the same id, and after the merge the tasks of both features are in one milestone. The files in `backlog/milestones/` are from before this rule. A phase of the roadmap is made of features, so it is not a milestone of its own: the roadmap holds the phases, and the backlog has one milestone for each feature. The `phase-N` label of a task is a step inside one feature.
 
 ## Repo rules
 
