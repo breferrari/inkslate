@@ -51,7 +51,7 @@ Read these before specifying, planning, or implementing:
 
 ## Tasks
 
-Tasks live only in [`backlog/`](backlog/tasks), with their order, state, and questions. No other document holds the state of a task. The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for reports from outside; each becomes a task that links back.
+Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No other document holds the state of a task. The backlog also holds the open [questions](#questions), the [decisions](#decisions), and a [milestone](#milestones) for each feature. The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for reports from outside; each becomes a task that links back.
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
@@ -70,8 +70,8 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order, state, and que
 
 This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for its steps, and [Backlog.md](https://github.com/MrLesk/Backlog.md) to hold the tasks those steps make.
 
-1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. The maintainer approves the spec, then the plan. Stop after the plan.
-2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, after the maintainer's yes to the list. Then `/speckit-analyze` reports what does not fit, before the first task is taken.
+1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. What is open goes on the feature's "Shape" task as a question, and what the plan decides goes to `backlog/decisions/`. The maintainer approves the spec, then the plan. Stop after the plan.
+2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, in the feature's milestone, after the maintainer's yes to the list. Then `/speckit-analyze` reports what does not fit, before the first task is taken. Each finding the maintainer accepts becomes a task. The others create nothing.
 3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
@@ -81,7 +81,7 @@ A small fix skips step 1. For anything larger, open an issue before you build it
 
 **Without write access,** work from a fork. Open a draft pull request when you take a task, so others see it is taken.
 
-`/speckit-constitution` establishes or amends the project principles. Optional quality command: `/speckit-checklist`.
+`/speckit-constitution` establishes or amends the project principles. Optional quality command: `/speckit-checklist`. It offers a task for what a checklist leaves open, in the same way.
 
 The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other agents can add native Spec Kit commands with:
 
@@ -89,7 +89,7 @@ The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other 
 specify integration install <key>
 ```
 
-The tasks, implement, analyze, and converge steps are Spec Kit's own, changed where they read or write tasks. So are single lines of `/speckit-plan`, `/speckit-checklist`, and the plan and checklist templates. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
+The steps are Spec Kit's own, changed where they read or write tasks, questions, decisions, and milestones. So are single lines of the plan and checklist templates. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
 
 Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without a stop.
 
@@ -113,7 +113,7 @@ A feature's tasks are the ones that refer to its spec. `--search` does not look 
 tools/backlog task list --json | node -e 'for (const t of JSON.parse(require("fs").readFileSync(0)).tasks) if (t.references.some(r => r.includes("specs/NNN-name/"))) console.log(t.id, t.status, t.title)'
 ```
 
-The list also reads other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog.
+The list also reads other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog. A task that begins with "Shape" is not one to build: leave it out.
 
 ### Questions
 
@@ -132,7 +132,7 @@ tools/backlog task create "Shape ..." -m "NNN-name" --ref specs/NNN-name/spec.md
   --ac "The maintainer approved spec.md" --ac "The maintainer approved plan.md"
 ```
 
-A "Shape" task is not a task to build. The steps after the plan do not count it as one of the feature's tasks. An open question does not take a task off the ready list: pass over a task that has one.
+An open question does not take a task off the ready list: pass over a task that has one.
 
 ### Decisions
 

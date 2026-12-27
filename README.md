@@ -128,7 +128,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host rendered before that design, on record |
 | [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator source ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html)) |
 | [`ROADMAP.md`](ROADMAP.md) | Phasing and milestones |
-| [`backlog/`](backlog/tasks) | The open tasks, with their state |
+| [`backlog/`](backlog/tasks) | The tasks with their state, the open questions, the decisions, and a milestone for each feature |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | MVP specification |
 | [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) | MVP implementation plan |
 | [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) | What was done for the MVP |
