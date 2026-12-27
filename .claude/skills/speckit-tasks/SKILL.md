@@ -95,7 +95,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 5. **Show the draft and wait**: Show the maintainer every task (title, phase, story, file paths, criteria, what waits on what), the dependencies section, the parallel examples, and the implementation strategy. Wait for their yes. No answer is not a yes. Until then, write nothing.
 
-6. **Create the tasks**: Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
+6. **Create the tasks**: Add the feature's milestone if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. It has the name of the feature's directory. Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
 
 7. **Check the result**:
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
@@ -146,7 +146,7 @@ Output the ids and titles of the created tasks, by phase in execution order, and
 - Independent test criteria for each story
 - Suggested MVP scope (typically just User Story 1)
 - Dependency graph, parallel examples, and implementation strategy, as approved
-- Format validation: Confirm ALL tasks follow the backlog format (ID, labels, dependencies, file paths, criteria, reference)
+- Format validation: Confirm ALL tasks follow the backlog format (ID, labels, dependencies, file paths, criteria, reference, milestone)
 
 Context for task generation: $ARGUMENTS
 
@@ -163,7 +163,7 @@ The tasks should be immediately executable - each task must be specific enough t
 Every task MUST be created in this form:
 
 ```sh
-tools/backlog task create "Title" -l phase-N,USn \
+tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
   -d "What to do, with the exact file path. Why, and what is not obvious" \
   --ac "something a test or a person can check" \
   --dep ink-N --ref specs/NNN-name/spec.md
@@ -187,6 +187,7 @@ tools/backlog task create "Title" -l phase-N,USn \
 6. **Description**: Clear action with exact file path
 7. **Acceptance criteria**: At least one. Each can be checked by a test or by a person
 8. **Reference**: `--ref` to the feature's spec.md. Every later step finds the tasks through it
+9. **Milestone**: `-m` with the feature's milestone, for every task
 
 **Examples**:
 

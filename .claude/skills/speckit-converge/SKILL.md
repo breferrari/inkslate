@@ -259,13 +259,14 @@ Then create the tasks, per the append contract:
 
    ```sh
    tools/backlog task create "<imperative description> per <source-ref> (<gap-type>)" \
-     -l phase-N,convergence -d "What is missing, and the file where it belongs" \
+     -l phase-N,convergence -m "NNN-name" -d "What is missing, and the file where it belongs" \
      --ac "something a test or a person can check" --dep ink-N \
      --ref specs/NNN-name/spec.md
    ```
 
    A task that touches a principle names it by number in its criteria. A finding on one user
-   story also has its label, such as `US1`.
+   story also has its label, such as `US1`. The milestone is the feature's
+   own. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says.
 
    `<source-ref>` traces the task to its origin: e.g. `FR-003`, `SC-002`,
    `US1/AC2`, `plan: storage decision`, `Constitution II`.

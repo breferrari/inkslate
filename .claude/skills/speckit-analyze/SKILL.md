@@ -258,13 +258,13 @@ Ask the user: "Would you like me to suggest concrete remediation edits for the t
 Ask also which findings should become tasks. Show the tasks you would create (title, criteria, finding) and wait for the maintainer's yes. No answer is not a yes. A finding that a task of the feature already covers gets no second copy: name that task. Then create one task for each accepted finding:
 
 ```sh
-tools/backlog task create "<imperative description>" -l finding \
+tools/backlog task create "<imperative description>" -l finding -m "NNN-name" \
   -d "Finding A1 (HIGH), read at <commit>. Evidence: ... What happens if it stays: ..." \
   --ac "something a test or a person can check" \
   --ref specs/NNN-name/spec.md
 ```
 
-A CRITICAL or HIGH finding also gets `--priority high`. Findings nobody accepted create nothing.
+A CRITICAL or HIGH finding also gets `--priority high`. The milestone is the feature's own. Add it first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Findings nobody accepted create nothing.
 
 ### 9. Check for extension hooks
 

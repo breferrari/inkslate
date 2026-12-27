@@ -128,7 +128,7 @@ tools/backlog task answer ink-N 1 "The first one"     # 1 is the number of the q
 It goes on the task it blocks. If that task does not exist yet, it goes on the feature's "Shape" task, the one that ends in an approved spec and plan. If the feature has none, create it:
 
 ```bash
-tools/backlog task create "Shape ..." --ref specs/NNN-name/spec.md \
+tools/backlog task create "Shape ..." -m "NNN-name" --ref specs/NNN-name/spec.md \
   --ac "The maintainer approved spec.md" --ac "The maintainer approved plan.md"
 ```
 
@@ -157,6 +157,18 @@ tools/backlog decision list --plain
 ```
 
 An answer that only states a fact, such as a measurement, is not a decision.
+
+### Milestones
+
+A feature is a milestone in the backlog, named like its directory in `specs/`. Every task that refers to the spec is in it, so the board groups them. A task without a spec has none.
+
+```bash
+tools/backlog milestone list --show-completed         # is it there already?
+tools/backlog milestone add "NNN-name" -d "The feature in specs/NNN-name/spec.md"
+tools/backlog task edit ink-N -m "NNN-name"
+```
+
+Add the milestone first: `-m` takes a name that does not exist without a warning. A phase of the roadmap is made of features, so it is not a milestone of its own: the roadmap holds the phases, and the backlog has one milestone for each feature. The `phase-N` label of a task is a step inside one feature.
 
 ## Repo rules
 

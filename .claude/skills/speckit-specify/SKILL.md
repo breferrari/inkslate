@@ -230,7 +230,7 @@ Given that feature description, do this:
            - Test that the table renders correctly in markdown preview
         5. Number questions sequentially (Q1, Q2, Q3 - max 3 total)
         6. Present all questions together before waiting for responses
-           - Before you present them, ask each one on the feature's "Shape" task with `tools/backlog task ask`, as [`AGENTS.md`](../../../AGENTS.md#questions) says. If a "Shape" task led to this spec, use that one and give it the new spec with `tools/backlog task edit ink-N --add-ref`. Never ask one twice
+           - Before you present them, ask each one on the feature's "Shape" task with `tools/backlog task ask`, as [`AGENTS.md`](../../../AGENTS.md#questions) says. If a "Shape" task led to this spec, use that one and give it the new spec with `tools/backlog task edit ink-N --add-ref specs/NNN-name/spec.md -m "NNN-name"`. Add the feature's milestone first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Never ask one twice
         7. Wait for user to respond with their choices for all questions (e.g., "Q1: A, Q2: Custom - [details], Q3: B")
         8. Update the spec by replacing each [NEEDS CLARIFICATION] marker with the user's selected or provided answer
            - Record the same answer on the task with `tools/backlog task answer`. A question without an answer keeps its marker, and stays open on the task
