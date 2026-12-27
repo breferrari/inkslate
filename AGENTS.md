@@ -115,6 +115,16 @@ tools/backlog task list --json | node -e 'for (const t of JSON.parse(require("fs
 
 The list also reads other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog. A task that begins with "Shape" is not one to build: leave it out.
 
+### Name the feature
+
+Spec Kit's scripts read the current feature from `SPECIFY_FEATURE_DIRECTORY`, or from `.specify/feature.json`, which git ignores. A new worktree does not have that file, and an old one may name another feature. So name the feature in front of every call, as its directory:
+
+```bash
+SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json
+```
+
+Take it from what the user named. If they named none, take it from the `--ref` of the task to its spec. If the task refers to several specs, it is the one its milestone is named after. If there is still no answer, ask. Do not export the variable: `/speckit-specify` would take it as the directory of a new spec.
+
 ### Questions
 
 A question that holds up work is on a task as a question, also when the spec has it in its text. The spec keeps its text, and the backlog holds what is open.
