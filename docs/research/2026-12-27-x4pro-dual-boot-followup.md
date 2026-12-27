@@ -106,7 +106,7 @@ Short repo names, each pinned in "Sources":
 
 **Evidence.**
 - **Which line is newer.** GitHub blame at `MS` 7a0ea0d:
-  - `README.md` L15, "| Xteink X4 Pro | **v3**, this branch. Tested on our own X4 Pro. X4 Pros come with different screens: see Screen refresh (a link to `#screen-refresh`). |", last changed by 7a0ea0d, 2026-12-19T23:35:15Z ("3.0.6: faster typing on every screen ...").
+  - `README.md` L15, "| Xteink X4 Pro | **v3**, this branch. Tested on our own X4 Pro. X4 Pros come with different screens: see Screen refresh [linked to `#screen-refresh`]. |", last changed by 7a0ea0d, 2026-12-19T23:35:15Z ("3.0.6: faster typing on every screen ...").
   - `platformio.ini` L169-179, including L170-171 "Experimental: FreeInk's X4 Pro profile (confirmed on hardware by FreeInk; Draftling runs on it too), not yet run by us.", last changed by f8bec30, 2026-11-16T22:12:36Z ("MicroSlate v3.0: ...").
   - Until 7a0ea0d the README row read "v3, this branch. *Experimental*: built on the FreeInk SDK's X4 Pro support, not yet tested on hardware by us. Feedback welcome." (README at f04fabe, 2026-11-20, L15; same text at 9ff9ada, b8d5c09, f8bec30). So the build comment is a leftover from 2026-11-16 and the README is the current statement.
 - **What "tested" covers, as far as stated.** Release v3.0.6 (2026-12-19) notes: "From a key press to the screen being ready, measured on our own devices" with a row "Xteink X4 Pro (UC8279 0x67-0x69) | about 160-200 ms | not measured | about 360 ms". That is a typing-refresh measurement on one panel type. Under "Screens we could not test: beta refresh" the same notes say other X4 Pro screens were not tuned.
@@ -157,7 +157,7 @@ Short repo names, each pinned in "Sources":
 - `main` is still cd6703041e713ea641fb70086e8ec64529e3a5c2 (committed 2026-12-27T09:35:14Z), the commit the first note read.
 - `GET repos/Free-Ink/freeink-sdk/contents/docs/xteink-x4pro-licorice-analysis.md?ref=main` returns 404. The recursive tree of `main` has `docs/xteink-x4pro-support.md` and `docs/xteink-x4c-support.md` and no file with "licorice" in its name.
 - The commit history for that path is empty, so it was never on `main`. The same request against each of the repository's 35 branches found it on none.
-- It is linked from two places: `SDK` `docs/xteink-x4pro-support.md` L67 ("the Licorice firmware audit (a link to `xteink-x4pro-licorice-analysis.md`) for version-scoped controller findings") and `SDK` `docs/README.md` L44 ("X4 Pro Licorice firmware audit (a link to `xteink-x4pro-licorice-analysis.md`): findings tied to specific OEM firmware images."). Both describe it as about display-controller findings, not partitions or OTA.
+- It is linked from two places: `SDK` `docs/xteink-x4pro-support.md` L67 ("the Licorice firmware audit [linked to `xteink-x4pro-licorice-analysis.md`] for version-scoped controller findings") and `SDK` `docs/README.md` L44 ("X4 Pro Licorice firmware audit [linked to `xteink-x4pro-licorice-analysis.md`]: findings tied to specific OEM firmware images."). Both describe it as about display-controller findings, not partitions or OTA.
 - A GitHub-wide code search for that file name returned 0. The only pull request or issue in the SDK mentioning Licorice is #249 "fix(display): match Licorice X4 Pro text refresh" (closed, 2026-12-06).
 
 ## 8. CrossPoint nightly builds, and dessen in the X4 Pro build
