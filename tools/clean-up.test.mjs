@@ -32,7 +32,7 @@ const merged = branch => { const d = task(branch); pull(branch); return d }
 
 mkdirSync(repo); mkdirSync(bin); gh(working)
 git(repo, 'init', '-q', '-b', 'main')
-writeFileSync(join(repo, '.gitignore'), '/target/\n/apps/dock/target/\n/apps/dock/build/\n/apps/dock/.cargo/local.toml\n/data/\n/plugins/inkslate/config.json\n'); writeFileSync(join(repo, 'a.txt'), 'one')
+writeFileSync(join(repo, '.gitignore'), '/target/\n/apps/dock/target/\n/apps/dock/build/\n/apps/dock/.cargo/local.toml\n/data/\n/plugins/inkslate/config.json\n/.specify/feature.json\n/.specify/notes\n'); writeFileSync(join(repo, 'a.txt'), 'one')
 git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'one')
 
 const refused = {} // branch: what clean-up has to say about it
@@ -54,12 +54,14 @@ writeFileSync(join(merged('untracked'), 'note é.txt'), 'x'); refused.untracked 
 mkdirSync(join(merged('secret'), 'plugins', 'inkslate'), { recursive: true }); writeFileSync(join(at('secret'), 'plugins', 'inkslate', 'config.json'), 'x'); refused.secret = /config\.json/
 mkdirSync(join(merged('ignored-folder'), 'data')); writeFileSync(join(at('ignored-folder'), 'data', 'x'), 'x'); refused['ignored-folder'] = /data\//
 mkdirSync(join(merged('local-settings'), 'apps', 'dock', '.cargo'), { recursive: true }); writeFileSync(join(at('local-settings'), 'apps', 'dock', '.cargo', 'local.toml'), 'x'); refused['local-settings'] = /local\.toml/
+mkdirSync(join(merged('spec-notes'), '.specify')); for (const f of ['feature.json', 'notes']) writeFileSync(join(at('spec-notes'), '.specify', f), 'x'); refused['spec-notes'] = /still has \.specify\/notes \(ignored\)$/
 git(merged('hidden'), 'update-index', '--skip-worktree', 'a.txt'); writeFileSync(join(at('hidden'), 'a.txt'), 'edited'); refused.hidden = /a\.txt/
 rmSync(merged('gone'), { recursive: true }); refused.gone = /folder is missing/
 git(repo, 'worktree', 'add', '-q', '--detach', at('detached'), 'main')
 git(repo, 'config', 'status.showUntrackedFiles', 'no') // a person's own setting must not hide a file
 // Finished: what a build made is no reason to stay, and a branch may have lost its worktree already.
 merged('done'); for (const d of ['target', 'apps/dock/target', 'apps/dock/build']) { mkdirSync(join(at('done'), d), { recursive: true }); writeFileSync(join(at('done'), d, 'x'), 'x') }
+mkdirSync(join(at('done'), '.specify')); writeFileSync(join(at('done'), '.specify', 'feature.json'), '{}')
 merged('done-no-tree'); git(repo, 'worktree', 'remove', at('done-no-tree'))
 
 const state = () => git(repo, 'for-each-ref') + git(repo, 'worktree', 'list', '--porcelain')

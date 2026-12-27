@@ -29,8 +29,8 @@ const trees = git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(
 const branches = git('for-each-ref', '--format=%(refname:lstrip=2) %(objectname)', 'refs/heads').split('\n').filter(Boolean).map(l => l.split(' '))
 
 // What would be lost with this folder. `git worktree remove` deletes ignored files without asking, so they count too.
-// The exceptions are the build folders: cargo and dsn make them again.
-const built = ['!! target/', '!! apps/dock/target/', '!! apps/dock/build/']
+// The exceptions are the build folders, which cargo and dsn make again, and the file where Spec Kit's scripts note the feature.
+const built = ['!! target/', '!! apps/dock/target/', '!! apps/dock/build/', '!! .specify/feature.json']
 const files = path => [
   ...git('-C', path, 'status', '--porcelain', '-z', '--untracked-files=all', '--ignored=matching', '--ignore-submodules=none', '--no-renames')
     .split('\0').filter(l => l && !built.includes(l)).map(l => l.slice(3) + (l.startsWith('!!') ? ' (ignored)' : '')),
