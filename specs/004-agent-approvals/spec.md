@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-21  
-**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. SC-001 passed on an X4 Pro the same day: the owner approved one request and rejected another, and the host read both. The sleep frame and a rotated secret passed in the emulator. On a BOOX Tiles, `Approve` worked and `Reject` took no tap. SC-006 passed on the X3 firmware in the emulator on 2026-12-22. Its tasks are in [`backlog/`](../../backlog/tasks), in the milestone `004-agent-approvals`.  
+**Status**: Built on the host and in the app, and run end to end in the emulator on 2026-12-21. SC-001 passed on an X4 Pro the same day: the owner approved one request and rejected another, and the host read both. The sleep frame and a rotated secret passed in the emulator. On a BOOX Tiles, `Approve` worked and `Reject` took no tap. SC-006 passed on the X3 firmware in the emulator on 2026-12-22. What was done is in [tasks.md](./tasks.md), and what is open is in [`backlog/`](../../backlog/tasks), in the milestone `004-agent-approvals`.  
 **Input**: The owner's choice on 2026-12-21 to make the dock something to press, starting with one page: an agent asks, and the owner answers on the reader.
 
 ## Why this spec?

@@ -5,7 +5,7 @@ Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/screen-description.md](./contracts/screen-description.md)  
 **Prerequisites**: constitution 1.7.1, the MVP task list complete enough to render and serve a frame
 
-Checkboxes are the implementation queue. Complete the sections in order unless a task is marked `[P]` (parallelizable). Task ids continue from the MVP list.
+Checkboxes were the implementation queue. The sections were completed in order unless a task was marked `[P]` (parallelizable). Task ids continue from the MVP list.
 
 Every task in this list serves User Story 1 of the spec, so the `[US1]` label marks the tasks that build it and is left off setup and closing tasks.
 

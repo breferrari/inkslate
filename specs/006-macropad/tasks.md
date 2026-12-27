@@ -3,7 +3,7 @@
 Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of what was done before.
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/macropad.md](./contracts/macropad.md)  
-**Status**: Built, and run in the emulator on 2026-12-22. T216 waits for readers and blocks nothing.
+**Status**: Built, and run in the emulator on 2026-12-22. T216, on readers, is now `INK-14`.
 
 Task ids continue from [spec 005](../005-frame-deck/tasks.md), whose last is T194. `[P]` marks a task that touches other files than its neighbours. `[US1]` to `[US4]` name the user story a task serves. A pass on real CrossPoint firmware in the emulator closes a task.
 
