@@ -4,7 +4,11 @@ title: Shape icons for the macropad's keys
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:23:06Z'
+updated_date: '2026-12-27T11:45:21Z'
+field_updated_at:
+  content: '2026-12-27T11:45:21.402Z'
 labels: []
+milestone: m-4
 dependencies: []
 references:
   - ROADMAP.md

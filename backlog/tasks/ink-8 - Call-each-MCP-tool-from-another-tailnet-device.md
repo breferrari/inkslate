@@ -4,10 +4,11 @@ title: Call each MCP tool from another tailnet device
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:25Z'
-updated_date: '2026-12-27T11:28:51Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:51.101Z'
+  content: '2026-12-27T11:45:15.376Z'
 labels: []
+milestone: m-0
 dependencies: []
 references:
   - specs/001-smart-dock-mvp/spec.md

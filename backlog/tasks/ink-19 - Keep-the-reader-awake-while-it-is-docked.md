@@ -4,7 +4,11 @@ title: Keep the reader awake while it is docked
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:50Z'
+updated_date: '2026-12-27T11:45:16Z'
+field_updated_at:
+  content: '2026-12-27T11:45:16.995Z'
 labels: []
+milestone: m-1
 dependencies:
   - INK-18
 references:

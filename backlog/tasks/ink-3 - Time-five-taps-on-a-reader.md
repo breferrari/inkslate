@@ -4,10 +4,11 @@ title: Time five taps on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:14Z'
-updated_date: '2026-12-27T11:28:52Z'
+updated_date: '2026-12-27T11:45:16Z'
 field_updated_at:
-  content: '2026-12-27T11:28:52.037Z'
+  content: '2026-12-27T11:45:16.768Z'
 labels: []
+milestone: m-1
 dependencies: []
 references:
   - specs/002-live-dock/spec.md

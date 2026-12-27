@@ -4,10 +4,11 @@ title: Note what USB power does to the sleep pull
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:20Z'
-updated_date: '2026-12-27T11:28:47Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:47.675Z'
+  content: '2026-12-27T11:45:15.256Z'
 labels: []
+milestone: m-0
 dependencies: []
 references:
   - specs/001-smart-dock-mvp/spec.md

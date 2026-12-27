@@ -4,7 +4,11 @@ title: Shape the clock, the battery, and the frontlight in the app
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:23:11Z'
+updated_date: '2026-12-27T11:45:17Z'
+field_updated_at:
+  content: '2026-12-27T11:45:17.165Z'
 labels: []
+milestone: m-1
 dependencies: []
 references:
   - ROADMAP.md

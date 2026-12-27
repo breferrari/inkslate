@@ -4,10 +4,11 @@ title: Show the sleep frame on the BOOX Tiles
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:27Z'
-updated_date: '2026-12-27T11:28:45Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:45.565Z'
+  content: '2026-12-27T11:45:15.434Z'
 labels: []
+milestone: m-0
 dependencies: []
 references:
   - ROADMAP.md

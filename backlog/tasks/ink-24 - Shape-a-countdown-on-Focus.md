@@ -4,7 +4,11 @@ title: Shape a countdown on Focus
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:23:02Z'
+updated_date: '2026-12-27T11:45:19Z'
+field_updated_at:
+  content: '2026-12-27T11:45:19.974Z'
 labels: []
+milestone: m-3
 dependencies:
   - INK-18
 references:

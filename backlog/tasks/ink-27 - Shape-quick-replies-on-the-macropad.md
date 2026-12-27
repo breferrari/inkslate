@@ -4,7 +4,11 @@ title: Shape quick replies on the macropad
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:23:09Z'
+updated_date: '2026-12-27T11:45:21Z'
+field_updated_at:
+  content: '2026-12-27T11:45:21.458Z'
 labels: []
+milestone: m-4
 dependencies: []
 references:
   - ROADMAP.md

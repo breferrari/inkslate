@@ -4,10 +4,11 @@ title: Compare the deck's request with the screen's in the emulator
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:34Z'
-updated_date: '2026-12-27T11:28:55Z'
+updated_date: '2026-12-27T11:45:19Z'
 field_updated_at:
-  content: '2026-12-27T11:28:55.797Z'
+  content: '2026-12-27T11:45:19.737Z'
 labels: []
+milestone: m-3
 dependencies: []
 references:
   - specs/005-frame-deck/spec.md

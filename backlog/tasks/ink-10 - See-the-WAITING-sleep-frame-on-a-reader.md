@@ -4,7 +4,11 @@ title: See the WAITING sleep frame on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:30Z'
+updated_date: '2026-12-27T11:45:18Z'
+field_updated_at:
+  content: '2026-12-27T11:45:18.440Z'
 labels: []
+milestone: m-2
 dependencies: []
 references:
   - ROADMAP.md

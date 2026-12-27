@@ -4,10 +4,11 @@ title: Write up the X4 Pro and mark it hardware-verified
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:23Z'
-updated_date: '2026-12-27T11:28:48Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:48.801Z'
+  content: '2026-12-27T11:45:15.315Z'
 labels: []
+milestone: m-0
 dependencies:
   - INK-4
   - INK-5

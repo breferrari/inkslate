@@ -4,10 +4,11 @@ title: Try the deck on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:36Z'
-updated_date: '2026-12-27T11:28:56Z'
+updated_date: '2026-12-27T11:45:19Z'
 field_updated_at:
-  content: '2026-12-27T11:28:56.448Z'
+  content: '2026-12-27T11:45:19.797Z'
 labels: []
+milestone: m-3
 dependencies: []
 references:
   - specs/005-frame-deck/spec.md

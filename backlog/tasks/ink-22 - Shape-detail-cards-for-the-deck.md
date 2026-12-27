@@ -4,7 +4,11 @@ title: Shape detail cards for the deck
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:57Z'
+updated_date: '2026-12-27T11:45:19Z'
+field_updated_at:
+  content: '2026-12-27T11:45:19.856Z'
 labels: []
+milestone: m-3
 dependencies: []
 references:
   - ROADMAP.md

@@ -4,7 +4,11 @@ title: Ask dessen for a full refresh an app can call
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:55Z'
+updated_date: '2026-12-27T11:45:17Z'
+field_updated_at:
+  content: '2026-12-27T11:45:17.110Z'
 labels: []
+milestone: m-1
 dependencies: []
 references:
   - ROADMAP.md

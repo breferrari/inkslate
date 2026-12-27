@@ -4,7 +4,11 @@ title: Shape a dock that refreshes without a touch
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:53Z'
+updated_date: '2026-12-27T11:45:17Z'
+field_updated_at:
+  content: '2026-12-27T11:45:17.052Z'
 labels: []
+milestone: m-1
 dependencies:
   - INK-18
   - INK-19

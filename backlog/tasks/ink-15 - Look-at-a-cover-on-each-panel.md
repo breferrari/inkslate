@@ -4,10 +4,11 @@ title: Look at a cover on each panel
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:41Z'
-updated_date: '2026-12-27T11:28:57Z'
+updated_date: '2026-12-27T11:45:22Z'
 field_updated_at:
-  content: '2026-12-27T11:28:57.822Z'
+  content: '2026-12-27T11:45:22.522Z'
 labels: []
+milestone: m-5
 dependencies: []
 references:
   - specs/007-now-playing/spec.md

@@ -4,10 +4,11 @@ title: Measure the grays of the X4 Pro in even light
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:16Z'
-updated_date: '2026-12-27T11:28:44Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:44.511Z'
+  content: '2026-12-27T11:45:15.137Z'
 labels: []
+milestone: m-0
 dependencies: []
 references:
   - specs/001-smart-dock-mvp/spec.md

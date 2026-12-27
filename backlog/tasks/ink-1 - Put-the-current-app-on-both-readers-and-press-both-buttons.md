@@ -4,10 +4,11 @@ title: Put the current app on both readers and press both buttons
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:09Z'
-updated_date: '2026-12-27T11:28:55Z'
+updated_date: '2026-12-27T11:45:18Z'
 field_updated_at:
-  content: '2026-12-27T11:28:55.074Z'
+  content: '2026-12-27T11:45:18.321Z'
 labels: []
+milestone: m-2
 dependencies: []
 references:
   - specs/004-agent-approvals/spec.md

@@ -4,10 +4,11 @@ title: Check the gray sleep images on a real Xteink X4
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:32Z'
-updated_date: '2026-12-27T11:28:50Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:50.218Z'
+  content: '2026-12-27T11:45:15.490Z'
 labels: []
+milestone: m-0
 dependencies: []
 references:
   - specs/001-smart-dock-mvp/spec.md

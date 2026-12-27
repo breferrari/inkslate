@@ -4,10 +4,11 @@ title: Decide whether to archive the inkslate-dock spike
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:43Z'
-updated_date: '2026-12-27T11:28:53Z'
+updated_date: '2026-12-27T11:45:16Z'
 field_updated_at:
-  content: '2026-12-27T11:28:53.158Z'
+  content: '2026-12-27T11:45:16.826Z'
 labels: []
+milestone: m-1
 dependencies: []
 references:
   - specs/002-live-dock/spec.md

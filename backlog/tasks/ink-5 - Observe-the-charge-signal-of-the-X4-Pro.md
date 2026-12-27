@@ -4,10 +4,11 @@ title: Observe the charge signal of the X4 Pro
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:18Z'
-updated_date: '2026-12-27T11:28:46Z'
+updated_date: '2026-12-27T11:45:15Z'
 field_updated_at:
-  content: '2026-12-27T11:28:46.636Z'
+  content: '2026-12-27T11:45:15.198Z'
 labels: []
+milestone: m-0
 dependencies: []
 references:
   - specs/001-smart-dock-mvp/spec.md
