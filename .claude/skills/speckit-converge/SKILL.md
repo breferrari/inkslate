@@ -64,12 +64,12 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 Close the gap between what a feature's specification, plan, and tasks call for and what the
 codebase currently implements. Read `spec.md` with its contracts, `plan.md`, and the feature's tasks in
-the backlog, which `tasks.md` lists, as the **sole source of intent** (with the constitution as governing constraints), assess the current
+the backlog, as the **sole source of intent** (with the constitution as governing constraints), assess the current
 state of the code, determine which requirements, acceptance criteria, plan decisions, and
 existing tasks are unmet, incomplete, or only partially satisfied, and **add each piece
-of remaining work as a new, traceable task** to the backlog, and its id to the bottom of `tasks.md`, so that
+of remaining work as a new, traceable task** to the backlog, so that
 `/speckit-implement` can complete it. This command MUST run only after
-`/speckit-implement` or `/next-task` has built the tasks in the current `tasks.md`, and after `/speckit-tasks` has produced a complete `tasks.md`.
+`/speckit-implement` or `/next-task` has built the feature's tasks, and after `/speckit-tasks` has produced a complete set of them.
 
 This is **not** a diff tool and does **not** track changes. It assesses the present state
 of the code relative to the feature's artifacts — no git, no branch comparison, no history.
@@ -77,8 +77,7 @@ of the code relative to the feature's artifacts — no git, no branch comparison
 ## Operating Constraints
 
 **APPEND-ONLY, NEVER REWRITE**: The command's **only** writes are new backlog tasks, after the
-maintainer's yes, and a new `## Phase N: Convergence` section with their ids at the end of
-`tasks.md`. It MUST NOT:
+maintainer's yes, in a new convergence phase. It MUST NOT:
 
 - modify `spec.md` or `plan.md` in any way;
 - rewrite, renumber, reorder, change the state of, or delete any existing task (including tasks from a prior
@@ -86,8 +85,8 @@ maintainer's yes, and a new `## Phase N: Convergence` section with their ids at 
 - modify, create, or delete any application code — completing the appended tasks is the
   job of `/speckit-implement`.
 
-When the codebase already satisfies everything, the command MUST leave `tasks.md`
-**byte-for-byte unchanged** (no empty Convergence header), create no task, and report a clean result.
+When the codebase already satisfies everything, the command MUST leave the backlog
+**byte-for-byte unchanged** (create no task), and report a clean result.
 
 **Constitution Authority**: The project constitution (`.specify/memory/constitution.md`) is
 **non-negotiable**. Code that violates a MUST principle is the highest-severity finding and
@@ -98,14 +97,15 @@ skip constitution checks gracefully rather than failing.
 
 ### 1. Initialize Convergence Context
 
-Run `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` once from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
+Run `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --include-tasks` once from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
-- TASKS = FEATURE_DIR/tasks.md (the ids), and the tasks themselves: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full
+- TASKS = the feature's tasks in the backlog: list them with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
 - CONTRACTS = FEATURE_DIR/contracts/ (if present)
 - CONSTITUTION = `.specify/memory/constitution.md` (if present)
-If `spec.md`, `plan.md`, or `tasks.md` is missing, STOP with a clear, actionable message naming the
+The script checks `spec.md` and `plan.md`, so check the tasks yourself.
+If `spec.md` or `plan.md` is missing, or the feature has no tasks in the backlog, STOP with a clear, actionable message naming the
 prerequisite command to run (`/speckit-specify` for a missing spec, `/speckit-plan` for a missing plan,
 `/speckit-tasks` for missing tasks). Do not produce partial output.
 For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
@@ -136,9 +136,9 @@ Load only the minimal necessary context from each artifact:
 - Phases and named touch-points (files/components the plan says will be created or edited)
 - Technical constraints
 
-**From the backlog tasks and tasks.md:**
+**From the backlog tasks:**
 
-- Task IDs, and the phases (to compute the next phase number)
+- Task IDs, and the `phase-N` labels (to compute the next phase number)
 - Descriptions, acceptance criteria, phase grouping, and referenced file paths
 
 **From constitution (if not an unfilled template):**
@@ -228,7 +228,7 @@ Before creating or appending anything, output a compact, severity-graded summary
 
 | ID | Gap Type | Severity | Source | Evidence | Remaining Work |
 |----|----------|----------|--------|----------|----------------|
-| F1 | missing  | HIGH     | FR-008 | Example: no append-only guard detected in path/to/module.py when writing tasks.md | Add append-only enforcement |
+| F1 | missing  | HIGH     | FR-008 | Example: no append-only guard detected in path/to/module.py when writing the log | Add append-only enforcement |
 
 **Summary metrics:**
 
@@ -247,18 +247,18 @@ A finding that an open task already covers is not actionable: it is only named.
 Show the maintainer the tasks you would create (title, criteria, what waits on what) and wait for
 their yes. No answer is not a yes. Where code and spec contradict each other, ask which one is
 right, and mark the task that depends on the answer. Create only what they approved. If they
-approve nothing, create nothing, leave `tasks.md` unchanged, and say that the findings stand.
+approve nothing, create nothing, and say that the findings stand.
 
-Then create the tasks and append their ids to the **end** of `tasks.md`, per the append contract:
+Then create the tasks, per the append contract:
 
-1. Determine the next phase number `N` (highest existing phase + 1). The tool gives the task IDs.
-2. Write a single new section header `## Phase N: Convergence`.
-3. Create one task per approved finding, ordered CRITICAL/HIGH first, and write its id and title
-   under the header, `- INK-42 <title>`, with no state:
+1. Determine the next phase number `N` (highest existing `phase-N` label of the feature + 1; for
+   specs 001 to 007, count the phases of the old `tasks.md` too). The tool gives the task IDs.
+2. Give every new task the labels `phase-N` and `convergence`. They mark the new phase.
+3. Create one task per approved finding, ordered CRITICAL/HIGH first:
 
    ```sh
    tools/backlog task create "<imperative description> per <source-ref> (<gap-type>)" \
-     -l phase-N -d "What is missing, and the file where it belongs" \
+     -l phase-N,convergence -d "What is missing, and the file where it belongs" \
      --ac "something a test or a person can check" --dep ink-N \
      --ref specs/NNN-name/spec.md
    ```
@@ -274,15 +274,15 @@ Then create the tasks and append their ids to the **end** of `tasks.md`, per the
    Constitution-violation tasks MUST be emitted first and described as
    `CRITICAL`, with `--priority high`.
 4. Never reuse or renumber existing IDs. If a prior Convergence phase exists, add a new,
-   separately-numbered one below it — do not touch the old one.
+   separately-numbered one after it — do not touch the old one.
 5. Check that each new task is in the feature's list once.
 
-**If open tasks cover every finding that is left**: create nothing, leave `tasks.md` unchanged, and
-name those tasks. This is not `converged`: the work is known, not built.
+**If open tasks cover every finding that is left**: create nothing, and name
+those tasks. This is not `converged`: the work is known, not built.
 
 **If there are no findings** (`converged` outcome):
 
-- Do **not** modify `tasks.md` at all — no empty phase header — and create no task.
+- Do **not** modify the backlog at all — create no task.
 - Report: **"✅ Converged — the implementation satisfies the spec, plan, and tasks."**
 - Include the summary counts of what was checked.
 
