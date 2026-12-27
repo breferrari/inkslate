@@ -4,9 +4,9 @@ title: Put the current app on both readers and press both buttons
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:09Z'
-updated_date: '2026-12-27T11:23:35Z'
+updated_date: '2026-12-27T11:28:55Z'
 field_updated_at:
-  content: '2026-12-27T11:23:35.778Z'
+  content: '2026-12-27T11:28:55.074Z'
 labels: []
 dependencies: []
 references:
@@ -38,4 +38,6 @@ What to try: from `apps/dock/`, run `dsn install --board <board> --no-home` for 
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T162): T162 Copy the current build to the owner's X4 Pro: its card holds the build of `b16489e`, where a disabled button is a square outline. The Tiles' card holds an older one too, from before the buttons of `T161`. Then tap both buttons on both readers, and look at the dotted grey outline on both panels: a dither may print as a solid line
 <!-- SECTION:NOTES:END -->

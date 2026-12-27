@@ -4,9 +4,9 @@ title: Decide whether to archive the inkslate-dock spike
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:43Z'
-updated_date: '2026-12-27T11:23:41Z'
+updated_date: '2026-12-27T11:28:53Z'
 field_updated_at:
-  content: '2026-12-27T11:23:41.257Z'
+  content: '2026-12-27T11:28:53.158Z'
 labels: []
 dependencies: []
 references:
@@ -29,6 +29,12 @@ From T081 in specs/002-live-dock/tasks.md. The app lives in `apps/dock/` now. Th
 - [ ] #1 The maintainer has answered
 - [ ] #2 If the answer is yes, the repository is archived, and the link in spec 002 still opens
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+As the task list had it before the backlog (T081): T081 Ask the owner whether to archive the `inkslate-dock` spike repository now that `apps/dock/` exists. Do not archive it without the answer
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 

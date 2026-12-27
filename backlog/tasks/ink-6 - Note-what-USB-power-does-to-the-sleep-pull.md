@@ -4,9 +4,9 @@ title: Note what USB power does to the sleep pull
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:20Z'
-updated_date: '2026-12-27T11:23:37Z'
+updated_date: '2026-12-27T11:28:47Z'
 field_updated_at:
-  content: '2026-12-27T11:23:37.624Z'
+  content: '2026-12-27T11:28:47.675Z'
 labels: []
 dependencies: []
 references:
@@ -36,4 +36,6 @@ What to try: put the X4 Pro to sleep once on USB power and once on battery, and 
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T007): T007 Record whether this M0 unit was on USB power during the sleep pull. If the panel is UC8179, UC8279, or UC8279C, note the extra ~9 s `refreshVcom()` delay. SSD1677, SSD2677, and SSD1683 do not add that delay
 <!-- SECTION:NOTES:END -->

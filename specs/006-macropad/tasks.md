@@ -52,7 +52,7 @@ Needs only the contract.
 
 - [x] T214 [US2] A security review of M1 and M2, and its findings fixed. On 2026-12-22: eight findings, fixed as M5, and the attacks repeated against the host program with none getting through
 - [x] T215 Update `README.md`, `ROADMAP.md`, the documents under `docs/`, spec 002's User Story 4, and `apps/dock/README.md`
-- T216 is now `INK-14`
+- T216 is now `INK-14`. It read: T216 On readers, with the other open checks: how a one-tap key feels, and how long a press takes over Funnel. Blocks nothing
 
 ## Dependencies
 

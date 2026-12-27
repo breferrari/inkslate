@@ -4,6 +4,9 @@ title: Write up the X4 Pro and mark it hardware-verified
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:23Z'
+updated_date: '2026-12-27T11:28:48Z'
+field_updated_at:
+  content: '2026-12-27T11:28:48.801Z'
 labels: []
 dependencies:
   - INK-4
@@ -31,3 +34,9 @@ From T008 in specs/001-smart-dock-mvp/tasks.md. The physical-device pass of the 
 - [ ] #2 docs/hardware-and-firmware.md says what was measured on the unit wherever that differs from what upstream documents
 - [ ] #3 `verification_status` of the X4 Pro's profile is `hardware-verified`, and the documents that list the profiles agree
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+As the task list had it before the backlog (T008): T008 Write Step 0 and M0 notes into `specs/001-smart-dock-mvp/` or `docs/hardware-and-firmware.md` where facts changed. Mark the tested profile `hardware-verified` only after this physical-device pass
+<!-- SECTION:NOTES:END -->

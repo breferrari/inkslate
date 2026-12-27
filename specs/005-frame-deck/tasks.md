@@ -22,7 +22,7 @@ Throwaway work on a copy of the app, outside this repository. Its results go int
 - [x] T166 [US1] Run the copy with X4 Pro and X3 firmware in the emulator against the host of B2, with a deck of four pages. Every page draws, and its tag verifies. On 2026-12-22, in the emulator: on the finished app, X4 Pro and X3 firmware, every page drew and verified
 - [x] T167 [US2] Stop a host half way through the deck's body, in the emulator. The deck from before is whole after it. On 2026-12-22, in the emulator: the deck from before was whole after it. The firmware repeats a cut download about 20 times in two seconds, which takes a third of the host's default limit of 60 requests a minute
 - [x] T168 [US1] Swipe down from the top edge, from near it, and in the middle, on the X4 Pro and the Picco firmware. Record which of them the firmware keeps for itself. On 2026-12-22, in the emulator: on both boards a swipe that starts in the top 100 px opens the firmware's control panel. One from 150 px down turns the page
-- T169 is now `INK-12`
+- T169 is now `INK-12`. It read: T169 [US1] Measure how long the deck's request takes beside the screen's, in the emulator against a host on this machine. If it is longer than the screen's own, say so before B5. On 2026-12-22, in the emulator: the deck's request took about 80 ms on the X4 Pro and the X3, and 50 ms on the Picco. The screen's own was not timed on the reader, so the two are not compared. T192 times both over Funnel
 - [x] T170 [US2] Look at the band at 480 px with the widest name of eight letters, `9/9`, and `No host, Dec 28, 20:48`, on X4 Pro firmware, and at 800x480. If the corner is cut, shorten the limit on names in the contract and the host. On 2026-12-22, in the emulator: at 480 px, seven or eight of the widest letters, such as `WWWWWWWW`, cut the time from `No host, Dec 28, 20:48`. Six fit, and so do `CALENDAR`, `HOMEWORK`, and `SHOPPING`. The owner kept the limit of 8 and accepted the exception
 - [x] T171 Size the copy again on the app as it then is, with two full pages of 1,024 bytes. Record what it asks for and both peaks. Replaced by T186: the finished app was sized, not a copy
 
@@ -104,7 +104,7 @@ Waits for B0, and for the app to be free of other work.
 
 Blocks nothing. To run with the other open reader checks.
 
-- T192 is now `INK-13`
+- T192 is now `INK-13`. It read: T192 On a touch reader and on one with keys: how far a finger must move for a swipe, whether `1/4` is enough to make the owner try one, how much a page ghosts through after several flips, and how long an ask takes over Funnel with a deck and without
 
 ---
 

@@ -4,9 +4,9 @@ title: Check the gray sleep images on a real Xteink X4
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:32Z'
-updated_date: '2026-12-27T11:23:38Z'
+updated_date: '2026-12-27T11:28:50Z'
 field_updated_at:
-  content: '2026-12-27T11:23:38.237Z'
+  content: '2026-12-27T11:28:50.218Z'
 labels: []
 dependencies: []
 references:
@@ -35,4 +35,6 @@ Waits for a real Xteink X4. From T031a in specs/001-smart-dock-mvp/tasks.md. In 
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T031a): T031a Check C3 rendering, layout, and BMP compatibility in `crosspoint-reader/crosspoint-simulator` or `serialx/eink-qemu`. Verify Wi-Fi pull on real hardware, or in QEMU only if host networking is enabled. Do not mark the C3 profile `hardware-verified` from a simulator run alone **Status:** X3 passes in `eink-qemu` on 2026-12-22: pull, layout, and four grays. X4 passes for size, layout, BMP format, and a pull with Wi-Fi already up. Its 4-gray sleep images show inverted there, one that inkslate did not make included, and so do the Picco's, which has the same controller. `mono1` is right. It looks like an emulator fault, not proven, and needs a real X4. Both profiles stay `upstream-documented`.
 <!-- SECTION:NOTES:END -->

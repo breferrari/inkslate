@@ -86,7 +86,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 **Goal:** Replace each assumption in the plan with a measurement.
 
 - [x] T074 [US1] Install the app on the X4 Pro. With the host running and Funnel on, open it for each of the four layouts and photograph each screen. Record in `spec.md`, under "Hardware findings", how each reads and whether bold draws
-- T075 is now `INK-3`
+- T075 is now `INK-3`. It read: T075 [US1] Time five taps from tap to drawn screen on home Wi-Fi and record the times against the plan's 2-second goal
 - [x] T076 [US1] Turn Funnel off and open the app: the kept screen appears. Set an image on the host, turn Funnel on, and tap: the frame appears. In the emulator on 2026-12-22, on the X4 Pro firmware, with the host stopped and started in place of Funnel: the kept screen came up and said `Kept screen`, and a tap after the host was back drew the 1-bit picture. Closed on the emulator; a reader is a later double check
 - [x] T077 [P] [US1] Run the app in the emulator with keys only and confirm Confirm on the focused button refreshes. The page has no refresh button now: on the X3 firmware on 2026-12-22, Confirm on a layout asked the host again and drew the new one
 
@@ -99,7 +99,7 @@ The two spikes are outside this repository. A task says so when it may reuse a p
 - [x] T078 [P] Update `docs/architecture.md` with the screen route and the description file, and link the contract. Done: "Described screens" in that file
 - [x] T079 [P] Update `README.md`, `ROADMAP.md`, and `docs/hardware-and-firmware.md` where this increment made them stale. Done with the later increments
 - [x] T080 Add a setup section for the app to `README.md` or `docs/`: building it, the files on the card, and the `dock` settings file, with a placeholder token. Done: `apps/dock/README.md` has the settings, the tools, and the install
-- T081 is now `INK-16`
+- T081 is now `INK-16`. It read: T081 Ask the owner whether to archive the `inkslate-dock` spike repository now that `apps/dock/` exists. Do not archive it without the answer
 
 ## Dependencies
 

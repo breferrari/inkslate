@@ -4,9 +4,9 @@ title: Try the macropad on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:39Z'
-updated_date: '2026-12-27T11:23:40Z'
+updated_date: '2026-12-27T11:28:57Z'
 field_updated_at:
-  content: '2026-12-27T11:23:40.102Z'
+  content: '2026-12-27T11:28:57.154Z'
 labels: []
 dependencies: []
 references:
@@ -35,4 +35,6 @@ What to try: add a harmless action with `inkslate action add ... --one-tap`, sho
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T216): T216 On readers, with the other open checks: how a one-tap key feels, and how long a press takes over Funnel. Blocks nothing
 <!-- SECTION:NOTES:END -->

@@ -4,6 +4,9 @@ title: Observe the charge signal of the X4 Pro
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:18Z'
+updated_date: '2026-12-27T11:28:46Z'
+field_updated_at:
+  content: '2026-12-27T11:28:46.636Z'
 labels: []
 dependencies: []
 references:
@@ -29,3 +32,9 @@ What to try: look at what the reader says about charging while it charges, when 
 - [ ] #1 docs/hardware-and-firmware.md says what the X4 Pro reports while charging, at full charge, and after unplugging
 - [ ] #2 `power_detect` leaves `needs_confirmation` in the X4 Pro's profile, or the document says why it stays
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+As the task list had it before the backlog (T004): T004 If the profile has `power_detect`, observe charge behavior while charging, at full charge, and after unplug
+<!-- SECTION:NOTES:END -->

@@ -31,7 +31,7 @@ Numbers continue from [spec 006](../006-macropad/tasks.md).
 
 - [x] T233 [US1] An example for one player on macOS and one on Linux (FR-009), in [`examples/now-playing/`](../../examples/now-playing/README.md). Both ran against stand-ins for the players. Neither has run against a real one
 - [x] T234 The documents: `README.md`, `ROADMAP.md`, `docs/`, spec 001's payload, and `apps/dock/README.md`
-- T235 is now `INK-15`
+- T235 is now `INK-15`. It read: T235 On readers, with the other open checks: how a cover looks on each panel. Blocks nothing
 
 ## Dependencies
 

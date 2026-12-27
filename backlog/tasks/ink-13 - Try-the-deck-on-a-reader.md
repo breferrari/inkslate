@@ -4,9 +4,9 @@ title: Try the deck on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:36Z'
-updated_date: '2026-12-27T11:23:39Z'
+updated_date: '2026-12-27T11:28:56Z'
 field_updated_at:
-  content: '2026-12-27T11:23:39.512Z'
+  content: '2026-12-27T11:28:56.448Z'
 labels: []
 dependencies: []
 references:
@@ -38,4 +38,6 @@ What to try: set a deck of four pages with `inkslate deck set`, open the app, an
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T192): T192 On a touch reader and on one with keys: how far a finger must move for a swipe, whether `1/4` is enough to make the owner try one, how much a page ghosts through after several flips, and how long an ask takes over Funnel with a deck and without
 <!-- SECTION:NOTES:END -->

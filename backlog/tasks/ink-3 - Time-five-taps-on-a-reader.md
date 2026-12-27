@@ -4,9 +4,9 @@ title: Time five taps on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:14Z'
-updated_date: '2026-12-27T11:23:36Z'
+updated_date: '2026-12-27T11:28:52Z'
 field_updated_at:
-  content: '2026-12-27T11:23:36.997Z'
+  content: '2026-12-27T11:28:52.037Z'
 labels: []
 dependencies: []
 references:
@@ -36,4 +36,6 @@ What to try: on home Wi-Fi, film five taps that each bring a new screen, and rea
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T075): T075 [US1] Time five taps from tap to drawn screen on home Wi-Fi and record the times against the plan's 2-second goal
 <!-- SECTION:NOTES:END -->

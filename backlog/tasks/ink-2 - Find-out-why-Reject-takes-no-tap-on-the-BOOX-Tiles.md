@@ -4,9 +4,9 @@ title: Find out why Reject takes no tap on the BOOX Tiles
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:11Z'
-updated_date: '2026-12-27T11:23:36Z'
+updated_date: '2026-12-27T11:28:54Z'
 field_updated_at:
-  content: '2026-12-27T11:23:36.390Z'
+  content: '2026-12-27T11:28:54.227Z'
 labels: []
 dependencies: []
 references:
@@ -38,4 +38,6 @@ What to try: put the current build on the Tiles first (INK-1). Ask an approval, 
 
 <!-- SECTION:NOTES:BEGIN -->
 May be overtaken: whether the client on the reader stays a guest app, becomes a firmware of its own, or the reader dual boots is not decided. Until it is, this check stands.
+
+As the task list had it before the backlog (T160): T160 [US1] On a BOOX Tiles (profile `boox-picco`), `Approve` takes its two taps and the host records it, and a tap on `Reject`, the bottom-left button, does nothing the owner could see. `Reject` worked on the X4 Pro the same night. Find which it is: where the panel reports that corner, a corner the firmware keeps, or the app. Start by asking what one tap on `Reject` does: nothing, `Asking...` in the corner, or `Tap again` that then fails. On 2026-12-22, with the Picco firmware in the emulator, two taps on the middle of `Reject` were recorded by the host with the build of `c8ca8c4`, so neither the app nor that firmware blocks it. In that build no tap below y=779 or left of x=19 reached the button, and each asked the host again. A low tap is therefore one explanation, not a proven one. Try the build of `T161` on the Tiles
 <!-- SECTION:NOTES:END -->
