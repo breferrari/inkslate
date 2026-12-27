@@ -1,5 +1,7 @@
 # Tasks: Smart Dock MVP
 
+Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of what was done before.
+
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md)  
 **Prerequisites**: constitution, hardware notes, architecture
 
@@ -12,7 +14,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 **Goal:** Complete the three Step 0 hardware checks before renderer work depends on them. Use a reference CrossPoint stable unit, X4 Pro first.
 
 - [x] T000a Serve a static BMP on the local network and confirm on hardware that `sleep.enter` shows the newly downloaded `/sleep.bmp` on that same sleep. Upstream `docs/plugin-events.md` and `src/main.cpp` already document that the sleep-entry drain runs before the sleep screen renders **Result (2026-12-21, X4 Pro, UC8279):** confirmed. The chart numbered for a pull appeared on that same sleep, on the home network over plain HTTP.
-- [ ] T000b Use the SDK palette table for the probed controller as the default dithering model. When a unit needs its own levels, show the four-band gray chart, photograph it, and run `tools/gray-levels/gray_levels.py` from the `Free-Ink/freeink-sdk` repository, then store the result as `Device.gray_levels`. Sleep with a 2-bit BMP whose palette is `0/85/170/255` at `sleep_screen_size`. Confirm the fast path draws it without a `/.crosspoint/` sleep cache. Set **Sleep Screen Cover Filter** to **None**. When a Sticky, Picco, or Waveshare unit is available, confirm rotation is applied only when orientation differs from `sleep_screen_size` **Result (2026-12-21, X4 Pro, UC8279):** partly done. A 480×800 2-bit BMP with palette `0/85/170/255` drew directly: `/sleep.bmp` was byte-identical to the served file and no `sleep_<hash>.bmp` conversion appeared in `/.crosspoint/`. The four bands were flat and distinct. Gray values are not measured yet; that needs a straight-on photo and `gray_levels.py`. The Rust encoder is tied to this result by a golden-file test: its output is byte-identical to the file format the reader drew. **Status (2026-12-21):** the X4 Pro was measured from a phone photo at about `0/100/220/255` and stored as its `Device.gray_levels`. The measurement was not made with `gray_levels.py` and needs repeating in even light.
+- T000b is now `INK-4`, and the check of rotation on another reader as `INK-9`
 - [x] T000c Confirm the plugin download uses Tailscale Funnel HTTPS 443. Confirm the `Authorization: Bearer` header from `device.json` reaches the origin through Funnel. Upstream `src/util/PluginEvents.cpp` downloads through `src/util/PluginHttp.cpp`, which calls `setInsecure()` because no CA bundle ships **Result (2026-12-21, X4 Pro, UC8279):** confirmed on a phone hotspot. The pull came through Funnel on HTTPS 443 with the bearer header intact. A pull that failed while the host was down left the previous image in place, and it was replayed on the next sleep, so the host saw two GETs.
 
 **Checkpoint:** Same-sleep display, perceptual gray levels, fast-path BMP behavior, and the Funnel 443 pull are written down. Quantizer tables stay unlocked until T000b is done.
@@ -26,11 +28,11 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T001 Record CrossPoint stable version / git describe from the device or `/api/status`. The test unit runs CrossPoint nightly 2026-12-20 (develop `1ecda606`), not a stable release
 - [x] T002 Record panel controller probed at boot as `Device.panel_variant`. Use the SDK palette table for that controller. Store a T000b gray-chart measurement as `Device.gray_levels` only when the unit differs from the table. Default X4 Pro reference preset is `ssd1677`. The X4 Pro test unit probes as `uc8279`. Its measured grays, about `0/100/220/255`, are stored as its `gray_levels`
 - [x] T003 Record `sleep_screen_size` and set `Device.orientation` to `portrait`, `landscape-cw`, or `landscape-ccw`. Confirm a rotated sleep BMP presents upright only when that orientation differs from `sleep_screen_size` **Status:** 480×800, registered as `portrait`. In the emulator on X4 Pro firmware on 2026-12-22, `landscape-cw` and `landscape-ccw` frames each filled the panel unscaled and read upright with the reader turned that way. A portrait frame is not rotated.
-- [ ] T004 If the profile has `power_detect`, observe charge behavior while charging, at full charge, and after unplug
+- T004 is now `INK-5`
 - [x] T005 Enable **Settings → Connectivity → Plugins** and confirm plugin roots are scanned
 - [x] T006 Set sleep mode to CUSTOM, set **Sleep Screen Cover Filter** to **None**, turn **Quick Resume on Auto-Sleep** off, and confirm `/sleep.bmp` is the image source
-- [ ] T007 Record whether this M0 unit was on USB power during the sleep pull. If the panel is UC8179, UC8279, or UC8279C, note the extra ~9 s `refreshVcom()` delay. SSD1677, SSD2677, and SSD1683 do not add that delay
-- [ ] T008 Write Step 0 and M0 notes into `specs/001-smart-dock-mvp/` or `docs/hardware-and-firmware.md` where facts changed. Mark the tested profile `hardware-verified` only after this physical-device pass
+- T007 is now `INK-6`
+- T008 is now `INK-7`
 - [x] T009 [P] Scaffold all 11 starter `DeviceProfile` files (`xteink-x4`, `xteink-x3`, `xteink-x4-pro`, `xteink-x4c`, `seeed-sticky`, `m5-papermono`, `metalio-eink4`, `eego-a4`, `boox-picco`, `waveshare-397`, `onepage`), each marked `upstream-documented`, plus a `Device` record with `panel_variant`, optional `gray_levels`, and `is_primary`
 
 **Checkpoint:** Firmware version, panel variant, perceptual gray levels, orientation, profile records, and Step 0 results exist. Phase 0 rendering can use the correct size and dithering model.
@@ -88,7 +90,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T029 Confirm unauthenticated Funnel GET returns 401 **Result (2026-12-21):** 401 through Funnel without a token. Scanner requests to other paths got 404.
 - [x] T030 Measure join + download time against the 10 s / 15 s firmware budgets. The owner reports about 2 to 3 seconds per sleep on the X4 Pro, well inside both budgets. Not instrumented
 - [x] T031 Confirm the plugin install notes apply to a second CrossPoint stable board when a unit is available **Status:** the notes were followed from default settings on X3 firmware in the emulator on 2026-12-22, and the first sleep pulled and showed the frame. The firmware was a 2.1.0 development build, and the card was written directly, not over USB.
-- [ ] T031a Check C3 rendering, layout, and BMP compatibility in `crosspoint-reader/crosspoint-simulator` or `serialx/eink-qemu`. Verify Wi-Fi pull on real hardware, or in QEMU only if host networking is enabled. Do not mark the C3 profile `hardware-verified` from a simulator run alone **Status:** X3 passes in `eink-qemu` on 2026-12-22: pull, layout, and four grays. X4 passes for size, layout, BMP format, and a pull with Wi-Fi already up. Its 4-gray sleep images show inverted there, one that inkslate did not make included, and so do the Picco's, which has the same controller. `mono1` is right. It looks like an emulator fault, not proven, and needs a real X4. Both profiles stay `upstream-documented`.
+- T031a is now `INK-11`
 
 **Checkpoint:** Phase 0 exit criteria in `ROADMAP.md` are met.
 
@@ -105,7 +107,7 @@ Firmware baseline for every on-device task: CrossPoint Reader (latest stable rel
 - [x] T034 Publish MCP with `tailscale serve --https=8443` only; confirm it is absent from the Funnel hostname on port 443. Published on 2026-12-21. Port 8443 answers MCP and has no frame route; the frame listener has no MCP route
 - [x] T035 Record Funnel pull time and outcome for `dock_status` when the origin server sees a GET Only authenticated pulls are recorded, so an outside caller cannot make the host write.
 - [x] T036 [P] Add contract tests for MCP tool schemas, `device_id` defaulting, read-only frame GET, and CLI device commands
-- [ ] T037 Invoke each MCP tool from a tailnet client and confirm the frame store changes as specified **Status:** all five tools were called from an MCP client on the host on 2026-12-21, and the reader then showed the frames they set. A second tailnet device has not called them yet.
+- T037 is now `INK-8`
 
 **Checkpoint:** Layout, image, playlist, status, and read-only device listing work on the tailnet. Device and token management work only on the CLI. Exactly one device is primary. Funnel remains read-only frame pull.
 

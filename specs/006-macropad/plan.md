@@ -1,6 +1,6 @@
 # Implementation Plan: Macropad
 
-**Branch**: `main` | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md) | **Status**: Follows the spec the owner approved on 2026-12-22. The work and its state are in [tasks.md](./tasks.md).
+**Branch**: `main` | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md) | **Status**: Follows the spec the owner approved on 2026-12-22. What was done is in [tasks.md](./tasks.md), and what is open is in [`backlog/`](../../backlog/tasks).
 
 ## Summary
 

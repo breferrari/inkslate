@@ -1,6 +1,6 @@
 # Implementation Plan: Local Frame Deck
 
-**Branch**: `main` | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-22, with the recommendation on each of the spec's five questions. The work and its state are in [tasks.md](./tasks.md).
+**Branch**: `main` | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md) | **Status**: Approved by the owner on 2026-12-22, with the recommendation on each of the spec's five questions. What was done is in [tasks.md](./tasks.md), and what is open is in [`backlog/`](../../backlog/tasks).
 
 ## Summary
 

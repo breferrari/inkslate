@@ -1,5 +1,7 @@
 # Tasks: One Design, Two Faces
 
+Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of what was done before.
+
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/screen-description.md](./contracts/screen-description.md)  
 **Prerequisites**: constitution 1.7.1, and the first increment of [spec 002](../002-live-dock/tasks.md) through T074
 

@@ -10,18 +10,18 @@ The full rationale is in [`docs/decisions.md`](docs/decisions.md). Phases 0–1 
 
 ## Current status
 
-The Phase 0–1 host is built: device registry, renderer, frame listener, playlists, CLI, and the MCP endpoint. One Xteink X4 Pro has pulled and shown all five layouts over Funnel. The open work is in the [task list](specs/001-smart-dock-mvp/tasks.md): tests on other networks and other readers, and timing and ghosting checks. The host stack is Rust: one self-contained binary for macOS, Linux, Raspberry Pi, and Windows, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
+The Phase 0–1 host is built: device registry, renderer, frame listener, playlists, CLI, and the MCP endpoint. One Xteink X4 Pro has pulled and shown all five layouts over Funnel. The open work is in [`backlog/`](backlog/tasks), as tasks with an `INK` id: `INK-4` to `INK-9` and `INK-11` are its checks on readers, on the tailnet, and of timing. The host stack is Rust: one self-contained binary for macOS, Linux, Raspberry Pi, and Windows, aligned with `Free-Ink/dessen-apps` and `dessen-cli`.
 
 What has run on a reader, as of 2026-12-21:
 
 | Part | Xteink X4 Pro | BOOX Tiles |
 | --- | --- | --- |
-| Sleep frame | All five layouts, over Funnel | Not tried |
+| Sleep frame | All five layouts, over Funnel | Not tried, `INK-9` |
 | Dock app | The four layouts, on a firmware build with the dessen runtime | Opened and drew |
-| Approvals | An approval and a rejection, each read back on the host | `Approve` worked. `Reject` took no tap, which is open as `T160` in the [approval tasks](specs/004-agent-approvals/tasks.md) |
-| `WAITING` sleep frame | Seen in the emulator only | Not tried |
+| Approvals | An approval and a rejection, each read back on the host | `Approve` worked. `Reject` took no tap, which is open as `INK-2` |
+| `WAITING` sleep frame | Seen in the emulator only, `INK-10` | Not tried, `INK-10` |
 
-The other readers are untested. The frame deck, the macropad, and the cover and keys of Now Playing are built, and have run in the emulator only.
+The other readers are untested. The frame deck, the macropad, and the cover and keys of Now Playing are built, and have run in the emulator only. Their checks on readers are `INK-13`, `INK-14`, and `INK-15`.
 
 `T009` scaffolds all 11 current CrossPoint targets as starter profiles marked `upstream-documented`. A profile becomes `hardware-verified` only after real physical-device testing in Step 0. Contributors can verify and tune their own hardware.
 
@@ -31,7 +31,7 @@ The other readers are untested. The frame deck, the macropad, and the cover and 
 | --- | --- | --- |
 | Phase 0–1 | Every CrossPoint device, including ESP32-C3 X3/X4 without PSRAM | Host renderer, SD plugin sleep pull, Tailnet MCP/CLI, Funnel GET |
 | Phase 2 live dock | Boards whose CrossPoint build includes the `dessen` runtime | `/plugins/` dock app, Funnel frame pull, input map, return to reader |
-| Phase 2 overlays | Profiles with `has_rtc`, `has_frontlight`, or a known `power_detect` | Clock/battery overlay and frontlight toggle inside the `dessen` app, when the runtime exposes them |
+| Phase 2 overlays | Profiles with `has_rtc`, `has_frontlight`, or a known `power_detect` | Clock/battery overlay and frontlight toggle inside the `dessen` app, when the runtime exposes them. Open as `INK-28` |
 | Phase 2 C3 budget | ESP32-C3 X3/X4 | Dock app stays within the 64 KB `dessen` app limit; `dsn report` records the fit |
 | Phase 2 PSRAM | ESP32-S3 + PSRAM boards | Larger `dessen` apps allowed; delivery stays Funnel HTTPS pull |
 
@@ -107,8 +107,8 @@ The requirements, acceptance scenarios, and open questions are in [`specs/002-li
 **Three primitives.** The interactive dock stays small. Phase 1 remains host-rendered sleep snapshots. Phase 2 adds two device behaviors on top of that same host renderer.
 
 1. **Phase 1 snapshots.** Layouts `command`, `focus`, `agent_feed`, `media`, and `image` already cover a daily brief, a do-not-disturb desk sign, agent status, and glanceable reference cards. Those uses are caller-supplied payloads. They do not add daemon features.
-2. **Phase 2A — Local Frame Deck.** The host pre-renders a small read-only deck, for example Today, Agenda with drill-down detail cards, Agent and CI feed with expand, Reading Queue, Ambient Art, and Focus with a light device-side countdown overlay. Page keys or taps flip between those frames on the reader with no network round-trip. The deck has no write channel. [Spec 005](specs/005-frame-deck/spec.md) takes its first increment: one to eight pages in the existing layouts. It was built on 2026-12-22 and has run in the emulator only. Detail cards, art, and the countdown are not in it.
-3. **Phase 2B — Declarative Macropad.** One host-rendered grid of labeled, stateful keys covers the interactive cases. Touch readers use 2×3 or 3×4 targets on 480×800. Button-only readers show a soft-key label row above the physical buttons, and page keys flip macropad pages. The same grid serves Agent Approvals, a media controller, task triage, home or lab toggles, meeting quick replies, and a habit check-in. Agent Approvals is the flagship first page, for example Approve, Show Diff, or Reject on “Merge PR #142?”. [Spec 006](specs/006-macropad/spec.md) takes its first increment, built on 2026-12-22: one page of up to six keys that run commands the operator added. More pages, icons, and quick replies are not in it.
+2. **Phase 2A — Local Frame Deck.** The host pre-renders a small read-only deck, for example Today, Agenda with drill-down detail cards, Agent and CI feed with expand, Reading Queue, Ambient Art, and Focus with a light device-side countdown overlay. Page keys or taps flip between those frames on the reader with no network round-trip. The deck has no write channel. [Spec 005](specs/005-frame-deck/spec.md) takes its first increment: one to eight pages in the existing layouts. It was built on 2026-12-22 and has run in the emulator only. Detail cards, art, and the countdown are not in it. They are open as `INK-22`, `INK-23`, and `INK-24`.
+3. **Phase 2B — Declarative Macropad.** One host-rendered grid of labeled, stateful keys covers the interactive cases. Touch readers use 2×3 or 3×4 targets on 480×800. Button-only readers show a soft-key label row above the physical buttons, and page keys flip macropad pages. The same grid serves Agent Approvals, a media controller, task triage, home or lab toggles, meeting quick replies, and a habit check-in. Agent Approvals is the flagship first page, for example Approve, Show Diff, or Reject on “Merge PR #142?”. [Spec 006](specs/006-macropad/spec.md) takes its first increment, built on 2026-12-22: one page of up to six keys that run commands the operator added. More pages, icons, and quick replies are not in it. They are open as `INK-25`, `INK-26`, and `INK-27`.
 
 **Hardened action channel:**
 
@@ -129,7 +129,7 @@ The full contract is in [architecture](docs/architecture.md#phase-2-device-runti
 - Use SD storage and cache for the app’s own settings. The app may replace the home launcher and may hook firmware events, including sleep, book opened or finished, and reading stats.
 - Crypto in the runtime (hashes, RSA, secure random, key store) is available, so the app can verify frame integrity with a shared secret. Verified TLS is not assumed.
 - Input map from the profile: page keys or swipes for previous/next frame; a documented escape key, Back, or long-press returns to the reader; frontlight only when the profile has it and the runtime exposes the control.
-- Periodic full refresh stays part of the dock policy, with extra care on UC8279-class panels.
+- Periodic full refresh stays part of the dock policy, with extra care on UC8279-class panels. An app cannot ask for one yet, which is `INK-21`.
 
 **Tooling:**
 
@@ -138,9 +138,9 @@ The full contract is in [architecture](docs/architecture.md#phase-2-device-runti
 
 **Open Phase 2 items:**
 
-1. Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall for live dock refreshes. The current [`abi/freeink.api`](https://github.com/Free-Ink/dessen/blob/master/abi/freeink.api) includes `wait_event`, `time`, and `clock`. Firmware events include `sleep.enter`. If a periodic wake is missing, propose adding one through `abi/freeink.api` upstream. Live ticking clocks and Pomodoro countdowns depend on that answer.
-2. Confirm whether `dessen` and XPUI can draw 4-level grayscale frames, or whether the Phase 2 app must stay on the reader’s current draw path and bitmap formats. Record the answer before the live dock depends on host-calibrated 4-level BMPs.
-3. Confirm whether the dock can stay awake, or prevent auto-sleep, while the reader is docked, or whether it must rely on a periodic timer wake. Record the answer before the live dock depends on it.
+1. Confirm whether `dessen` exposes a periodic timer-wake or timed-event syscall for live dock refreshes. The current [`abi/freeink.api`](https://github.com/Free-Ink/dessen/blob/master/abi/freeink.api) includes `wait_event`, `time`, and `clock`. Firmware events include `sleep.enter`. If a periodic wake is missing, propose adding one through `abi/freeink.api` upstream. Live ticking clocks and Pomodoro countdowns depend on that answer. Open as `INK-18`. The refresh that builds on it is `INK-20`.
+2. Confirm whether `dessen` and XPUI can draw 4-level grayscale frames, or whether the Phase 2 app must stay on the reader’s current draw path and bitmap formats. Record the answer before the live dock depends on host-calibrated 4-level BMPs. Answered for a frame on the X4 Pro, where its grays print as solid ink: see [decisions](docs/decisions.md#why-phase-2-uses-free-inkdessen).
+3. Confirm whether the dock can stay awake, or prevent auto-sleep, while the reader is docked, or whether it must rely on a periodic timer wake. Record the answer before the live dock depends on it. Open as `INK-19`.
 
 **Delivery:**
 
@@ -149,7 +149,7 @@ The full contract is in [architecture](docs/architecture.md#phase-2-device-runti
 
 **Exit criteria:**
 
-- The dock app installs as a `/plugins/` `.bin` and runs on a CrossPoint build with `dessen`, on at least one C3 board and one S3 board with PSRAM.
+- The dock app installs as a `/plugins/` `.bin` and runs on a CrossPoint build with `dessen`, on at least one C3 board and one S3 board with PSRAM. The C3 board is open as `INK-17`.
 - `dsn test` goldens cover the dock screens at the CLI’s board sizes, and `dsn report` shows the C3 build within 64 KB.
 - A documented escape returns from the dock to the reader.
 - A working live dock is installed and running. An upstream `abi/freeink.api` proposal is a milestone, not a substitute for that live dock.

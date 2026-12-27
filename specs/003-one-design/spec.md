@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-one-design`  
 **Created**: 2026-12-21  
-**Status**: Built in part. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. The app and the host both draw its four layouts, and the app was checked [on the reader](#on-the-reader-2026-12-21). The owner accepted [the four pairs](#the-pairs-2026-12-21) on the reader the same day. [`tasks.md`](./tasks.md) says what is open.  
+**Status**: Built in part. The owner asked for this design on 2026-12-21 and reviewed it in the simulator. The app and the host both draw its four layouts, and the app was checked [on the reader](#on-the-reader-2026-12-21). The owner accepted [the four pairs](#the-pairs-2026-12-21) on the reader the same day. What was built is in [`tasks.md`](./tasks.md), and what is open is in [`backlog/`](../../backlog/tasks).  
 **Input**: The described screens of [`002-live-dock`](../002-live-dock/spec.md) drew correctly on a reader and looked nothing like the frame layouts of [`001-smart-dock-mvp`](../001-smart-dock-mvp/spec.md). The owner wants one look for the dock, awake and asleep.
 
 ## Why this spec?
