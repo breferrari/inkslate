@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Removes the worktree and the local branch of every task whose pull request is merged.
+// --dry-run only shows what it would do. Anything that may exist nowhere else stays, for a person to decide.
+const { execFileSync } = require('node:child_process')
+const { existsSync } = require('node:fs')
+
+const args = process.argv.slice(2), dry = args.includes('--dry-run')
+if (args.some(a => a !== '--dry-run')) { console.error('Usage: tools/clean-up [--dry-run]'); process.exit(2) }
+
+// Set inside a git hook, these would point every question below at one worktree.
+for (const v of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[v]
+const run = (cmd, ...a) => execFileSync(cmd, a, { encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'pipe'] })
+const git = (...a) => run('git', '--no-optional-locks', ...a)
+const why = e => (e.stderr || e.message).trim().split('\n')[0]
+const some = list => list.slice(0, 5).join(', ') + (list.length > 5 ? ` and ${list.length - 5} more` : '')
+
+// GitHub is asked first. Without its answer nothing is known to be merged.
+let pulls
+try {
+  pulls = JSON.parse(run('gh', 'pr', 'list', '--repo', 'breferrari/inkslate', '--state', 'all', '--limit', '1000', '--json', 'number,state,headRefName,headRefOid'))
+  if (!Array.isArray(pulls)) throw new Error('the answer is not a list')
+} catch (e) { console.error(`Could not ask GitHub which pull requests are merged: ${why(e)}\nNothing was removed.`); process.exit(1) }
+
+const here = git('rev-parse', '--show-toplevel').replace(/\n$/, '')
+const trees = git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map((block, i) => {
+  const get = key => block.split('\0').find(l => l === key || l.startsWith(key + ' '))?.slice(key.length + 1)
+  return { path: get('worktree'), branch: get('branch')?.replace('refs/heads/', ''), locked: get('locked'), main: i === 0 }
+})
+const branches = git('for-each-ref', '--format=%(refname:lstrip=2) %(objectname)', 'refs/heads').split('\n').filter(Boolean).map(l => l.split(' '))
+
+// What would be lost with this folder. `git worktree remove` deletes ignored files without asking, so they count too.
+// The exceptions are the build folders: cargo and dsn make them again.
+const built = ['!! target/', '!! apps/dock/target/', '!! apps/dock/build/']
+const files = path => [
+  ...git('-C', path, 'status', '--porcelain', '-z', '--untracked-files=all', '--ignored=matching', '--ignore-submodules=none', '--no-renames')
+    .split('\0').filter(l => l && !built.includes(l)).map(l => l.slice(3) + (l.startsWith('!!') ? ' (ignored)' : '')),
+  // Git was told not to look at these, so status says nothing about them.
+  ...git('-C', path, 'ls-files', '-v', '-z').split('\0').filter(l => /^[a-zS]/.test(l)).map(l => `${l.slice(2)} (hidden from git status)`),
+]
+const extra = (from, branch) => { try { return git('log', '--format=%h %s', `${from}..refs/heads/${branch}`, '--').split('\n').filter(Boolean) } catch { return [] } }
+
+let failed = false
+const say = (what, name, text) => console.log(`${what.padEnd(12)} ${name}: ${text}`)
+for (const t of trees) if (!t.branch && !t.main) say('keep', t.path, 'it has no branch')
+for (const [branch, tip] of branches) {
+  const tree = trees.find(t => t.branch === branch)
+  const own = pulls.filter(p => p.headRefName === branch), merged = own.filter(p => p.state === 'MERGED')
+  const pull = merged.find(p => p.headRefOid === tip) ?? merged[0], open = own.find(p => p.state === 'OPEN')
+  const keep = text => say('keep', branch, text), ask = text => say('you decide', branch, text)
+
+  if (branch === 'main') { keep('never removed'); continue }
+  if (tree?.main) { keep('it is in the main worktree'); continue }
+  if (tree?.path === here) { keep('this runs from its worktree'); continue }
+  if (tree?.locked !== undefined) { keep(`its worktree is locked${tree.locked && ` (${tree.locked})`}`); continue }
+  if (!pull) { keep('no merged pull request'); continue }
+  if (open) { keep(`#${open.number} is still open`); continue }
+  if (pull.headRefOid !== tip) {
+    const more = extra(pull.headRefOid, branch)
+    ask(`its last commit is not the last commit of #${pull.number}${more.length ? `. Not in the pull request: ${some(more)}` : ''}`); continue
+  }
+  try {
+    if (tree && !existsSync(tree.path)) { ask(`merged in #${pull.number}, but its folder is missing: ${tree.path}`); continue }
+    const there = tree ? files(tree.path) : []
+    if (there.length) { ask(`merged in #${pull.number}, but ${tree.path} still has ${some(there)}`); continue }
+    if (!dry) {
+      if (tree) git('worktree', 'remove', tree.path) // never --force: git looks once more by itself
+      git('branch', '-D', branch) // -d refuses, because a squash merge leaves the branch's own commits unmerged
+    }
+    say(dry ? 'would remove' : 'removed', branch, `merged in #${pull.number}, last commit ${tip.slice(0, 10)}${tree ? `, with its worktree ${tree.path}` : ''}`)
+  } catch (e) { failed = true; ask(`git failed: ${why(e)}`) }
+}
+process.exit(failed ? 1 : 0)
