@@ -1,6 +1,6 @@
 ---
 name: "speckit-tasks"
-description: "Generate actionable, dependency-ordered backlog tasks for the feature based on available design artifacts, and the tasks.md that lists their ids. Use after the maintainer approves a plan, or when asked to split a plan into tasks."
+description: "Generate actionable, dependency-ordered backlog tasks for the feature based on available design artifacts. Use after the maintainer approves a plan, or when asked to split a plan into tasks."
 argument-hint: "Optional task generation constraints"
 compatibility: "Requires spec-kit project structure with .specify/ directory"
 metadata:
@@ -97,11 +97,9 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 6. **Create the tasks**: Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given.
 
-7. **Write tasks.md**: Write FEATURE_DIR/tasks.md from the template: the phases, and under each the ids and titles of its tasks, in the order they are to be built. Principle V of the constitution asks for this file before implementation starts. It holds no state, no checkbox and no dependency: those are in the backlog. If the file exists, add to it and keep what it has.
-
-8. **Check the result**:
+7. **Check the result**:
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
-   - Every task of the feature is in tasks.md once, and every id in tasks.md is a task
+   - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
    - Every requirement in spec.md is covered by a task. Name any that is not
 
 ## Mandatory Post-Execution Hooks
@@ -141,7 +139,7 @@ Check if `.specify/extensions.yml` exists in the project root.
 
 ## Completion Report
 
-Output path to generated tasks.md, the ids of the created tasks, and summary:
+Output the ids and titles of the created tasks, by phase in execution order, and summary:
 - Total task count
 - Task count per user story
 - Parallel opportunities identified
@@ -248,6 +246,6 @@ tools/backlog task create "Title" -l phase-N,USn \
 ## Done When
 
 - [ ] The maintainer approved the list, and each approved task is in the backlog once, with its phase, dependencies, file paths, and criteria
-- [ ] tasks.md generated with all phases and task IDs, and no state
+- [ ] The feature's tasks in the backlog have all phases as labels, and their order as dependencies
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with task count, story breakdown, and MVP scope

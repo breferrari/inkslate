@@ -15,7 +15,8 @@ description: "Task list template for feature implementation"
 
 ## Format: `INK-N Title`
 
-- The tasks are in `backlog/`. This file lists their ids in the order they are to be built, and holds no state
+- This is the structure of the list the maintainer approves, and of the completion report. It is not a file to write
+- The tasks are created in `backlog/`, in the order they are to be built. The tool gives the ids
 - Phase and story are labels on the task (e.g., `phase-3`, `US1`), and a dependency is its `--dep`
 - Tasks can run in parallel when neither depends on the other
 - The exact file paths are in the task's description
@@ -42,11 +43,10 @@ description: "Task list template for feature implementation"
   - Tested independently
   - Delivered as an MVP increment
 
-  DO NOT keep these sample tasks in the generated tasks.md file.
+  DO NOT keep these sample tasks in the generated list, and write no tasks.md file.
 
   A sample line shows what the task's title and description cover. (parallel) means:
-  create it without a dependency on its neighbours. Do not write (parallel), a story
-  label or a file path into tasks.md: they are on the task.
+  create it without a dependency on its neighbours. A story in brackets is a label.
   ============================================================================
 -->
 
@@ -164,14 +164,6 @@ Examples of foundational tasks (adjust based on your project):
 - INK-N Run quickstart.md validation
 
 ---
-
-<!--
-  ============================================================================
-  Everything from here on is for the list the maintainer approves and for the
-  completion report. Fill it in there. DO NOT write it to tasks.md: the backlog
-  holds the dependencies.
-  ============================================================================
--->
 
 ## Dependencies & Execution Order
 

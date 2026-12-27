@@ -50,9 +50,10 @@ specs/[###-feature]/
 ├── research.md          # Phase 0 output (/speckit-plan command)
 ├── data-model.md        # Phase 1 output (/speckit-plan command)
 ├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+└── contracts/           # Phase 1 output (/speckit-plan command)
 ```
+
+Phase 2 output is the feature's tasks in `backlog/` (/speckit-tasks command - NOT created by /speckit-plan).
 
 ### Source Code (repository root)
 <!--
