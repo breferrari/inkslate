@@ -4,9 +4,9 @@ title: Write up the X4 Pro and mark it hardware-verified
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:23Z'
-updated_date: '2026-12-27T11:45:15Z'
+updated_date: '2026-12-27T12:02:58Z'
 field_updated_at:
-  content: '2026-12-27T11:45:15.315Z'
+  content: '2026-12-27T12:02:58.898Z'
 labels: []
 milestone: m-0
 dependencies:
@@ -26,7 +26,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From T008 in specs/001-smart-dock-mvp/tasks.md. The physical-device pass of the reference profile closes here (SC-005). A simulator run does not count for it.
+Waits for the results of INK-4, INK-5, and INK-6: they are Done, not only in To verify. From T008 in specs/001-smart-dock-mvp/tasks.md. The physical-device pass of the reference profile closes here (SC-005). A simulator run does not count for it.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
