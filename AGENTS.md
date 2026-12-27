@@ -68,20 +68,20 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order, state, and que
 
 ## How work moves
 
-This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) up to the plan, and [Backlog.md](https://github.com/MrLesk/Backlog.md) for the tasks.
+This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for its steps, and [Backlog.md](https://github.com/MrLesk/Backlog.md) to hold the tasks those steps make.
 
-1. **Shape:** `/speckit-specify`, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. The maintainer approves the spec, then the plan. Stop after the plan.
-2. **Split:** `/split-plan` turns the plan into tasks. It also writes the feature's `tasks.md`, which the constitution asks for: the ids of its tasks in order, and nothing about their state. Then `/check-spec` reports what does not fit, before the first task is taken.
-3. **Build:** `/next-task` takes one task to a pull request against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
+1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. The maintainer approves the spec, then the plan. Stop after the plan.
+2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, after the maintainer's yes to the list. It also writes the feature's `tasks.md`, which the constitution asks for: the ids of its tasks in order, and nothing about their state. Then `/speckit-analyze` reports what does not fit, before the first task is taken.
+3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
-6. **Look back:** when a feature's tasks are all done, `/find-gaps` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
+6. **Look back:** when a feature's tasks are all done, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
 
 A small fix skips step 1. For anything larger, open an issue before you build it.
 
 **Without write access,** work from a fork. Open a draft pull request when you take a task, so others see it is taken.
 
-`/speckit-constitution` establishes or amends the project principles. Optional quality commands: `/speckit-clarify`, `/speckit-checklist`.
+`/speckit-constitution` establishes or amends the project principles. Optional quality command: `/speckit-checklist`.
 
 The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other agents can add native Spec Kit commands with:
 
@@ -89,7 +89,9 @@ The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other 
 specify integration install <key>
 ```
 
-Spec Kit's own tasks, implement, analyze, and converge steps are not used here, because they keep tasks in a second place. Installing or updating Spec Kit may bring them back: remove them again.
+The tasks, implement, analyze, and converge steps are Spec Kit's own, changed where they read or write tasks. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
+
+Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without a stop.
 
 ## Commands
 
