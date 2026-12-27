@@ -75,7 +75,7 @@ sequenceDiagram
 
 inkslate targets all 11 CrossPoint Reader devices in the latest stable release, and later stable releases: Xteink X4, Xteink X3, Xteink X4 Pro, Xteink X4 Classic, Seeed reTerminal Sticky, M5Stack Paper Mono, Metalio E-Ink 4, EEGO Reader A4, Onyx Picco / BOOX Tiles, Waveshare ESP32-S3-ePaper-3.97, and OnePage Reader.
 
-The sleep frame is built for every one of them, including ESP32-C3 readers without PSRAM, because the host does the rendering. The dock app is held to the memory every board gives an app, 61,440 bytes, and asks for 59,552. The Xteink X4 Pro has been tested for both faces, and the dock app was opened once on a BOOX Tiles. Resolutions, panel notes, and simulators are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
+The sleep frame is built for every one of them, including ESP32-C3 readers without PSRAM, because the host does the rendering. The dock app is held to the memory every board gives an app, 61,440 bytes, and asks for 61,168. The Xteink X4 Pro has been tested for both faces, and the dock app was opened once on a BOOX Tiles. Resolutions, panel notes, and simulators are in [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md).
 
 ## Design
 
@@ -127,6 +127,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | The design the dock app and the sleep frame share, panel rules, and the interactive simulator |
 | [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host rendered before that design, on record |
 | [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator source ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html)) |
+| [`docs/research/2026-12-27-x4pro-dual-boot.md`](docs/research/2026-12-27-x4pro-dual-boot.md) | Research, dated: the X4 Pro's flash layout, dual boot with CrossPoint or Licorice, the Free-Ink SDK, and the `dessen` memory limits, with what it means for these documents |
 | [`ROADMAP.md`](ROADMAP.md) | Phasing and milestones |
 | [`backlog/`](backlog/tasks) | The tasks with their state, the open questions, the decisions, and a milestone for each feature, which holds that feature's tasks. `backlog/docs/` has the plan of those tasks |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | MVP specification |

@@ -98,7 +98,7 @@ Three things are needed, none of them in this repository.
 |---|---|---|
 | `dsn`, the [Dessen CLI](https://github.com/Free-Ink/dessen-cli) | Building, checking, and testing the app | Its [install script](https://github.com/Free-Ink/dessen-cli#install), or `cargo binstall --git https://github.com/Free-Ink/dessen-cli dessen-cli`, on Linux and macOS |
 | [eink-qemu](https://github.com/serialx/eink-qemu) | Running the app on a reader's real firmware, without a reader | Its release archives: the command-line tool, and one emulator per chip |
-| A CrossPoint firmware with dessen | The emulator, and a reader | The CI of the [`feat/dessen-apps`](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) branch. No stable release has dessen yet |
+| A CrossPoint firmware with dessen | The emulator, and a reader | The CI of CrossPoint's `develop` branch, which has had dessen since [its pull request](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) was merged on 2026-12-25. No stable release has dessen yet |
 
 The Rust toolchain and its RV32IM target are pinned by `rust-toolchain.toml`, so `rustup` installs them on the first build.
 
@@ -130,10 +130,10 @@ dsn config set --global emulator <folder>/bin/eink-qemu
 
 ### The firmware
 
-The CI of the [firmware's pull request](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559) builds one for each board, so there is nothing to compile. Take a run that passed, and tell `dsn` where the file is:
+The CI of the firmware's `develop` branch builds one for each board, so there is nothing to compile. Take a run that passed, and tell `dsn` where the file is:
 
 ```bash
-gh run list -R crosspoint-reader/crosspoint-reader --branch feat/dessen-apps --workflow ci.yml
+gh run list -R crosspoint-reader/crosspoint-reader --branch develop --workflow ci.yml
 gh run download <run> -R crosspoint-reader/crosspoint-reader -n firmware-x4pro.bin -D <folder>/x4pro
 dsn config set --global firmware.x4pro <folder>/x4pro/firmware.bin
 ```

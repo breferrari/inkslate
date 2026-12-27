@@ -41,7 +41,7 @@ CrossPoint builds X3 and X4 from the shared `default` / `gh_release` environment
 
 ### ESP32-S3 — 16 MB flash, 8 MB octal PSRAM
 
-Phase 0–1 Funnel pull is in scope. Phase 2 `dessen` apps on S3 boards with PSRAM may exceed the C3 64 KB budget.
+Phase 0–1 Funnel pull is in scope. A Phase 2 `dessen` app that declares `requires` `psram` may ask for up to 4 MB on these boards, in place of the 64 KB an app for every board gets.
 
 | Profile id | Device | Display | Controller | Inputs | Frontlight | RTC | Power / extras | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -213,7 +213,7 @@ The same plugin contract applies to every CrossPoint board that ships the SD plu
 
 CrossPoint [`SCOPE.md`](https://github.com/crosspoint-reader/crosspoint-reader/blob/develop/SCOPE.md) keeps the firmware focused on reading. Active connectivity, dashboards, and new core network protocols are out of scope. Closed examples include #408, #1083, #1555, #3588, and #4725.
 
-[`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader. The name is the Free-Ink project name. CrossPoint integration is in review at [#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559). Phase 2 ships the live dock as a `dessen` `.bin` in `/plugins/`. inkslate does not fork CrossPoint firmware for that phase.
+[`Free-Ink/dessen`](https://github.com/Free-Ink/dessen) is a sandboxed RISC-V app runtime for CrossPoint Reader. The name is the Free-Ink project name. CrossPoint merged the integration into its `develop` branch on 2026-12-25 ([#4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)). No stable release includes it yet: 2.1.0 does not. Phase 2 ships the live dock as a `dessen` `.bin` in `/plugins/`. inkslate does not fork CrossPoint firmware for that phase.
 
 ### Lyra theme (aesthetic reference)
 

@@ -204,6 +204,10 @@ tools/backlog decision list --plain
 
 An answer that only states a fact, such as a measurement, is not a decision.
 
+### Research
+
+Research for a feature's plan is that feature's `research.md`. Research that belongs to no feature yet is a note in `docs/research/`, named by its date and its subject, such as `2026-12-27-x4pro-dual-boot.md`. It gives a source for each claim, and says what it could not verify. The README's Documentation table lists it. It has a task, like other work. A note states facts and decides nothing: what is decided from it is a [decision](#decisions).
+
 ### Milestones
 
 A feature is a milestone in the backlog, named like its directory in `specs/`. A feature gets its milestone with its first task. Each task that is part of the feature is in it, so the board groups them: its "Shape" task, its build tasks, and what `/speckit-analyze`, `/speckit-checklist`, and `/speckit-converge` add. A task without a spec has none.
