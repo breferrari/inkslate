@@ -113,7 +113,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 7. **Check the result**:
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
    - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
-   - Every requirement in spec.md is covered by a task. Name any that is not
+   - Every requirement and every success criterion in spec.md is covered by a task. A success criterion that somebody only has to try or accept is covered by a criterion of a task to verify. Name any that is not
 
 8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. A question that is still open on it moves to the task it holds up, or is answered. Then set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions, the tasks and their plan reach `main` in the pull request of the "Shape" task, so commit them on its branch and push once, before anything is built on them. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
 

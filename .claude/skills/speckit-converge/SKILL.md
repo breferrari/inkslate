@@ -128,8 +128,9 @@ Load only the minimal necessary context from each artifact:
 **From spec.md:**
 
 - Functional Requirements (FR-###)
-- Success Criteria (SC-###) — include only items requiring buildable work; exclude
-  post-launch outcome metrics and business KPIs
+- Success Criteria (SC-###): every one. One that needs building is covered by a build task, and one
+  that somebody only has to try or accept by a criterion of a task to verify. One that no task covers
+  is a gap
 - User Stories and their Acceptance Scenarios
 - Edge Cases (if present)
 - Non-functional requirements and table rows, here and in contracts/
