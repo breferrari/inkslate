@@ -71,7 +71,7 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order, state, and que
 This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for its steps, and [Backlog.md](https://github.com/MrLesk/Backlog.md) to hold the tasks those steps make.
 
 1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. The maintainer approves the spec, then the plan. Stop after the plan.
-2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, after the maintainer's yes to the list. It also writes the feature's `tasks.md`, which the constitution asks for: the ids of its tasks in order, and nothing about their state. Then `/speckit-analyze` reports what does not fit, before the first task is taken.
+2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, after the maintainer's yes to the list. Then `/speckit-analyze` reports what does not fit, before the first task is taken.
 3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
@@ -89,7 +89,7 @@ The skills are in `.claude/skills`, and `.agents/skills` is a link to it. Other 
 specify integration install <key>
 ```
 
-The tasks, implement, analyze, and converge steps are Spec Kit's own, changed where they read or write tasks. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
+The tasks, implement, analyze, and converge steps are Spec Kit's own, changed where they read or write tasks. So are single lines of `/speckit-plan`, `/speckit-checklist`, and the plan and checklist templates. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
 
 Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without a stop.
 
