@@ -62,7 +62,7 @@ Identify inconsistencies, duplications, ambiguities, and underspecified items ac
 
 ## Operating Constraints
 
-**STRICTLY READ-ONLY**: Do **not** modify any files or tasks, also when the fix is obvious. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
+**STRICTLY READ-ONLY**: Do **not** modify any files or tasks, also when the fix is obvious. The one thing this command may write is a new backlog task for each finding the user accepts in step 8. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
 
 **Constitution Authority**: The project constitution (`.specify/memory/constitution.md`) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `/speckit-analyze`.
 
@@ -255,6 +255,17 @@ At end of report, output a concise Next Actions block:
 
 Ask the user: "Would you like me to suggest concrete remediation edits for the top N issues?" (Do NOT apply them automatically.)
 
+Ask also which findings should become tasks. Show the tasks you would create (title, criteria, finding) and wait for the maintainer's yes. No answer is not a yes. A finding that a task of the feature already covers gets no second copy: name that task. Then create one task for each accepted finding:
+
+```sh
+tools/backlog task create "<imperative description>" -l finding \
+  -d "Finding A1 (HIGH), read at <commit>. Evidence: ... What happens if it stays: ..." \
+  --ac "something a test or a person can check" \
+  --ref specs/NNN-name/spec.md
+```
+
+A CRITICAL or HIGH finding also gets `--priority high`. Findings nobody accepted create nothing.
+
 ### 9. Check for extension hooks
 
 After reporting, check if `.specify/extensions.yml` exists in the project root.
@@ -299,7 +310,7 @@ After reporting, check if `.specify/extensions.yml` exists in the project root.
 
 ### Analysis Guidelines
 
-- **NEVER modify files** (this is read-only analysis)
+- **NEVER modify files** (this is read-only analysis; step 8 only creates the tasks the user accepted)
 - **NEVER hallucinate missing sections** (if absent, report them accurately)
 - **Prioritize constitution violations** (these are always CRITICAL)
 - **Use examples over exhaustive rules** (cite specific instances, not generic patterns)
