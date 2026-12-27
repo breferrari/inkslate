@@ -134,6 +134,30 @@ tools/backlog task create "Shape ..." --ref specs/NNN-name/spec.md \
 
 A "Shape" task is not a task to build. The steps after the plan do not count it as one of the feature's tasks. An open question does not take a task off the ready list: pass over a task that has one.
 
+### Decisions
+
+A decision made while shaping or building is recorded in `backlog/decisions/`: a choice of a plan, a ruling the maintainer gives in answer to a question, or a choice between alternatives that a task had to make. It names the spec or the task it came from. New decisions go there, and the earlier ones are in [`docs/decisions.md`](docs/decisions.md), which stays as it is.
+
+A ruling that answers a question on a task:
+
+```bash
+tools/backlog task promote-answer ink-N 1 --title "Use the first one"
+tools/backlog decision edit decision-N -s accepted \
+  --context "From specs/NNN-name/spec.md, INK-N. Why it came up" --alternatives "The second one: ..."
+```
+
+Any other decision:
+
+```bash
+tools/backlog decision create "Use the first one" -s proposed \
+  --context "From specs/NNN-name/plan.md. Why it came up" --decision "..." \
+  --alternatives "..." --consequences "..."
+tools/backlog decision accept decision-N              # after the maintainer's yes
+tools/backlog decision list --plain
+```
+
+An answer that only states a fact, such as a measurement, is not a decision.
+
 ## Repo rules
 
 These rules come from the constitution. A change that violates a principle needs an explicit constitution amendment first.
@@ -142,7 +166,7 @@ These rules come from the constitution. A change that violates a principle needs
 - Keep Phase 0 and Phase 1 working on every CrossPoint device, including ESP32-C3 readers without PSRAM. Host-side rendering is what makes that possible.
 - Mark profiles `upstream-documented` until physical-device testing in Step 0. Do not treat unverified gray levels, controllers, or power-detect behavior as confirmed. Use `Device.gray_levels` when set, otherwise the perceptual table keyed by `profile_id` and `panel_variant`. Serve a 2-bit BMP with native palette `0/85/170/255`.
 - Implement the host as one Rust Cargo workspace. The crates are in [`plan.md`](specs/001-smart-dock-mvp/plan.md#host-stack).
-- Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback requires an ADR in `docs/adr/NNNN-<slug>.md` with Context, Decision, and Consequences. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
+- Keep Phase 0–1 on CrossPoint Reader latest stable release forward. Phase 2 prefers a `Free-Ink/dessen` `/plugins/` app. A firmware-fork fallback requires an ADR: a decision in `backlog/decisions/` with Context, Decision, and Consequences, accepted before the work starts. Use a newer or nightly build only for a specific upcoming feature, such as the `dessen` runtime in PR #4559 or a newly added device target.
 - Keep device and token management on the operator CLI. MCP tools are `dock_set_layout`, `dock_set_image`, `dock_playlist`, `dock_deck`, `dock_macropad`, `dock_status`, `dock_list_devices`, `dock_ask`, `dock_answer`, and `dock_withdraw`. The action secret is managed with `inkslate device actions`, never over MCP. Actions, and the commands they run, are managed with `inkslate action`: no tool adds, changes, or reads a command.
 - The public listener has three routes per device and no others: the frame, the screen description, and `POST /d/{device_id}/action`. The deck is an answer of the screen route, `?deck`, not a fourth. A press is accepted only with a valid signature under the device's action secret.
 - Publish the public frame pull with Tailscale Funnel on HTTPS 443. Publish tailnet MCP/CLI with `tailscale serve` on HTTPS 8443.
@@ -157,7 +181,7 @@ These apply to every crate in the workspace.
 - **Types.** Give a value with rules its own type, checked once at the boundary (`DeviceId`, `PullToken`). A secret never appears in `Debug` output or a log, and is compared in constant time.
 - **Errors.** Each library crate has one `Error` enum and a `Result` alias. No `unwrap`, `expect`, or `panic!` outside tests. No `unsafe`.
 - **Docs.** Every public item has a doc comment, and a fallible function has an `# Errors` section. The workspace lints enforce both.
-- **Comments.** Write one only when the code cannot say it: an invariant a caller must hold, a file-format rule, a hardware fact. Do not comment on decisions, history, or what the next line does. Decisions go in [`docs/decisions.md`](docs/decisions.md) or the commit message.
+- **Comments.** Write one only when the code cannot say it: an invariant a caller must hold, a file-format rule, a hardware fact. Do not comment on decisions, history, or what the next line does. Decisions go in [`backlog/decisions/`](#decisions) or the commit message.
 - **Names.** A name is a short label. Test names are two to four words that name the behaviour.
 - **Dependencies.** Declare them once in `[workspace.dependencies]`. Add one only when the code needs it, with default features off where that trims the build.
 - **Tests.** Unit tests sit beside the code. Tests of the public API go in the crate's `tests/` directory. Test files use `tempfile`, never a shared path.

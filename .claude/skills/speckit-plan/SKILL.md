@@ -107,7 +107,7 @@ Check if `.specify/extensions.yml` exists in the project root.
 
 ## Completion Report
 
-Command ends after Phase 1 design. Report branch, IMPL_PLAN path, and generated artifacts.
+Command ends after Phase 1 design. Report branch, IMPL_PLAN path, generated artifacts, and the ids of the proposed decisions.
 
 ## Phases
 
@@ -131,6 +131,7 @@ Command ends after Phase 1 design. Report branch, IMPL_PLAN path, and generated 
    - Decision: [what was chosen]
    - Rationale: [why chosen]
    - Alternatives considered: [what else evaluated]
+   - Record: [link to the decision in `backlog/decisions/`]. Create it with `tools/backlog decision create`, status `proposed`, as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says, with the same decision, rationale and alternatives. It becomes accepted when the maintainer approves the plan
 
 **Output**: research.md with all NEEDS CLARIFICATION resolved
 

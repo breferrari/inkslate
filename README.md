@@ -122,7 +122,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | Document | What it covers |
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | System design, Tailscale Funnel and serve ports, rendering, and the device model |
-| [`docs/decisions.md`](docs/decisions.md) | Why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators |
+| [`docs/decisions.md`](docs/decisions.md) | Why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators. Later decisions are in `backlog/decisions/` |
 | [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | The 11-device CrossPoint matrix, panel notes, and simulators |
 | [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | The design the dock app and the sleep frame share, panel rules, and the interactive simulator |
 | [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host rendered before that design, on record |

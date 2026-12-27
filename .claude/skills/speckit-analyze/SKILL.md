@@ -188,7 +188,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 #### G. Refute Each Finding
 
-- Read both places again and search for the answer elsewhere, [`docs/decisions.md`](../../../docs/decisions.md) included
+- Read both places again and search for the answer elsewhere, [`docs/decisions.md`](../../../docs/decisions.md) and `tools/backlog decision list --plain` included
 - Look in `gh pr list --base main` for an open pull request that settles it, and name it
 - Drop what does not hold. A finding has evidence: the words that clash or are missing. A matter of taste or a better idea is not a finding
 

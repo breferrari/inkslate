@@ -181,6 +181,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **IMPORTANT** Tick each criterion in the commit that meets it, with `tools/backlog task edit ink-N --check-ac <index>`, and note its evidence on the task. Never tick one that was not met.
    - **IMPORTANT** For completed tasks, make sure to set the end state in the pull request that finishes them, by the rule in [`AGENTS.md`](../../../AGENTS.md#tasks): Done when every criterion is met, or To verify when every open criterion is something the maintainer can try right now, and the task says what to try.
    - A question that holds up a task goes on it with `tools/backlog task ask`. Go on with a task that does not wait for it.
+   - A choice between alternatives that the spec, the plan and the recorded decisions do not settle needs the maintainer's yes. Ask it on the task, and record the answer as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Name the decision on the task with `tools/backlog task edit ink-N --add-decision decision-N`.
 
 9. Completion validation:
    - Verify all required tasks are completed: each is Done, or in To verify

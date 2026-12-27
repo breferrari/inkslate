@@ -25,7 +25,9 @@ A pass on a reader's real firmware in the emulator meets a criterion about how t
 
 ## A question comes up
 
-Put it in the task with `tools/backlog task ask` and take another ready task. Answer it yourself only when the spec, the constitution, or a recorded decision already does. `task ask` is for a question that holds up the work. A step that only the maintainer can do, such as a check on a reader, is not one: it stays an open criterion.
+Put it in the task with `tools/backlog task ask` and take another ready task. Answer it yourself only when the spec, the constitution, or a recorded decision (`tools/backlog decision list --plain`, and the earlier ones in [`docs/decisions.md`](../../../docs/decisions.md)) already does. `task ask` is for a question that holds up the work. A step that only the maintainer can do, such as a check on a reader, is not one: it stays an open criterion.
+
+A choice between alternatives that the spec, the plan and the recorded decisions do not settle needs the maintainer's yes. Ask it on the task, and record the answer as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Name the decision on the task with `tools/backlog task edit ink-N --add-decision decision-N`.
 
 ## Stop and ask when
 
