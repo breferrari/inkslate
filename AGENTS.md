@@ -41,7 +41,7 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 **Several at once.** Agents work side by side, each in its own worktree and branch, and none has to know what the others do.
 
 - The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. Push what you created before you build on it, with one push for all of it. Two agents can get [the same id](#the-same-id-twice) only in separate clones that both have not pushed.
-- Only the branch that holds a task edits it, answers to its questions included. A task no branch holds is edited on the branch of the work at hand, or on a `tasks-` branch of its own. If a pushed branch changed it, the tool refuses the edit here and names that branch: make the edit there. If neither was pushed, git reports a conflict in the task's file, and the second keeps both changes, but only one of each line in the header, because the tool does not find a task with a doubled one. Look at it with `tools/backlog task view` before you commit.
+- Only the branch that holds a task edits it, answers to its questions included. A task no branch holds is edited on the branch of the work at hand, or on a `tasks-` branch of its own. If a pushed branch changed it, the tool refuses the edit here and names that branch: make the edit there. If neither was pushed, git reports a conflict in the task's file, and the second keeps both changes, but only one of each line in the header, because the tool does not find a task with a doubled one. Two new questions get two headings: give the second the next number. Look at it with `tools/backlog task view` before you commit.
 
 **A task is kept true as part of the work.** Whoever works on a task MUST do this:
 
@@ -115,7 +115,7 @@ tools/backlog draft promote draft-N                  # each of them, in the same
 
 A task keeps its text and state, and the dependencies between your tasks follow. Create the document and the decision again with the new task ids in their text, link them with `--add-doc` and `--add-decision`, and change the old ids in the spec's files too. If the branch has an old id in its name, rename it with `git branch -m`. Do not use `tools/backlog doctor --fix` for this: it goes by file name, and may renumber the task that is on `main`.
 
-If both sides are merged, `task list` fails for everyone. On a branch from `main`, delete the backlog files of the side that keeps its ids, do the same steps for the other side, bring the deleted files back with `git restore`, and open a pull request.
+If both sides are merged, `task list` fails for everyone. On a branch from `main`, delete the backlog files of the side that keeps its ids, its "Shape" task included, do the same steps for the other side, bring the deleted files back with `git restore`, and open a pull request.
 
 ### The tasks of one feature
 
