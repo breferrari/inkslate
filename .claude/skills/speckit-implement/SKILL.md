@@ -164,7 +164,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Respect dependencies**: Run sequential tasks in dependency order, parallel tasks can run together
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
-   - **Validation checkpoints**: Verify each phase completion before proceeding, against its checkpoint and independent test in the plan of tasks. For a phase or a finding that was added later, they are in its tasks. A task in To verify does not hold up the next phase: for taking work, a dependency counts as met when it is Done or in To verify on `origin/main`
+   - **Validation checkpoints**: Verify each phase completion before proceeding, against its checkpoint and independent test in the plan of tasks, or in the old `tasks.md` for specs 001 to 007. For a phase or a finding that was added later, they are in its tasks. A task in To verify does not hold up the next phase: for taking work, a dependency counts as met when it is Done or in To verify on `origin/main`
    - **Claim a task**: As step 3 of [next-task](../next-task/SKILL.md) says, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`. Pass over a task somebody else has, and one with the label `waits`
    - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Both tasks have the label `shared-pr`, and that task depends on the test. Each pull request leaves the host and the reader app working together. The maintainer merges
 
@@ -187,7 +187,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - A choice between alternatives that the spec, the plan and the recorded decisions do not settle needs the maintainer's yes. Ask it on the task, and record the answer as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Name the decision on the task with `tools/backlog task edit ink-N --add-decision decision-N`.
 
 9. Completion validation:
-   - Verify all required tasks are completed: each is Done, or in To verify
+   - Verify all required tasks are completed: each is Done, or in To verify, or has the label `waits`. Name the ones that wait in the report
    - Check that implemented features match the original specification
    - Validate that tests pass and coverage meets requirements, with the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards)
    - Confirm the implementation follows the technical plan

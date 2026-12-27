@@ -76,8 +76,8 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
-- TASKS = the tasks that refer to the spec: list them with the command by reference in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature), then read each in full. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog. A spec from 001 to 007 whose work was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them.
-- PLAN_OF_TASKS = the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes
+- TASKS = the tasks in the feature's milestone: list them as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says, then read each in full. A task of another milestone that refers to this spec is context, and does not count here. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog. A spec from 001 to 007 whose work was all done before the backlog has no milestone and no tasks there: its `tasks.md` stands for them.
+- PLAN_OF_TASKS = the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes (if present)
 - CONTRACTS = FEATURE_DIR/contracts/ (optional)
 - DATA_MODEL = FEATURE_DIR/data-model.md (optional)
 - RESEARCH = FEATURE_DIR/research.md (optional)
@@ -282,7 +282,7 @@ tools/backlog task create "<imperative description>" -l finding -m "NNN-name" \
   --ref specs/NNN-name/spec.md --doc doc-N
 ```
 
-`--doc` is the feature's plan of tasks. Do not edit that document: the task itself says its purpose, and the checkpoint or test it is checked against. A CRITICAL or HIGH finding also gets `--priority high`. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Findings nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand. With no work at hand, make a branch `NNN-name-tasks-N` from `origin/main`, where N is the number of the first new task. Commit the tasks, push, open the pull request, and stop there: they can be taken once it is merged.
+`--doc` is the feature's plan of tasks. Leave it out if the feature has none, as specs 001 to 007. Do not edit that document: the task itself says its purpose, and the checkpoint or test it is checked against. A CRITICAL or HIGH finding also gets `--priority high`. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Findings nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand. With no work at hand, make a branch `NNN-name-tasks-N` from `origin/main`, where N is the number of the first new task. Commit the tasks, push, open the pull request, and stop there: they can be taken once it is merged.
 
 ### 9. Check for extension hooks
 

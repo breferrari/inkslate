@@ -53,11 +53,11 @@ Read these before specifying, planning, or implementing:
 
 Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No other document holds the state of a task. The backlog also holds the open [questions](#questions), the [decisions](#decisions), a [milestone](#milestones) for each feature, and each feature's [plan of tasks](#the-plan-of-tasks). The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for people [without write access](#how-work-moves); each becomes a task that links back.
 
-**No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
+**No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. There are two exceptions: a small fix of a bug that was just reported, and a small fix from a fork. There the pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
 **A small fix** is a fix of a bug or of wording that changes nothing a spec describes. It needs no spec and no plan. It has a task, unless it fixes a bug that was just reported. From a fork, the pull request itself is the entry, and whoever merges it creates no task for it.
 
-**What a status says.** A task is In Progress while somebody builds it. It goes to To verify in the pull request that brings the last of what can be built, when the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency counts as met when it is Done or in To verify on `origin/main`. The ready list goes by Done alone, so [`/next-task`](.claude/skills/next-task/SKILL.md) lists what can be taken with a command of its own. A task with the label `waits` waits for something else, such as a reader nobody has or a result that is not there yet. Its description starts with `Waits for`. Nobody takes it while it has the label, and whoever brings what it waits for takes the label off.
+**What a status says.** A task is In Progress while somebody builds it. It goes to To verify in the pull request that brings the last of what can be built, when the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency counts as met when it is Done or in To verify on `origin/main`. The ready list goes by Done alone, so [`/next-task`](.claude/skills/next-task/SKILL.md) lists what can be taken with a command of its own. A task with the label `waits` waits for something else, such as a reader nobody has or a result that is not there yet. Its description starts with `Waits for`. Nobody takes it while it has the label, unless somebody names it, and whoever brings what it waits for takes the label off.
 
 **How a task reaches `main`.** Work that has no task yet starts with one: the worktree comes from `origin/main`, the task is created and claimed there, and it reaches `main` with that work's pull request. A task made for later, such as a request or an accepted finding, goes on the branch of the work at hand and reaches `main` with that pull request. Only when there is no such work does it get a pull request of its own, with nothing but the tasks. That branch is named after the feature, `NNN-name-tasks-N`, where N is the number of the first new task. A branch `ink-N` always means that somebody has that task.
 
@@ -84,7 +84,7 @@ This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for i
 3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`, and one task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
-6. **Look back:** when each of a feature's tasks is Done, or in To verify and waits only for a reader, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
+6. **Look back:** when each of a feature's tasks is Done, or in To verify and waits only for a reader, or has the label `waits`, `/speckit-converge` compares the code with the spec. What is missing becomes new tasks after the maintainer's yes.
 
 A [small fix](#tasks) skips steps 1 and 2.
 
@@ -152,7 +152,7 @@ Both lists also read other branches. `tools/backlog task view ink-N --plain` sho
 
 ### The plan of tasks
 
-What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it once, and the "Shape" task and every task it creates link to it. No other step edits it. A task added later links to it too, and says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
+What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it once, and the "Shape" task and every task the feature has then link to it. No other step edits it. A task added later links to it too, and says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
 
 ```bash
 tools/backlog doc list --search "Plan of tasks: NNN-name" --plain   # its id
@@ -175,7 +175,7 @@ Take it from what the user named. If they named none, take it from the `--ref` o
 
 ### Questions
 
-A question that holds up work is on a task as a question, also when the spec has it in its text. The spec keeps its text, and the backlog holds what is open.
+A question that holds up work is on a task as a question, also when the spec has it in its text. The spec keeps its text, and the backlog holds what is open. An unverified hardware fact is not such a question: it stays in the spec's open questions, and becomes a criterion of a task to verify.
 
 ```bash
 tools/backlog task ask ink-N "Which one? (FR-003)"

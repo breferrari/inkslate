@@ -5,7 +5,7 @@ Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md)  
 **Prerequisites**: constitution, hardware notes, architecture
 
-Checkboxes are the implementation queue. Complete milestones in order unless a task is marked `[P]` (parallelizable).
+Checkboxes were the implementation queue. Milestones were completed in order unless a task was marked `[P]` (parallelizable).
 
 Firmware baseline for every on-device task: CrossPoint Reader (latest stable release forward).
 

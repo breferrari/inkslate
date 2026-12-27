@@ -98,6 +98,8 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 6. **Create the tasks**: Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
 
+   A task of the feature that exists already, such as a finding from `/speckit-checklist`, is part of the plan too: put it in its phase there, and link it like the new ones.
+
    **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task and the "Shape" task to it in one call:
 
    ```sh
@@ -112,7 +114,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
    - Every requirement in spec.md is covered by a task. Name any that is not
 
-8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. Set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions, the tasks and their plan reach `main` in the pull request of the "Shape" task, so commit them on its branch and push once, before anything is built on them. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
+8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. A question that is still open on it moves to the task it holds up, or is answered. Then set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions, the tasks and their plan reach `main` in the pull request of the "Shape" task, so commit them on its branch and push once, before anything is built on them. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
 
 ## Mandatory Post-Execution Hooks
 
@@ -216,7 +218,7 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
 
 - **One pull request.** One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Give both tasks the label `shared-pr`, and make that task depend on the test. Each pull request leaves the host and the reader app working together. A reader with an older app must still be served.
 - **Principles.** A task that touches a principle of the constitution names it by number in its criteria.
-- **Readers.** A pass on a reader's real firmware in the emulator meets a criterion about how the app behaves. What only a reader can show is a criterion of its own, or a task of its own, so that it holds up nothing else. The task says what to try.
+- **Readers.** A pass on a reader's real firmware in the emulator meets a criterion about how the app behaves. What only a reader can show is a criterion of its own, or a task of its own, so that it holds up nothing else. Each unverified hardware fact in the spec's open questions becomes such a criterion. The task says what to try.
 
 ### Task Organization
 

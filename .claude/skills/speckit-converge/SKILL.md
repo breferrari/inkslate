@@ -118,7 +118,8 @@ For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot
 **Check that the feature is built.** `git fetch`, and work in a checkout of `origin/main`. The list
 also reads other branches, so the task's file in this checkout decides its status, and one without
 a file here is not done. If a task is not Done, name it and stop, unless the person you work for
-asks to go on. The exception is a task in To verify that only waits for a reader: name it, and go on.
+asks to go on. The exceptions are a task in To verify that only waits for a reader, and one with the label `waits`:
+name them in the report, and go on.
 Tasks you create later go on a branch from there, never on `main` itself.
 
 ### 2. Load Artifacts (Progressive Disclosure)
@@ -255,13 +256,15 @@ A finding that an open task already covers is not actionable: it is only named.
 
 Show the maintainer the tasks you would create (title, criteria, what waits on what) and wait for
 their yes. No answer is not a yes. Where code and spec contradict each other, ask which one is
-right, and mark the task that depends on the answer. Record the ruling as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Create only what they approved. If they
+right. If they do not answer now, put the question on the task that depends on it, with
+`tools/backlog task ask`. Record the ruling as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Create only what they approved. If they
 approve nothing, create nothing, and say that the findings stand.
 
 Then create the tasks, per the append contract:
 
-1. Determine the next phase number `N` (highest existing `phase-N` label of the feature + 1; for
-   specs 001 to 007, count the phases of the old `tasks.md` too). The tool gives the task IDs.
+1. Determine the next phase number `N` (highest existing `phase-N` label of the feature + 1, or 1
+   if no task has one). The phases in the old `tasks.md` of specs 001 to 007 have names of their own,
+   such as D1b or B8, and do not count. The tool gives the task IDs.
 2. Give every new task the labels `phase-N` and `convergence`. They mark the new phase.
 3. Create one task per approved finding, ordered CRITICAL/HIGH first:
 
@@ -273,7 +276,7 @@ Then create the tasks, per the append contract:
      --ref specs/NNN-name/spec.md --doc doc-N
    ```
 
-   `--doc` is the feature's plan of tasks, if it has one. Do not edit that document: each task
+   `--doc` is the feature's plan of tasks. Leave it out if the feature has none. Do not edit that document: each task
    says the purpose of the new phase, and the checkpoint or test it is checked against.
 
    A task that touches a principle names it by number in its criteria. A finding on one user

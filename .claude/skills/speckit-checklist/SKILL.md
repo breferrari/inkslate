@@ -138,7 +138,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 5. **Load feature context**: Read from FEATURE_DIR:
    - spec.md: Feature requirements and scope
    - plan.md: Technical details, dependencies
-   - Backlog tasks of the feature (if any): Implementation tasks, listed with the command by reference in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature)
+   - Backlog tasks of the feature (if any): Implementation tasks, the ones in its milestone, listed as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. A task of another milestone that refers to this spec is context
 
    **Context Loading Strategy**:
    - Load only necessary portions relevant to active focus areas (avoid full-file dumping)

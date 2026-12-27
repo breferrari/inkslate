@@ -90,7 +90,7 @@ Given that feature description, do this:
    2. Otherwise, auto-generate it under `specs/`:
       - Check `.specify/init-options.json` for `feature_numbering` (preferred) or `branch_numbering` (deprecated, migration only — will be removed in a future release)
       - If `"timestamp"`: prefix is `YYYYMMDD-HHMMSS` (current timestamp)
-      - If `"sequential"` or absent: prefix is `NNN` (next available 3-digit number after scanning existing directories in `specs/`)
+      - If `"sequential"` or absent: prefix is `NNN` (next available 3-digit number after scanning existing directories in `specs/`). The scan sees this checkout only, so two agents can take the same number. That is harmless, because the full name is used everywhere. If both also chose the same name, git reports a conflict on spec.md
       - Construct the directory name: `<prefix>-<short-name>` (e.g., `003-user-auth` or `20260319-143022-user-auth`)
       - Set `SPECIFY_FEATURE_DIRECTORY` to `specs/<directory-name>`
       - If `branch_numbering` was used (and `feature_numbering` was absent), emit a one-line warning: "⚠️ `branch_numbering` in init-options.json is deprecated. Rename to `feature_numbering`."
@@ -241,7 +241,7 @@ Given that feature description, do this:
 
    d. **Update Checklist**: After each validation iteration, update the checklist file with current pass/fail status
 
-   e. **Hardware facts**: Ask each unverified hardware fact that the spec lists as an open question on the "Shape" task too, in the same way
+   e. **Hardware facts**: An unverified hardware fact stays in the spec's list of open questions. Do not ask it with `task ask`, because nobody can answer it before a reader shows it: `/speckit-tasks` makes it a criterion of a task to verify
 
 ## Mandatory Post-Execution Hooks
 

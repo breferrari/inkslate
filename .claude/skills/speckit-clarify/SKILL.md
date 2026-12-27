@@ -131,7 +131,7 @@ Execution steps:
    - The item is specifically about implementation method, tech-stack comparison, or task breakdown (note internally)
 
 4. Generate (internally) a prioritized queue of candidate clarification questions (maximum 5). Do NOT output them all at once. Apply these constraints:
-    - Start from what is already open: the questions on the feature's tasks (`tools/backlog task list --needs-feedback --plain`).
+    - Start from what is already open: the questions on the feature's tasks (`tools/backlog task list -m "NNN-name" --needs-feedback --plain`).
     - Maximum of 5 total questions across the whole session.
     - Each question must be answerable with EITHER:
        - A short multiple‑choice selection (2–5 distinct, mutually exclusive options), OR
