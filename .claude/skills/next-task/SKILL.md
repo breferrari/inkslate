@@ -17,20 +17,19 @@ One task, one worktree, one pull request. The only exception is a test that fail
    node -e '
    const run = c => require("child_process").execSync(c, { encoding: "utf8" })
    const tasks = JSON.parse(run("tools/backlog task list --json")).tasks
-   const main = {}, open = {}; let id
-   for (const line of run("git grep -hE \"^((id|status): |(Asked|Answered) 2)\" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
-     if (/^A/.test(line)) { open[id] = (open[id] ?? 0) + (line.startsWith("Asked") ? 1 : -1); continue }
-     const [key, value] = line.split(": "); if (key === "id") id = value; else main[id] ??= value
+   const main = {}; let task
+   for (const line of run("git grep -hE \"^(id|status|updated_date): \" origin/main -- backlog").replace(/[\x27"]/g, "").split("\n")) {
+     const [key, value] = line.split(": "); if (key === "id") task = main[value] = {}; else task[key] ??= value
    }
    const phase = t => +(t.labels.find(l => /^phase-\d+$/.test(l)) ?? "phase-0").slice(6)
    const rank = t => phase(t) || (t.labels.includes("finding") ? -1 : 0)
-   const found = tasks.filter(t => t.status === "To Do" && main[t.id] && !t.needsFeedback && !open[t.id] && !t.labels.includes("waits") && t.dependencies.every(d => ["Done", "To verify"].includes(main[d])))
+   const found = tasks.filter(t => t.status === "To Do" && main[t.id] && main[t.id].updated_date == t.updatedAt && !t.needsFeedback && !t.labels.includes("waits") && t.dependencies.every(d => ["Done", "To verify"].includes(main[d]?.status)))
    const feature = t => t.milestone ?? t.id, order = [...new Set(found.map(feature))]
    found.sort((a, b) => order.indexOf(feature(a)) - order.indexOf(feature(b)) || rank(a) - rank(b))
    for (const t of found) console.log(t.id, t.title, t.labels.join(" "))'
    ```
 
-   It has each To Do task on `origin/main` whose dependencies are all Done or in To verify on `origin/main`, without the ones that have an open question or the label `waits`. A dependency that is finished only on another branch, or a question that is answered only there, does not count: your worktree does not have it yet. Within a feature, findings come first, then the phases. Take the first one. If none is left, say what blocks the rest and stop.
+   It has each To Do task on `origin/main` whose dependencies are all Done or in To verify on `origin/main`, without the ones that have an open question or the label `waits`. A task that another branch changed is left out until that branch is merged, and a dependency that is finished only on another branch does not count: your worktree does not have it yet. Within a feature, findings come first, then the phases. Take the first one. If none is left, say what blocks the rest and stop.
 3. **Claim it.** Make a worktree beside this one on a branch named after the task: `git worktree add -b ink-N <folder> origin/main`. In it, set the task to In Progress and assign it. Commit that and push the branch right away. If an edit is refused and names another branch, that branch changed the task and is not on `main` yet: wait for its merge, and do not edit there. If the branch exists, the tool says the task is assigned, or the push is rejected, somebody else has it, so remove what you made and take the next one. That is for a task from the list: one you were given by id is continued, as step 2 says. For work that began with a title, only the id is taken: remove what you made and go back to step 2, which searches first. If the work is still new, the tool gives the task a free id. For work without a task, use `git worktree add --detach <folder> origin/main`, create the task there with its criteria, and `git switch -c ink-N` before you claim it. From a fork, open a draft pull request too.
 4. **Plan.** Read the task, its spec, and the constitution. A task that begins with "Shape" ends in tasks, not in code: go through `/speckit-specify`, `/speckit-clarify` if something is open, and `/speckit-plan`. Wait for the maintainer's approval of the spec before the plan, and of the plan before `/speckit-tasks`. That step creates the feature's tasks and sets the "Shape" task Done, all in this one pull request. `/speckit-specify` always makes a new directory: a spec the task already refers to is context to read, never the directory to write. Your worktree is new, so Spec Kit does not know the feature there: name the new directory on each later step as `specs/NNN-name`, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. For any other, write a short plan in the task, show it, and **wait for a yes from the person you work for**. No answer is not a yes.
 5. **Build, test first.** One failing test per criterion, failing for the right reason. Unit tests sit beside the code, tests of the public API in the crate's `tests/`, and the app's walks in `apps/dock/tests/`. Tick each criterion in the commit that meets it.
