@@ -51,7 +51,7 @@ Read these before specifying, planning, or implementing:
 
 ## Tasks
 
-Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No other document holds the state of a task. The backlog also holds the open [questions](#questions), the [decisions](#decisions), and a [milestone](#milestones) for each feature. The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for people [without write access](#how-work-moves); each becomes a task that links back.
+Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No other document holds the state of a task. The backlog also holds the open [questions](#questions), the [decisions](#decisions), a [milestone](#milestones) for each feature, and each feature's [plan of tasks](#the-plan-of-tasks). The roadmap describes the phases and points at task ids. The `tasks.md` of specs 001 to 007 is the record of what was done before the backlog. A change in behaviour edits the spec of that feature in the same pull request. GitHub issues are for people [without write access](#how-work-moves); each becomes a task that links back.
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. The one exception is a small fix of a bug that was just reported: its pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
@@ -120,6 +120,17 @@ tools/backlog task list --json | node -e 'for (const t of JSON.parse(require("fs
 ```
 
 Both lists also read other branches. `tools/backlog task view ink-N --plain` shows one task in full, with its labels, dependencies, and criteria. For specs 001 to 007, `tasks.md` also has what was done before the backlog. A task that begins with "Shape" is not one to build: leave it out.
+
+### The plan of tasks
+
+What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it, and every task it creates links to it.
+
+```bash
+tools/backlog doc list --search "Plan of tasks: NNN-name" --plain   # its id
+tools/backlog doc view doc-N --plain
+```
+
+Specs 001 to 007 have it in their `tasks.md`.
 
 ### Name the feature
 

@@ -99,6 +99,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 3. Load and analyze the implementation context:
    - **REQUIRED**: Read each task of the feature in full with `tools/backlog task view ink-N --plain`. Its `phase-N` label gives the phase, and its dependencies give the order. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
+   - **REQUIRED**: Read the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes: each phase's goal, independent test and checkpoint, the parallel examples, and the implementation strategy. If there is none, say so, and take them from the user stories in spec.md
    - **REQUIRED**: Read plan.md for tech stack, architecture, and file structure
    - **IF EXISTS**: Read data-model.md for entities and relationships
    - **IF EXISTS**: Read contracts/ for API specifications and test requirements
@@ -163,7 +164,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Respect dependencies**: Run sequential tasks in dependency order, parallel tasks can run together
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
-   - **Validation checkpoints**: Verify each phase completion before proceeding. A task in To verify does not hold up the next phase: for taking work, a dependency in To verify counts as met
+   - **Validation checkpoints**: Verify each phase completion before proceeding, against its checkpoint and independent test in the plan of tasks. A task in To verify does not hold up the next phase: for taking work, a dependency in To verify counts as met
    - **Claim a task**: Work on a branch, in a worktree of its own. Set the task to In Progress and assign it, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`, in the commit that starts it. Push that commit, so others see it is taken. Pass over a task somebody else has
    - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Each pull request leaves the host and the reader app working together. The maintainer merges
 

@@ -98,12 +98,22 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 6. **Create the tasks**: Add the feature's milestone if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. It has the name of the feature's directory. Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
 
+   **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task to it in one call:
+
+   ```sh
+   tools/backlog doc create "Plan of tasks: NNN-name" -l plan-of-tasks -c "$(cat <file>)"
+   tools/backlog task edit ink-N ink-M --add-doc doc-N
+   ```
+
+   If the feature has the document already, change it with `tools/backlog doc edit doc-N --content "$(cat <file>)"`.
+
 7. **Check the result**:
+   - `tools/backlog doc view doc-N --plain` shows the whole plan of tasks, and `tools/backlog task view ink-N --plain` names the document on each task
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
    - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
    - Every requirement in spec.md is covered by a task. Name any that is not
 
-8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. Set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions and the tasks reach `main` in the pull request of the "Shape" task, so commit them on its branch. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
+8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. Set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions, the tasks and their plan reach `main` in the pull request of the "Shape" task, so commit them on its branch. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
 
 ## Mandatory Post-Execution Hooks
 
@@ -148,7 +158,7 @@ Output the ids and titles of the created tasks, by phase in execution order, and
 - Parallel opportunities identified
 - Independent test criteria for each story
 - Suggested MVP scope (typically just User Story 1)
-- Dependency graph, parallel examples, and implementation strategy, as approved
+- The id of the plan of tasks, which has the dependency graph, the parallel examples, and the implementation strategy, as approved
 - Format validation: Confirm ALL tasks follow the backlog format (ID, labels, dependencies, file paths, criteria, reference, milestone)
 
 Context for task generation: $ARGUMENTS

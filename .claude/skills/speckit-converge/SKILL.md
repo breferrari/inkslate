@@ -105,6 +105,7 @@ Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prereq
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
 - TASKS = the tasks in the feature's milestone: list them as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says, then read each in full. A task of another milestone that refers to this spec does not count here. For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog
+- PLAN_OF_TASKS = the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes (if present)
 - CONTRACTS = FEATURE_DIR/contracts/ (if present)
 - CONSTITUTION = `.specify/memory/constitution.md` (if present)
 The script checks `spec.md` and `plan.md`, so check the tasks yourself. A spec from 001 to 007 whose work
@@ -144,6 +145,10 @@ Load only the minimal necessary context from each artifact:
 
 - Task IDs, and the `phase-N` labels (to compute the next phase number)
 - Descriptions, acceptance criteria, phase grouping, and referenced file paths
+
+**From the plan of tasks (if present):**
+
+- Each phase's goal, independent test and checkpoint: what the built feature has to pass
 
 **From constitution (if not an unfilled template):**
 
