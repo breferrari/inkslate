@@ -1,11 +1,13 @@
 ---
 name: next-task
-description: Take the next ready inkslate task from Backlog.md (tools/backlog) and carry it to one pull request. Use in this repository when the user says "take next", "next task" or "keep going", or when no specific task is named. Do not pick work from ROADMAP.md, which describes the phases and only points at tasks.
+description: Take the next ready inkslate task from Backlog.md (tools/backlog) and carry it to one pull request. Use in this repository when the user says "take next", "next task" or "keep going", or when no specific task is named. To build a whole feature phase by phase, use speckit-implement. Do not pick work from ROADMAP.md, which describes the phases and only points at tasks.
 ---
 
 # next-task
 
 One task, one worktree, one pull request.
+
+**This or `/speckit-implement`?** Use this for the one next ready task, of any feature or of none, such as a fix or a "Shape" task. It plans the task and waits for a yes. Use `/speckit-implement` to go through all the tasks of one feature, phase by phase, with its checklist gate. Both keep the tasks true in the same way, so one can go on where the other stopped.
 
 1. **Clean up** what an earlier session left: `tools/clean-up`. It removes the worktree and local branch of each merged pull request. Pass on every line that says `you decide`, and go on.
 2. **Find it.** `git fetch`, then `tools/backlog task list --ready --json`. Take the first. Pass over one whose description starts with `Waits for`, unless what it waits for is there now. If none is left, say what blocks the rest and stop.

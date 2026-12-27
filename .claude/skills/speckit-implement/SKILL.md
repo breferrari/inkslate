@@ -102,6 +102,8 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **IF EXISTS**: Read research.md for technical decisions and constraints
    - **IF EXISTS**: Read .specify/memory/constitution.md for governance constraints
    - **IF EXISTS**: Read quickstart.md for integration scenarios
+   - **REQUIRED**: Follow these parts of [next-task](../next-task/SKILL.md), which hold here too: "The emulator and the readers", "A question comes up" and "Stop and ask when"
+   - Use next-task instead when only the one next ready task is to be built, or a task that belongs to no feature. It takes that task to one pull request
 
 4. **Project Setup Verification**:
    - **REQUIRED**: Create/verify ignore files based on actual project setup:
