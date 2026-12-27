@@ -165,7 +165,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
    - **Validation checkpoints**: Verify each phase completion before proceeding, against its checkpoint and independent test in the plan of tasks, or in the old `tasks.md` for specs 001 to 007. For a phase or a finding that was added later, they are in its tasks. A task in To verify does not hold up the next phase: for taking work, a dependency counts as met when it is Done or in To verify on `origin/main`
-   - **Claim a task**: As step 3 of [next-task](../next-task/SKILL.md) says, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`. Pass over a task somebody else has, and one with the label `waits`
+   - **Claim a task**: As step 2 of [next-task](../next-task/SKILL.md) says, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`. Pass over a task somebody else has, and one with the label `waits`
    - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Both tasks have the label `shared-pr`, and that task depends on the test. Each pull request leaves the host and the reader app working together. The maintainer merges
 
 7. Implementation execution rules:

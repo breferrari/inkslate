@@ -263,7 +263,7 @@ These apply to every crate in the workspace.
 - **Dependencies.** Declare them once in `[workspace.dependencies]`. Add one only when the code needs it, with default features off where that trims the build.
 - **Tests.** Unit tests sit beside the code. Tests of the public API go in the crate's `tests/` directory. Test files use `tempfile`, never a shared path.
 
-Before a commit, all four must pass:
+Before a commit that changes code, all four must pass:
 
 ```bash
 cargo fmt --all --check
@@ -282,4 +282,4 @@ dsn test
 
 `dsn` is the [Dessen CLI](https://github.com/Free-Ink/dessen-cli). It has no Windows release. [`apps/dock/README.md`](apps/dock/README.md#tools) says how to get it, the emulator, and a firmware, and how to run the app on a reader's real firmware without a reader. Its dependencies are pinned by the committed `apps/dock/Cargo.lock`. Open every new reference screen under `apps/dock/tests/golden/` before keeping it.
 
-Before a push, read [`README.md`](README.md) and the documents under [`docs/`](docs) against the change, and update anything it made stale.
+Before the pull request, read [`README.md`](README.md) and the documents under [`docs/`](docs) against the change, and update anything it made stale.
