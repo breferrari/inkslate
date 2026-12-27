@@ -60,7 +60,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 1. **Setup**: Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/setup-tasks.sh --json` from repo root and parse FEATURE_DIR, TASKS_TEMPLATE_CONTENT, TASKS_TEMPLATE, and AVAILABLE_DOCS list. `FEATURE_DIR` and `TASKS_TEMPLATE` must be absolute paths when provided. `AVAILABLE_DOCS` is a list of document names/relative paths available under `FEATURE_DIR` (for example `research.md` or `contracts/`). For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
    - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
-   - **Approval**: The maintainer has approved plan.md, and its constitution check passes. If not, stop and ask. If a decision that research.md links is still proposed, set it with `tools/backlog decision accept`.
+   - **Approval**: The maintainer has approved plan.md, and its constitution check passes. If not, stop and ask. If a decision that research.md links is still proposed, set it with `tools/backlog decision accept`. Then tick "The maintainer approved plan.md" on the feature's "Shape" task, with `tools/backlog task edit ink-N --check-ac <index>`.
    - **Tasks that exist**: List the feature's tasks with the command in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature). Add what is missing, never a second copy. Then read `tools/backlog draft list --plain`: drafts are work waiting for its moment. If this plan brings that moment, promote the draft in step 6 with `tools/backlog draft promote`, and make it wait on the right task.
 
 2. **Load design documents**: Read from FEATURE_DIR:
@@ -102,6 +102,8 @@ You **MUST** consider the user input before proceeding (if not empty).
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
    - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
    - Every requirement in spec.md is covered by a task. Name any that is not
+
+8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. Set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions and the tasks reach `main` in the pull request of the "Shape" task, so commit them on its branch. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
 
 ## Mandatory Post-Execution Hooks
 
@@ -249,5 +251,6 @@ tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
 
 - [ ] The maintainer approved the list, and each approved task is in the backlog once, with its phase, dependencies, file paths, and criteria
 - [ ] The feature's tasks in the backlog have all phases as labels, and their order as dependencies
+- [ ] The "Shape" task is Done, and all of it is committed on that task's branch
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with task count, story breakdown, and MVP scope

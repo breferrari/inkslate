@@ -86,6 +86,7 @@ Given that feature description, do this:
 
    **Resolution order for `SPECIFY_FEATURE_DIRECTORY`**:
    1. If the user explicitly provided `SPECIFY_FEATURE_DIRECTORY` (e.g., via environment variable, argument, or configuration), use it as-is
+      - **Never an existing directory that holds a `spec.md`**: the blank template would overwrite that spec. Go on with 2 instead, and say so. The `--ref` of a "Shape" task to an earlier spec is context to read, not a directory the user provided
    2. Otherwise, auto-generate it under `specs/`:
       - Check `.specify/init-options.json` for `feature_numbering` (preferred) or `branch_numbering` (deprecated, migration only — will be removed in a future release)
       - If `"timestamp"`: prefix is `YYYYMMDD-HHMMSS` (current timestamp)
@@ -107,6 +108,7 @@ Given that feature description, do this:
      ```
      Write the actual resolved directory path value (for example, `specs/003-user-auth`), not the literal string `SPECIFY_FEATURE_DIRECTORY`.
      This allows downstream commands (`/speckit-plan`, `/speckit-tasks`, etc.) to locate the feature directory without relying on git branch name conventions.
+   - Give the feature's "Shape" task the new spec: add the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#milestones) says, then run `tools/backlog task edit ink-N --add-ref specs/NNN-name/spec.md -m "NNN-name"`. If no "Shape" task led to this spec, create one, as [`AGENTS.md`](../../../AGENTS.md#questions) says
 
    **IMPORTANT**:
    - You must only create one feature per `/speckit-specify` invocation
@@ -230,7 +232,7 @@ Given that feature description, do this:
            - Test that the table renders correctly in markdown preview
         5. Number questions sequentially (Q1, Q2, Q3 - max 3 total)
         6. Present all questions together before waiting for responses
-           - Before you present them, ask each one on the feature's "Shape" task with `tools/backlog task ask`, as [`AGENTS.md`](../../../AGENTS.md#questions) says. If a "Shape" task led to this spec, use that one and give it the new spec with `tools/backlog task edit ink-N --add-ref specs/NNN-name/spec.md -m "NNN-name"`. Add the feature's milestone first if it is missing, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Never ask one twice
+           - Before you present them, ask each one on the feature's "Shape" task with `tools/backlog task ask`, as [`AGENTS.md`](../../../AGENTS.md#questions) says. Never ask one twice
         7. Wait for user to respond with their choices for all questions (e.g., "Q1: A, Q2: Custom - [details], Q3: B")
         8. Update the spec by replacing each [NEEDS CLARIFICATION] marker with the user's selected or provided answer
            - Record the same answer on the task with `tools/backlog task answer`. A question without an answer keeps its marker, and stays open on the task
@@ -282,7 +284,7 @@ Report completion to the user with:
 - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
 - `SPEC_FILE` — the spec file path
 - Checklist results summary
-- Questions still open, each with its task id
+- The "Shape" task, and the questions still open, each with its task id
 - Readiness for the next phase (`/speckit-clarify` or `/speckit-plan`)
 
 **NOTE:** Branch creation is handled by the `before_specify` hook (git extension). Spec directory and file creation are always handled by this core command.

@@ -70,8 +70,8 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) for its steps, and [Backlog.md](https://github.com/MrLesk/Backlog.md) to hold the tasks those steps make.
 
-1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. What is open goes on the feature's "Shape" task as a question, and what the plan decides goes to `backlog/decisions/`. The maintainer approves the spec, then the plan. Stop after the plan.
-2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, in the feature's milestone, after the maintainer's yes to the list. Then `/speckit-analyze` reports what does not fit, before the first task is taken. Each finding the maintainer accepts becomes a task. The others create nothing.
+1. **Shape:** `/speckit-specify`, then `/speckit-clarify` if something is open, then `/speckit-plan`, in the numbered spec directory: `specs/NNN-<slug>/spec.md`, then `plan.md`. What is open goes on the feature's "Shape" task as a question, and what the plan decides goes to `backlog/decisions/`. The maintainer approves the spec, then the plan. After the plan, wait for that approval.
+2. **Split:** `/speckit-tasks` turns the plan into tasks in the backlog, in the feature's milestone, after the maintainer's yes to the list. Then `/speckit-analyze` reports what does not fit, before the first task is taken. Each finding the maintainer accepts becomes a task. The others create nothing. The "Shape" task is Done once the feature's tasks exist. The spec, the plan, and the tasks reach `main` in the pull request of that "Shape" task, before any of the feature's build tasks is taken.
 3. **Build:** `/speckit-implement` goes through all the tasks of the feature, phase by phase. `/next-task` takes the one next ready task to a pull request. Every pull request is against `main`. Implementation starts only after spec, plan, and tasks exist and the constitution check in `plan.md` passes.
 4. **Merge:** the maintainer merges. An agent never merges without their yes for that pull request.
 5. **Clean up:** once it is merged, `tools/clean-up` removes the task's worktree and local branch. `--dry-run` only shows. What it leaves for you to decide, never force.
@@ -91,7 +91,7 @@ specify integration install <key>
 
 The steps are Spec Kit's own, changed where they read or write tasks, questions, decisions, and milestones. So are single lines of the plan and checklist templates. The changed tasks template is in `.specify/templates/overrides`. Installing or updating Spec Kit may put the stock steps back: compare them with ours, take what is new, and keep the backlog in them.
 
-Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without a stop.
+Run the steps where the maintainer can answer. `/speckit-tasks` waits for a yes, and the full cycle in `.specify/workflows` goes from it to `/speckit-implement` without a stop. There `/speckit-implement` stops by itself, because the feature's tasks are not on `main` yet.
 
 ## Commands
 
@@ -123,7 +123,9 @@ Spec Kit's scripts read the current feature from `SPECIFY_FEATURE_DIRECTORY`, or
 SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json
 ```
 
-Take it from what the user named. If they named none, take it from the `--ref` of the task to its spec. If the task refers to several specs, it is the one its milestone is named after. If there is still no answer, ask. Do not export the variable: `/speckit-specify` would take it as the directory of a new spec.
+Take it from what the user named. If they named none, take it from the `--ref` of the task to its spec. If the task refers to several specs, it is the one its milestone is named after. If there is still no answer, ask.
+
+`/speckit-specify` is the exception: it always starts a new numbered directory. The `--ref` of a "Shape" task to an earlier spec is context to read, never the directory to write. After `/speckit-specify`, the "Shape" task gains a `--ref` to the new spec and the milestone of the new feature, and the later steps take the name from there. Do not export the variable: `/speckit-specify` would take it as the directory of a new spec.
 
 ### Questions
 
@@ -135,12 +137,15 @@ tools/backlog task list --needs-feedback --plain      # what waits for an answer
 tools/backlog task answer ink-N 1 "The first one"     # 1 is the number of the question
 ```
 
-It goes on the task it blocks. If that task does not exist yet, it goes on the feature's "Shape" task, the one that ends in an approved spec and plan. If the feature has none, create it:
+It goes on the task it blocks. If that task does not exist yet, it goes on the feature's "Shape" task, the one that ends when the feature's tasks exist. If the feature has none, create it:
 
 ```bash
 tools/backlog task create "Shape ..." -m "NNN-name" --ref specs/NNN-name/spec.md \
-  --ac "The maintainer approved spec.md" --ac "The maintainer approved plan.md"
+  --ac "The maintainer approved spec.md" --ac "The maintainer approved plan.md" \
+  --ac "The plan is split into tasks"
 ```
+
+Before the feature has a directory, leave out `-m` and `--ref specs/NNN-name/spec.md`: `/speckit-specify` adds both. `/speckit-plan` ticks the first criterion. `/speckit-tasks` ticks the other two and sets the task Done.
 
 An open question does not take a task off the ready list: pass over a task that has one.
 
