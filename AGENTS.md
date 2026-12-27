@@ -47,7 +47,7 @@ Read these before specifying, planning, or implementing:
 ## Who decides
 
 - **The maintainer** is [@breferrari](https://github.com/breferrari). The specs call them the owner. They decide scope, releases, and the constitution, approve specs and plans, and merge. Offer ideas, don't schedule them.
-- **You** are whoever is contributing, or the agent working for them. An agent asks the person it works for before it starts a task or publishes in their name. Only the maintainer's own yes counts as the maintainer's.
+- **You** are whoever is contributing, or the agent working for them. An agent asks the person it works for before it starts a task or publishes in their name. Running `/next-task` is that asking: the claim is pushed first, so others see it, and nothing is built before the yes to the plan. Only the maintainer's own yes counts as the maintainer's.
 
 ## Tasks
 
@@ -55,16 +55,16 @@ Tasks live only in [`backlog/`](backlog/tasks), with their order and state. No o
 
 **No work without a task.** What somebody asks for becomes a task in `backlog/` before it is started, with acceptance criteria, and nobody has to ask for the task. There are two exceptions: a small fix of a bug that was just reported, and a small fix from a fork. There the pull request is the record. The board is where people see what is going on, so work without a task cannot be seen.
 
-**A small fix** is a fix of a bug or of wording that changes nothing a spec describes. It needs no spec and no plan. It has a task, unless it fixes a bug that was just reported. From a fork, the pull request itself is the entry, and whoever merges it creates no task for it.
+**A small fix** is a fix of a bug or of wording that changes nothing a spec describes. It needs no spec and no plan. It has a task, unless it fixes a bug that was just reported: then make a branch from `origin/main`, fix it, and open the pull request, without `/next-task`. From a fork, the pull request itself is the entry, and whoever merges it creates no task for it.
 
 **What a status says.** A task is In Progress while somebody builds it. It goes to To verify in the pull request that brings the last of what can be built, when the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done. It is Done when every criterion is met. For taking work, a dependency counts as met when it is Done or in To verify on `origin/main`. The ready list goes by Done alone, so [`/next-task`](.claude/skills/next-task/SKILL.md) lists what can be taken with a command of its own. A task with the label `waits` waits for something else, such as a reader nobody has or a result that is not there yet. Its description starts with `Waits for`. Nobody takes it while it has the label, unless somebody names it, and whoever brings what it waits for takes the label off.
 
-**How a task reaches `main`.** Work that has no task yet starts with one: the worktree comes from `origin/main`, the task is created and claimed there, and it reaches `main` with that work's pull request. A task made for later, such as a request or an accepted finding, goes on the branch of the work at hand and reaches `main` with that pull request. Only when there is no such work does it get a pull request of its own, with nothing but the tasks. That branch is named after the feature, `NNN-name-tasks-N`, where N is the number of the first new task. A branch `ink-N` always means that somebody has that task.
+**How a task reaches `main`.** Work that has no task yet starts with one: the worktree comes from `origin/main`, the task is created and claimed there, and it reaches `main` with that work's pull request. A task made for later, such as a request or an accepted finding, goes on the branch of the work at hand and reaches `main` with that pull request. Only when there is no such work does it get a pull request of its own, with nothing but the tasks. That branch is named `tasks-` and a few words, with the feature's name where there is one, such as `tasks-008-agenda-gaps` or `tasks-answer-timer`. A branch `ink-N` always means that somebody has that task.
 
 **Several at once.** Agents work side by side, each in its own worktree and branch, and none has to know what the others do.
 
 - The tool gives the next free id, and it sees every worktree of this clone and every pushed branch. Push what you created before you build on it, with one push for all of it. Two agents can get [the same id](#the-same-id-twice) only in separate clones that both have not pushed.
-- Only the branch that holds a task edits it, answers to its questions included. A task no branch holds is edited on the branch of the work at hand, or in a pull request with nothing but tasks. If a pushed branch changed it, the tool refuses the edit here and names that branch: make the edit there. If neither was pushed, git reports a conflict in the task's file, and the second keeps both changes.
+- Only the branch that holds a task edits it, answers to its questions included. A task no branch holds is edited on the branch of the work at hand, or on a `tasks-` branch of its own. If a pushed branch changed it, the tool refuses the edit here and names that branch: make the edit there. If neither was pushed, git reports a conflict in the task's file, and the second keeps both changes, but only one of each line in the header, because the tool does not find a task with a doubled one. Look at it with `tools/backlog task view` before you commit.
 
 **A task is kept true as part of the work.** Whoever works on a task MUST do this:
 

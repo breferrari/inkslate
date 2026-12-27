@@ -282,7 +282,7 @@ You **MUST** consider the user input before proceeding (if not empty).
      --ref specs/NNN-name/spec.md
    ```
 
-   If the feature has a plan of tasks already, link it with `--doc doc-N` and do not edit it: the task itself says its purpose, and the checkpoint or test it is checked against. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand. With no work at hand, make a branch `NNN-name-tasks-N` from `origin/main`, where N is the number of the first new task. Commit the tasks, push, open the pull request, and stop there: they can be taken once it is merged.
+   If the feature has a plan of tasks already, link it with `--doc doc-N` and do not edit it: the task itself says its purpose, and the checkpoint or test it is checked against. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand. With no work at hand, make a branch from `origin/main` named `tasks-NNN-name` and a few words, such as `tasks-008-agenda-gaps`. Commit the tasks, push, open the pull request, and stop there: they can be taken once it is merged.
 
 **Important**: Each `/speckit-checklist` command invocation uses a short, descriptive checklist filename and either creates a new file or appends to an existing one. This allows:
 

@@ -296,8 +296,8 @@ Then create the tasks, per the append contract:
    separately-numbered one after it — do not touch the old one.
 5. Check that each new task is in the feature's list once.
 6. If building goes on now, claim the first new task on a branch `ink-N` and build it there: its pull
-   request brings the others to `main`. If not, make a branch `NNN-name-tasks-N`, where N is the number
-   of the first new task, commit the tasks, push, open the pull request, and stop there: they can be
+   request brings the others to `main`. If not, make a branch named `tasks-NNN-name` and a few words, such as
+   `tasks-008-agenda-gaps`, commit the tasks, push, open the pull request, and stop there: they can be
    taken once it is merged.
 
 **If open tasks cover every finding that is left**: create nothing, and name
