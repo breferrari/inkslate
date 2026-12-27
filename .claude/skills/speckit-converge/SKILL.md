@@ -267,10 +267,14 @@ Then create the tasks, per the append contract:
 
    ```sh
    tools/backlog task create "<imperative description> per <source-ref> (<gap-type>)" \
-     -l phase-N,convergence -m "NNN-name" -d "What is missing, and the file where it belongs" \
+     -l phase-N,convergence -m "NNN-name" \
+     -d "What is missing, and the file where it belongs. Purpose: ... Checked against: ..." \
      --ac "something a test or a person can check" --dep ink-N \
-     --ref specs/NNN-name/spec.md
+     --ref specs/NNN-name/spec.md --doc doc-N
    ```
+
+   `--doc` is the feature's plan of tasks, if it has one. Do not edit that document: each task
+   says the purpose of the new phase, and the checkpoint or test it is checked against.
 
    A task that touches a principle names it by number in its criteria. A finding on one user
    story also has its label, such as `US1`. The milestone is the feature's

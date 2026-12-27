@@ -277,12 +277,12 @@ You **MUST** consider the user input before proceeding (if not empty).
 
    ```sh
    tools/backlog task create "<imperative description>" -l finding -m "NNN-name" \
-     -d "checklists/ux.md CHK004 [Gap]. Evidence: ..." \
+     -d "checklists/ux.md CHK004 [Gap]. Evidence: ... Purpose: ... Checked against: ..." \
      --ac "something a test or a person can check" \
      --ref specs/NNN-name/spec.md
    ```
 
-   The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand, as [`AGENTS.md`](../../../AGENTS.md#tasks) says.
+   If the feature has a plan of tasks already, link it with `--doc doc-N` and do not edit it: the task itself says its purpose, and the checkpoint or test it is checked against. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand, as [`AGENTS.md`](../../../AGENTS.md#tasks) says.
 
 **Important**: Each `/speckit-checklist` command invocation uses a short, descriptive checklist filename and either creates a new file or appends to an existing one. This allows:
 

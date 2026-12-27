@@ -134,12 +134,11 @@ Both lists also read other branches. `tools/backlog task view ink-N --plain` sho
 
 ### The plan of tasks
 
-What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it, and the "Shape" task and every task it creates link to it. The tool cannot edit the text of a milestone, so the plan of tasks is not kept there.
+What a feature's tasks have in common is one document in the backlog, named "Plan of tasks: NNN-name". It has the goal, the independent test, and the checkpoint of each phase, the dependencies, the parallel examples, and the implementation strategy. It names the tasks by id and never says their state. `/speckit-tasks` writes it once, and the "Shape" task and every task it creates link to it. No other step edits it. A task added later links to it too, and says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
 
 ```bash
 tools/backlog doc list --search "Plan of tasks: NNN-name" --plain   # its id
 tools/backlog doc view doc-N --plain
-tools/backlog doc edit doc-N --content "$(cat <file>)"               # replaces the whole text
 ```
 
 Specs 001 to 007 have it in their `tasks.md`.

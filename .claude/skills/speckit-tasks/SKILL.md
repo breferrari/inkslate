@@ -105,10 +105,9 @@ You **MUST** consider the user input before proceeding (if not empty).
    tools/backlog task edit ink-N ink-M --add-doc doc-N
    ```
 
-   If the feature has the document already, change it with `tools/backlog doc edit doc-N --content "$(cat <file>)"`. That replaces the whole text, so start the file from `tools/backlog doc view doc-N --json`, or from the document's file in `backlog/docs/` without its frontmatter.
+   If the feature has the document already, leave it as it is: `doc edit` replaces the whole text, and another branch may use it. A new task then says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
 
 7. **Check the result**:
-   - `tools/backlog doc view doc-N --plain` shows the whole plan of tasks, and `tools/backlog task view ink-N --plain` names the document on each task
    - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
    - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
    - Every requirement in spec.md is covered by a task. Name any that is not
