@@ -2,7 +2,7 @@
 
 **Feature Branch**: `main`  
 **Created**: 2026-12-22  
-**Status**: Approved by the owner on 2026-12-22, with the two answers under [What the owner decided](#what-the-owner-decided). Built, and run in the emulator only; what was done is in [tasks.md](./tasks.md), and what is open is `INK-15` in [`backlog/`](../../backlog/tasks). A throwaway build was measured and run in the emulator; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
+**Status**: Approved by the owner on 2026-12-22, with the two answers under [What the owner decided](#what-the-owner-decided). Built, and run in the emulator only; what was done is in [tasks.md](./tasks.md), and its later tasks are in [`backlog/`](../../backlog/tasks), in the milestone `007-now-playing`. A throwaway build was measured and run in the emulator; see [What a throwaway build showed](#what-a-throwaway-build-showed).  
 **Input**: The [Now Playing design](../../docs/ui-ux-mockup.md#now-playing): a cover, and `Prev`, `Pause` or `Play`, and `Next`.
 
 ## Why this spec?
