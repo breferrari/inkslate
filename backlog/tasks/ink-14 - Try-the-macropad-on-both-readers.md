@@ -4,9 +4,9 @@ title: Try the macropad on both readers
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:39Z'
-updated_date: '2026-12-27T12:24:55Z'
+updated_date: '2026-12-27T12:48:04Z'
 field_updated_at:
-  content: '2026-12-27T12:24:55.937Z'
+  content: '2026-12-27T12:48:04.009Z'
 labels: []
 milestone: m-4
 dependencies:
@@ -36,7 +36,5 @@ What to try: add a harmless action with `inkslate action add ... --one-tap`, sho
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-A study of how the client runs on the reader is under way, and its outcome may change this task. ROADMAP.md is unchanged by it.
-
 As the task list had it before the backlog (T216): T216 On readers, with the other open checks: how a one-tap key feels, and how long a press takes over Funnel. Blocks nothing
 <!-- SECTION:NOTES:END -->

@@ -4,9 +4,9 @@ title: Time five taps on a reader
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:14Z'
-updated_date: '2026-12-27T12:24:50Z'
+updated_date: '2026-12-27T12:48:00Z'
 field_updated_at:
-  content: '2026-12-27T12:24:50.678Z'
+  content: '2026-12-27T12:48:00.217Z'
 labels: []
 milestone: m-1
 dependencies:
@@ -37,7 +37,5 @@ What to try: on home Wi-Fi, film five taps that each bring a new screen, and rea
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-A study of how the client runs on the reader is under way, and its outcome may change this task. ROADMAP.md is unchanged by it.
-
 As the task list had it before the backlog (T075): T075 [US1] Time five taps from tap to drawn screen on home Wi-Fi and record the times against the plan's 2-second goal
 <!-- SECTION:NOTES:END -->
