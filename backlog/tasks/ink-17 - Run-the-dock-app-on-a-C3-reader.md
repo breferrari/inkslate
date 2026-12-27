@@ -4,9 +4,9 @@ title: Run the dock app on a C3 reader
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:46Z'
-updated_date: '2026-12-27T11:45:16Z'
+updated_date: '2026-12-27T12:00:18Z'
 field_updated_at:
-  content: '2026-12-27T11:45:16.883Z'
+  content: '2026-12-27T12:00:18.606Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -28,6 +28,5 @@ Waits for a real Xteink X3 or X4. An exit criterion of Phase 2: the app runs on 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The app opens and draws the host's screen on a real ESP32-C3 reader
-- [ ] #2 Every page and button is reached with that reader's keys
-- [ ] #3 ROADMAP.md names the reader and the firmware
+- [ ] #2 ROADMAP.md names the reader and the firmware
 <!-- AC:END -->

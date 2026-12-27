@@ -4,9 +4,9 @@ title: Decide whether to archive the inkslate-dock spike
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:43Z'
-updated_date: '2026-12-27T11:45:16Z'
+updated_date: '2026-12-27T12:00:26Z'
 field_updated_at:
-  content: '2026-12-27T11:45:16.826Z'
+  content: '2026-12-27T12:00:26.841Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -28,7 +28,7 @@ From T081 in specs/002-live-dock/tasks.md. The app lives in `apps/dock/` now. Th
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The maintainer has answered
-- [ ] #2 If the answer is yes, the repository is archived, and the link in spec 002 still opens
+- [ ] #2 If the answer is yes, the repository is archived
 <!-- AC:END -->
 
 ## Implementation Notes

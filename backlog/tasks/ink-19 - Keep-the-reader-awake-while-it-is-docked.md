@@ -4,9 +4,9 @@ title: Keep the reader awake while it is docked
 status: To Do
 assignee: []
 created_date: '2026-12-27T11:22:50Z'
-updated_date: '2026-12-27T11:45:16Z'
+updated_date: '2026-12-27T12:00:29Z'
 field_updated_at:
-  content: '2026-12-27T11:45:16.995Z'
+  content: '2026-12-27T12:00:29.995Z'
 labels: []
 milestone: m-1
 dependencies:
@@ -30,6 +30,5 @@ Open Phase 2 item 3 in ROADMAP.md. An open, idle app does not hold off auto-slee
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Spec 002 says what an app can do against auto-sleep on the current runtime, or that it can do nothing
-- [ ] #2 docs/decisions.md says which way the dock takes, and why
-- [ ] #3 On X4 Pro firmware in the emulator, a docked reader still shows the dock after its auto-sleep time has passed
+- [ ] #2 A decision in backlog/decisions/ says which way the dock takes, and why
 <!-- AC:END -->

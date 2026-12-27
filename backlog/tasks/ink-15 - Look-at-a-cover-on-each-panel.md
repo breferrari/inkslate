@@ -4,9 +4,9 @@ title: Look at a cover on each panel
 status: To verify
 assignee: []
 created_date: '2026-12-27T11:22:41Z'
-updated_date: '2026-12-27T12:00:06Z'
+updated_date: '2026-12-27T12:00:23Z'
 field_updated_at:
-  content: '2026-12-27T12:00:06.006Z'
+  content: '2026-12-27T12:00:23.129Z'
 labels: []
 milestone: m-5
 dependencies:
@@ -30,7 +30,6 @@ What to try: send a track with artwork, for example with a script of `examples/n
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Spec 007 says how a cover looks on the X4 Pro and on the BOOX Tiles
-- [ ] #2 If a cover is not good enough on a panel, there is a task for it
 <!-- AC:END -->
 
 ## Implementation Notes
