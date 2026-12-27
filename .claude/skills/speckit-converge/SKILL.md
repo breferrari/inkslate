@@ -257,7 +257,7 @@ A finding that an open task already covers is not actionable: it is only named.
 Show the maintainer the tasks you would create (title, criteria, what waits on what), name the
 tasks in the backlog that look the same, because somebody else may have made them, and wait for
 their yes. No answer is not a yes. Where code and spec contradict each other, ask which one is
-right. If they do not answer now, put the question on the task that depends on it, with
+right. If they do not answer now, put the question on the new task that depends on it, with
 `tools/backlog task ask`. Record the ruling as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Create only what they approved. If they
 approve nothing, create nothing, and say that the findings stand.
 
