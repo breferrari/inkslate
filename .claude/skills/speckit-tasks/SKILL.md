@@ -1,6 +1,6 @@
 ---
 name: "speckit-tasks"
-description: "Generate an actionable, dependency-ordered tasks.md for the feature based on available design artifacts."
+description: "Generate actionable, dependency-ordered backlog tasks for the feature based on available design artifacts. Use after the maintainer approves a plan, or when asked to split a plan into tasks."
 argument-hint: "Optional task generation constraints"
 compatibility: "Requires spec-kit project structure with .specify/ directory"
 metadata:
@@ -58,7 +58,11 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
-1. **Setup**: Run `.specify/scripts/bash/setup-tasks.sh --json` from repo root and parse FEATURE_DIR, TASKS_TEMPLATE_CONTENT, TASKS_TEMPLATE, and AVAILABLE_DOCS list. `FEATURE_DIR` and `TASKS_TEMPLATE` must be absolute paths when provided. `AVAILABLE_DOCS` is a list of document names/relative paths available under `FEATURE_DIR` (for example `research.md` or `contracts/`). For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+1. **Setup**: Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/setup-tasks.sh --json` from repo root and parse FEATURE_DIR, TASKS_TEMPLATE_CONTENT, TASKS_TEMPLATE, and AVAILABLE_DOCS list. `FEATURE_DIR` and `TASKS_TEMPLATE` must be absolute paths when provided. `AVAILABLE_DOCS` is a list of document names/relative paths available under `FEATURE_DIR` (for example `research.md` or `contracts/`). For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+   - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
+   - **Approval**: The maintainer has approved plan.md, and its constitution check passes. If not, stop and ask. If a decision that research.md links is still proposed, set it with `tools/backlog decision accept`. One the maintainer turned down gets `tools/backlog decision reject`. One that replaces an earlier decision also gets `tools/backlog decision supersede decision-M --with decision-N`, where M is the earlier one. Then tick "The maintainer approved plan.md" on the feature's "Shape" task, with `tools/backlog task edit ink-N --check-ac <index>`.
+   - **No open "Shape" task**: The feature was split before, or it was built before the backlog. This run then only adds tasks. It ticks nothing and writes no plan of tasks, and each new task says its own purpose, and the checkpoint or test it is checked against. The tasks go on the branch of the work at hand. With no work at hand, they go on a branch `tasks-NNN-name` and a few words, from `origin/main`, with a pull request of their own, as [`AGENTS.md`](../../../AGENTS.md#tasks) says. Skip "Write the plan of tasks" and step 8
+   - **Tasks that exist**: List the tasks that refer to the spec, with the command by reference in [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature). For specs 001 to 007, FEATURE_DIR/tasks.md is the record of what was done before the backlog, and each ticked line there is existing work too. Add what is missing, never a second copy. Then read `tools/backlog draft list --plain`: drafts are work waiting for its moment. If this plan brings that moment, promote the draft in step 6 with `tools/backlog draft promote`, and make it wait on the right task.
 
 2. **Load design documents**: Read from FEATURE_DIR:
    - **Required**: plan.md (tech stack, libraries, structure), spec.md (user stories with priorities)
@@ -76,20 +80,42 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Generate dependency graph showing user story completion order
    - Create parallel execution examples per user story
    - Validate task completeness (each user story has all needed tasks, independently testable)
-   - If data-model.md has constrained fields: Verify every constrained field has an explicit, resolving citation to `data-model.md` and its `Entity.field` in at least one implementing task; correct missing or unresolved citations before returning tasks.md
+   - If data-model.md has constrained fields: Verify every constrained field has an explicit, resolving citation to `data-model.md` and its `Entity.field` in at least one implementing task; correct missing or unresolved citations before showing the tasks
 
-4. **Generate tasks.md**: Use TASKS_TEMPLATE_CONTENT (from the JSON output above) as the structure. For compatibility with older setup scripts that omit TASKS_TEMPLATE_CONTENT, read TASKS_TEMPLATE instead. Fill with:
+4. **Draft the tasks**: Use TASKS_TEMPLATE_CONTENT (from the JSON output above) as the structure. For compatibility with older setup scripts that omit TASKS_TEMPLATE_CONTENT, read TASKS_TEMPLATE instead. Fill with:
    - Correct feature name from plan.md
    - Phase 1: Setup tasks (project initialization)
    - Phase 2: Foundational tasks (blocking prerequisites for all user stories)
    - Phase 3+: One phase per user story (in priority order from spec.md)
    - Each phase includes: story goal, independent test criteria, tests (if requested), implementation tasks
    - Final Phase: Polish & cross-cutting concerns
-   - All tasks must follow the strict checklist format (see Task Generation Rules below)
+   - All tasks must follow the strict backlog format (see Task Generation Rules below)
    - Clear file paths for each task
    - Dependencies section showing story completion order
    - Parallel execution examples per story
    - Implementation strategy section (MVP first, incremental delivery)
+
+5. **Show the draft and wait**: Show the maintainer every task (title, phase, story, file paths, criteria, what waits on what), the dependencies section, the parallel examples, and the implementation strategy. Name the tasks in the backlog that look the same, because somebody else may have made them. Wait for their yes. No answer is not a yes. Until then, write nothing.
+
+6. **Create the tasks**: Create what they approved with `tools/backlog task create`, in execution order, so that each `--dep` can name an id the tool has already given. A question that is still open on the "Shape" task and blocks one of the new tasks moves there: ask it on the new task, and answer the old one with the id of that task.
+
+   A task of the feature that exists already, such as a finding from `/speckit-checklist`, is part of the plan too: name it there before the phases, and link it like the new ones. It keeps the label `finding` and gets no phase label, because findings come first.
+
+   **Write the plan of tasks**: Put the approved draft in a file of its own in a temporary folder, with the structure of TASKS_TEMPLATE_CONTENT: for each phase its purpose or goal, its independent test, its tasks and its checkpoint, then the dependencies, the parallel examples, the implementation strategy and the notes. Each task is its id and title, with no state, no checkbox and no copy of its criteria. Leave out the parts of the template that explain how to fill it. Then create the document, and link every task and the "Shape" task to it in one call:
+
+   ```sh
+   tools/backlog doc create "Plan of tasks: NNN-name" -l plan-of-tasks -c "$(cat <file>)"
+   tools/backlog task edit ink-N ink-M --add-doc doc-N
+   ```
+
+   If the feature has a plan of tasks already, leave it as it is: `doc edit` replaces the whole text, and another branch may use it. For specs 001 to 007 it is the old `tasks.md`, and no document is created. A new task then says in its own description what the document would have said: its purpose, and the checkpoint or test it is checked against.
+
+7. **Check the result**:
+   - `tools/backlog task list --ready --plain` shows, of this feature, only tasks that can start now
+   - Every created task is once in the list of the feature's tasks. Write no tasks.md: principle V of the constitution keeps the tasks in the backlog
+   - Every requirement and every success criterion in spec.md is covered by a task. A success criterion that somebody only has to try or accept is covered by a criterion of a task to verify. Name any that is not
+
+8. **Close the "Shape" task**: Tick "The plan is split into tasks", and each other criterion the spec and the plan meet. A question that is still open on it moves to the task it holds up, or is answered. Then set the task to Done with `tools/backlog task edit ink-N -s Done`. If a criterion is not met, leave the task open and name it. The spec, the plan, the decisions, the tasks and their plan reach `main` in the pull request of the "Shape" task, so commit them on its branch and push once, before anything is built on them. Nobody takes a build task of the feature before that pull request is merged. Run `/speckit-analyze` on the same branch, so that what it finds is in there too.
 
 ## Mandatory Post-Execution Hooks
 
@@ -128,17 +154,18 @@ Check if `.specify/extensions.yml` exists in the project root.
 
 ## Completion Report
 
-Output path to generated tasks.md and summary:
+Output the ids and titles of the created tasks, by phase in execution order, and summary:
 - Total task count
 - Task count per user story
 - Parallel opportunities identified
 - Independent test criteria for each story
 - Suggested MVP scope (typically just User Story 1)
-- Format validation: Confirm ALL tasks follow the checklist format (checkbox, ID, labels, file paths)
+- The id of the plan of tasks, which has the dependency graph, the parallel examples, and the implementation strategy, as approved
+- Format validation: Confirm ALL tasks follow the backlog format (ID, labels, dependencies, file paths, criteria, reference, milestone)
 
 Context for task generation: $ARGUMENTS
 
-The tasks.md should be immediately executable - each task must be specific enough that an LLM can complete it without context beyond the feature's design documents. This does not require copying those documents into task descriptions.
+The tasks should be immediately executable - each task must be specific enough that an LLM can complete it without context beyond the feature's design documents. This does not require copying those documents into task descriptions.
 
 ## Task Generation Rules
 
@@ -146,37 +173,53 @@ The tasks.md should be immediately executable - each task must be specific enoug
 
 **Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.
 
-### Checklist Format (REQUIRED)
+### Backlog Format (REQUIRED)
 
-Every task MUST strictly follow this format:
+Every task MUST be created in this form:
 
-```text
-- [ ] [TaskID] [P?] [Story?] Description with file path
+```sh
+tools/backlog task create "Title" -l phase-N,USn -m "NNN-name" \
+  -d "What to do, with the exact file path. Why, and what is not obvious" \
+  --ac "something a test or a person can check" \
+  --dep ink-N --ref specs/NNN-name/spec.md
 ```
 
 **Format Components**:
 
-1. **Checkbox**: ALWAYS start with `- [ ]` (markdown checkbox)
-2. **Task ID**: Sequential number (T001, T002, T003...) in execution order
-3. **[P] marker**: Include ONLY if task is parallelizable (different files, no dependencies on incomplete tasks)
-4. **[Story] label**: REQUIRED for user story phase tasks only
-   - Format: [US1], [US2], [US3], etc. (maps to user stories from spec.md)
+1. **State**: No checkbox. A new task is To Do, and its status says the rest
+2. **Task ID**: The tool gives it (INK-29, INK-30...). Create in execution order, and never pick or reuse one
+3. **Parallel**: A task is parallelizable if it touches different files and needs no incomplete task. It then has NO dependency on its neighbours. Every other order is a `--dep`, a shared file included
+   - Setup phase: the first task depends on nothing
+   - Foundational phase: depends on the setup tasks it needs, and blocks every user story: the first tasks of each story depend on it
+   - Polish phase: depends on the stories it covers
+4. **Labels**: `phase-N` for every task you create here, and the story label REQUIRED for user story phase tasks only
+   - Format: `US1`, `US2`, `US3`, etc. (maps to user stories from spec.md)
    - Setup phase: NO story label
    - Foundational phase: NO story label
    - User Story phases: MUST have story label
    - Polish phase: NO story label
-5. **Description**: Clear action with exact file path
+5. **Title**: Imperative, clear on its own on the board
+6. **Description**: Clear action with exact file path
+7. **Acceptance criteria**: At least one. Each can be checked by a test or by a person
+8. **Reference**: `--ref` to the feature's spec.md, for whoever reads the spec's tasks. A `--ref` to another spec is context
+9. **Milestone**: `-m` with the name of the feature's directory, for every task. It says which feature the task counts for. New work that only refers to this spec, and is not part of the feature, gets no milestone of it
 
 **Examples**:
 
-- ✅ CORRECT: `- [ ] T001 Create project structure per implementation plan`
-- ✅ CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py`
-- ✅ CORRECT: `- [ ] T012 [P] [US1] Create User model in src/models/user.py`
-- ✅ CORRECT: `- [ ] T014 [US1] Implement UserService in src/services/user_service.py`
-- ❌ WRONG: `- [ ] Create User model` (missing ID and Story label)
-- ❌ WRONG: `T001 [US1] Create model` (missing checkbox)
-- ❌ WRONG: `- [ ] [US1] Create User model` (missing Task ID)
-- ❌ WRONG: `- [ ] T001 [US1] Create model` (missing file path)
+- ✅ CORRECT: `"Create the project structure" -l phase-1 -d "Per the implementation plan: ..." --ac "..." --ref ...`
+- ✅ CORRECT: `"Implement the authentication middleware" -l phase-2 -d "In src/middleware/auth.py ..." --ac "..." --dep ink-30 --ref ...`
+- ✅ CORRECT: `"Create the User model" -l phase-3,US1 -d "In src/models/user.py ..." --ac "..." --dep ink-31 --ref ...`
+- ✅ CORRECT: `"Implement UserService" -l phase-3,US1 -d "In src/services/user_service.py ..." --ac "..." --dep ink-32 --ref ...`
+- ❌ WRONG: `"Create the User model" --ref ...` (missing phase and story label, file path, and criteria)
+- ❌ WRONG: `- [ ] T001 [US1] Create model` in tasks.md (a second place for the task and its state)
+- ❌ WRONG: `"Create the User model" -l phase-3,US1 -d "..." --ac "..."` (missing reference and milestone: no later step finds it)
+- ❌ WRONG: `"Create the model" -l phase-3,US1 -d "Create the model" ...` (missing file path)
+
+### Rules of This Repository
+
+- **One pull request.** One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Give both tasks the label `shared-pr`, and make that task depend on the test. Each pull request leaves the host and the reader app working together. A reader with an older app must still be served.
+- **Principles.** A task that touches a principle of the constitution names it by number in its criteria.
+- **Readers.** A pass on a reader's real firmware in the emulator meets a criterion about how the app behaves. What only a reader can show is a criterion of its own, or a task of its own, so that it holds up nothing else. Each unverified hardware fact in the spec's open questions becomes such a criterion. The task says what to try.
 
 ### Task Organization
 
@@ -191,7 +234,7 @@ Every task MUST strictly follow this format:
 
 2. **From Contracts**:
    - Map each interface contract → to the user story it serves
-   - If tests requested: Each interface contract → contract test task [P] before implementation in that story's phase
+   - If tests requested: Each interface contract → contract test task, parallel to the others, before implementation in that story's phase
 
 3. **From Data Model**:
    - Map each entity to the user story(ies) that need it
@@ -200,7 +243,7 @@ Every task MUST strictly follow this format:
    - data-model.md is the canonical source for field constraints (max/min length, nullable/required, enum values, validation rules), including constraints encoded in field types
    - Cite each constrained field explicitly using `data-model.md` and its exact `Entity.field` in the implementing task description; plain text or links are acceptable when both are unambiguous. A shared implementing task may cite multiple fields
    - Associate each cited field explicitly with its canonical definition. A field mention elsewhere in the task is not a citation merely because other fields in that task cite data-model.md
-   - Use citations instead of duplicated constraint prose. Do not require verbatim copies of constraints in tasks.md. Do not restate unchanged constraints; state a constraint only when the task adds to or narrows the canonical rule, and identify that task-specific addition or narrowing. Task-specific constraints MUST NOT contradict the canonical field definition
+   - Use citations instead of duplicated constraint prose. Do not require verbatim copies of constraints in tasks. Do not restate unchanged constraints; state a constraint only when the task adds to or narrows the canonical rule, and identify that task-specific addition or narrowing. Task-specific constraints MUST NOT contradict the canonical field definition
 
 4. **From Setup/Infrastructure**:
    - Shared infrastructure → Setup phase (Phase 1)
@@ -218,6 +261,8 @@ Every task MUST strictly follow this format:
 
 ## Done When
 
-- [ ] tasks.md generated with all phases, task IDs, and file paths
+- [ ] The maintainer approved the list, and each approved task is in the backlog once, with its phase, dependencies, file paths, and criteria
+- [ ] The feature's tasks in the backlog have all phases as labels, and their order as dependencies
+- [ ] The "Shape" task is Done, and all of it is committed on that task's branch. With no open "Shape" task, the new tasks are pushed on the branch step 1 names
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with task count, story breakdown, and MVP scope

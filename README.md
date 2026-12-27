@@ -122,20 +122,21 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | Document | What it covers |
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | System design, Tailscale Funnel and serve ports, rendering, and the device model |
-| [`docs/decisions.md`](docs/decisions.md) | Why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators |
+| [`docs/decisions.md`](docs/decisions.md) | Why the phases, ports, sleep snapshots, `dessen`, TLS trade-offs, stack gate, and simulators. Later decisions are in `backlog/decisions/` |
 | [`docs/hardware-and-firmware.md`](docs/hardware-and-firmware.md) | The 11-device CrossPoint matrix, panel notes, and simulators |
 | [`docs/ui-ux-mockup.md`](docs/ui-ux-mockup.md) | The design the dock app and the sleep frame share, panel rules, and the interactive simulator |
 | [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host rendered before that design, on record |
 | [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator source ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html)) |
 | [`ROADMAP.md`](ROADMAP.md) | Phasing and milestones |
+| [`backlog/`](backlog/tasks) | The tasks with their state, the open questions, the decisions, and a milestone for each feature, which holds that feature's tasks. `backlog/docs/` has the plan of those tasks |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | MVP specification |
 | [`specs/001-smart-dock-mvp/plan.md`](specs/001-smart-dock-mvp/plan.md) | MVP implementation plan |
-| [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) | MVP task list |
+| [`specs/001-smart-dock-mvp/tasks.md`](specs/001-smart-dock-mvp/tasks.md) | What was done for the MVP |
 | [`specs/002-live-dock/spec.md`](specs/002-live-dock/spec.md) | Phase 2 live dock specification (draft) |
 | [`specs/002-live-dock/plan.md`](specs/002-live-dock/plan.md) | Plan for its first increment, described screens |
 | [`specs/003-one-design/spec.md`](specs/003-one-design/spec.md) | One design for the dock app and the sleep frame |
 | [`specs/003-one-design/plan.md`](specs/003-one-design/plan.md) | Its plan |
-| [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) | Its task list |
+| [`specs/003-one-design/tasks.md`](specs/003-one-design/tasks.md) | What was done for it |
 | [`specs/004-agent-approvals/spec.md`](specs/004-agent-approvals/spec.md) | Agent Approvals: buttons, signed presses, and one page that uses them (built, with its [plan](specs/004-agent-approvals/plan.md) and [tasks](specs/004-agent-approvals/tasks.md)) |
 | [`specs/003-one-design/contracts/screen-description.md`](specs/003-one-design/contracts/screen-description.md) | The format of a described screen, version 2 |
 | [`specs/004-agent-approvals/contracts/actions.md`](specs/004-agent-approvals/contracts/actions.md) | What version 3 adds: buttons, a page's tag, and the signed press |
@@ -149,7 +150,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`apps/dock/README.md`](apps/dock/README.md) | The reader app: settings, tools, checks, and running it without a reader |
 | [`plugins/inkslate/README.md`](plugins/inkslate/README.md) | Setting up a reader for the sleep frame, with the Funnel command |
 | [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Binding principles |
-| [`AGENTS.md`](AGENTS.md) | Contributor workflow and Spec Kit commands |
+| [`AGENTS.md`](AGENTS.md) | Contributor workflow, tasks, and commands |
 
 ## License
 

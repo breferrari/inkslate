@@ -1,6 +1,6 @@
 ---
 name: "speckit-implement"
-description: "Execute the implementation plan by processing and executing all tasks defined in tasks.md"
+description: "Execute the implementation plan of one feature by processing and executing all its backlog tasks, phase by phase. Use when a whole feature or story is to be built. To take the one next ready task of the backlog to a pull request, use next-task."
 argument-hint: "Optional implementation guidance or task filter"
 compatibility: "Requires spec-kit project structure with .specify/ directory"
 metadata:
@@ -58,7 +58,10 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
-1. Run `.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+1. Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+   - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
+   - The script checks plan.md. Check the tasks yourself: list the tasks in the feature's milestone, as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. If there are none, STOP and suggest running `/speckit-tasks` first. A spec from 001 to 007 is built, and FEATURE_DIR/tasks.md is the record of that work. Say so, name what is open in its milestone, and go on with those tasks only
+   - Run it in a checkout of `origin/main`. If spec.md, plan.md or the tasks are not there yet, the pull request of the feature's "Shape" task is still open: STOP and name it
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
    - Treat checklist markers as a read-only gate: scan checkbox state, report status, and ask before proceeding when needed; do NOT modify checklist files or markers
@@ -95,13 +98,16 @@ You **MUST** consider the user input before proceeding (if not empty).
      - Automatically proceed to step 3
 
 3. Load and analyze the implementation context:
-   - **REQUIRED**: Read tasks.md for the complete task list and execution plan
+   - **REQUIRED**: Read each task of the feature in full with `tools/backlog task view ink-N --plain`. Its `phase-N` label gives the phase, and its dependencies give the order.
+   - **REQUIRED**: Read the feature's plan of tasks, the document [`AGENTS.md`](../../../AGENTS.md#the-plan-of-tasks) describes: each phase's goal, independent test and checkpoint, the parallel examples, and the implementation strategy. For specs 001 to 007 it is the old `tasks.md`
    - **REQUIRED**: Read plan.md for tech stack, architecture, and file structure
    - **IF EXISTS**: Read data-model.md for entities and relationships
    - **IF EXISTS**: Read contracts/ for API specifications and test requirements
    - **IF EXISTS**: Read research.md for technical decisions and constraints
    - **IF EXISTS**: Read .specify/memory/constitution.md for governance constraints
    - **IF EXISTS**: Read quickstart.md for integration scenarios
+   - **REQUIRED**: Follow these parts of [next-task](../next-task/SKILL.md), which hold here too: "The emulator and the readers", "A question comes up" and "Stop and ask when"
+   - Use next-task instead when only the one next ready task is to be built, or a task that belongs to no feature. It takes that task to one pull request
 
 4. **Project Setup Verification**:
    - **REQUIRED**: Create/verify ignore files based on actual project setup:
@@ -147,18 +153,20 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Terraform**: `.terraform/`, `*.tfstate*`, `*.tfvars`, `.terraform.lock.hcl`
    - **Kubernetes/k8s**: `*.secret.yaml`, `secrets/`, `.kube/`, `kubeconfig*`, `*.key`, `*.crt`
 
-5. Parse tasks.md structure and extract:
-   - **Task phases**: Setup, Tests, Core, Integration, Polish
-   - **Task dependencies**: Sequential vs parallel execution rules
-   - **Task details**: ID, description, file paths, parallel markers [P]
+5. Parse the feature's tasks and extract:
+   - **Task phases**: Setup, Tests, Core, Integration, Polish (the `phase-N` label). A task with the label `finding` and no phase comes before them, here and in next-task
+   - **Task dependencies**: Sequential vs parallel execution rules (a task waits for its dependencies; tasks without one between them are parallel)
+   - **Task details**: ID, status, description, file paths, acceptance criteria, story label
    - **Execution flow**: Order and dependency requirements
 
 6. Execute implementation following the task plan:
    - **Phase-by-phase execution**: Complete each phase before moving to the next
-   - **Respect dependencies**: Run sequential tasks in order, parallel tasks [P] can run together
+   - **Respect dependencies**: Run sequential tasks in dependency order, parallel tasks can run together
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
-   - **Validation checkpoints**: Verify each phase completion before proceeding
+   - **Validation checkpoints**: Verify each phase completion before proceeding, against its checkpoint and independent test in the plan of tasks, or in the old `tasks.md` for specs 001 to 007. For a phase or a finding that was added later, they are in its tasks. A task in To verify does not hold up the next phase: for taking work, a dependency counts as met when it is Done or in To verify on `origin/main`
+   - **Claim a task**: As step 3 of [next-task](../next-task/SKILL.md) says, with `tools/backlog task edit ink-N -s "In Progress" -a @<login>`. Pass over a task somebody else has, and one with the label `waits`
+   - **Pull requests**: One task is one pull request. The only exception is a test that fails until another task is built: it shares that task's pull request, so `main` stays working. Both tasks have the label `shared-pr`, and that task depends on the test. Each pull request leaves the host and the reader app working together. The maintainer merges
 
 7. Implementation execution rules:
    - **Setup first**: Initialize project structure, dependencies, configuration
@@ -170,18 +178,21 @@ You **MUST** consider the user input before proceeding (if not empty).
 8. Progress tracking and error handling:
    - Report progress after each completed task
    - Halt execution if any non-parallel task fails
-   - For parallel tasks [P], continue with successful tasks, report failed ones
+   - For parallel tasks, continue with successful tasks, report failed ones
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
-   - **IMPORTANT** For completed tasks, make sure to mark the task off as [X] in the tasks file.
+   - **IMPORTANT** Every commit that changes code passes the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards). Tick each criterion in the commit that meets it, with `tools/backlog task edit ink-N --check-ac <index>`, and note its evidence on the task. Never tick one that was not met.
+   - **IMPORTANT** For completed tasks, make sure to set the end state in the pull request that finishes them, by the rule in [`AGENTS.md`](../../../AGENTS.md#tasks): Done when every criterion is met. It goes to To verify in the pull request that brings the last of what can be built, when the next move is the maintainer's: every open criterion is something they can try right now, or the writing down of what that try showed, and the task says what to try. Whoever records the result ticks those and sets it Done.
+   - A question that holds up a task goes on it with `tools/backlog task ask`. Go on with a task that does not wait for it.
+   - A choice between alternatives that the spec, the plan and the recorded decisions do not settle needs the maintainer's yes. Ask it on the task, and record the answer as a decision, as [`AGENTS.md`](../../../AGENTS.md#decisions) says. Name the decision on the task with `tools/backlog task edit ink-N --add-decision decision-N`.
 
 9. Completion validation:
-   - Verify all required tasks are completed
+   - Verify all required tasks are completed: each is Done, or in To verify, or has the label `waits`. Name the ones that wait in the report
    - Check that implemented features match the original specification
-   - Validate that tests pass and coverage meets requirements
+   - Validate that tests pass and coverage meets requirements, with the checks in [`AGENTS.md`](../../../AGENTS.md#rust-standards)
    - Confirm the implementation follows the technical plan
 
-Note: This command assumes a complete task breakdown exists in tasks.md. If tasks are incomplete or missing, suggest running `/speckit-tasks` first to regenerate the task list.
+Note: This command assumes a complete task breakdown exists in the backlog. If tasks are incomplete or missing, suggest running `/speckit-tasks` first to regenerate the task list.
 
 ## Mandatory Post-Execution Hooks
 
@@ -224,7 +235,7 @@ Report final status with summary of completed work.
 
 ## Done When
 
-- [ ] All tasks in tasks.md completed and marked `[X]`
+- [ ] Every task of the feature is Done, or in To verify, or has the label `waits`, with its met criteria ticked
 - [ ] Implementation validated against specification, plan, and test coverage
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with summary of completed work

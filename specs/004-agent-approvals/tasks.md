@@ -1,5 +1,7 @@
 # Tasks: Agent Approvals
 
+Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of what was done before.
+
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/actions.md](./contracts/actions.md)  
 **Status**: The owner approved the plan on 2026-12-21.
 
@@ -114,9 +116,9 @@ Found on 2026-12-21, after the list above was written.
 
 The owner's rule from 2026-12-22: a pass on the reader's firmware in the emulator closes a task, and readers are checked together later. `T160` and `T162` wait for that session, because they are about the panel itself. They block nothing.
 
-- [ ] T160 [US1] On a BOOX Tiles (profile `boox-picco`), `Approve` takes its two taps and the host records it, and a tap on `Reject`, the bottom-left button, does nothing the owner could see. `Reject` worked on the X4 Pro the same night. Find which it is: where the panel reports that corner, a corner the firmware keeps, or the app. Start by asking what one tap on `Reject` does: nothing, `Asking...` in the corner, or `Tap again` that then fails. On 2026-12-22, with the Picco firmware in the emulator, two taps on the middle of `Reject` were recorded by the host with the build of `c8ca8c4`, so neither the app nor that firmware blocks it. In that build no tap below y=779 or left of x=19 reached the button, and each asked the host again. A low tap is therefore one explanation, not a proven one. Try the build of `T161` on the Tiles
+- T160 is now `INK-2`. It read: T160 [US1] On a BOOX Tiles (profile `boox-picco`), `Approve` takes its two taps and the host records it, and a tap on `Reject`, the bottom-left button, does nothing the owner could see. `Reject` worked on the X4 Pro the same night. Find which it is: where the panel reports that corner, a corner the firmware keeps, or the app. Start by asking what one tap on `Reject` does: nothing, `Asking...` in the corner, or `Tap again` that then fails. On 2026-12-22, with the Picco firmware in the emulator, two taps on the middle of `Reject` were recorded by the host with the build of `c8ca8c4`, so neither the app nor that firmware blocks it. In that build no tap below y=779 or left of x=19 reached the button, and each asked the host again. A low tap is therefore one explanation, not a proven one. Try the build of `T161` on the Tiles
 - [x] T161 [US1] On the X4 Pro one second tap on `Approve` was taken as a tap on the background. The buttons are the toolkit's capsules, about 50 px tall at the bottom edge. Done on 2026-12-22: each is 88 px tall and takes half the row, 218 px on a 480 px panel. The app asks for 59,488 bytes, 64 fewer than before, with 1,952 left. In the emulator, taps near the corners of both buttons were taken on the Picco and X4 Pro firmware. The last 16 to 20 px of the panel still take no press. Not yet tried on a reader, see `T162`
-- [ ] T162 Copy the current build to the owner's X4 Pro: its card holds the build of `b16489e`, where a disabled button is a square outline. The Tiles' card holds an older one too, from before the buttons of `T161`. Then tap both buttons on both readers, and look at the dotted grey outline on both panels: a dither may print as a solid line
+- T162 is now `INK-1`. It read: T162 Copy the current build to the owner's X4 Pro: its card holds the build of `b16489e`, where a disabled button is a square outline. The Tiles' card holds an older one too, from before the buttons of `T161`. Then tap both buttons on both readers, and look at the dotted grey outline on both panels: a dither may print as a solid line
 
 Found in a review of the host on 2026-12-21:
 

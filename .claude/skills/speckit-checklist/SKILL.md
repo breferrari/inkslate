@@ -12,6 +12,8 @@ disable-model-invocation: false
 ---
 
 
+**When**: This command runs after `/speckit-plan`, and before `/speckit-tasks`. Its script stops without a plan.md.
+
 ## Checklist Purpose: "Unit Tests for English"
 
 **CRITICAL CONCEPT**: Checklists are **UNIT TESTS FOR REQUIREMENTS WRITING** - they validate the quality, clarity, and completeness of requirements in a given domain.
@@ -88,7 +90,8 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Execution Steps
 
-1. **Setup**: Run `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --template checklist-template` from repo root and parse JSON for FEATURE_DIR, AVAILABLE_DOCS list, and TEMPLATE_CONTENT.
+1. **Setup**: Run `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name .specify/scripts/bash/check-prerequisites.sh --json --require-spec --template checklist-template` from repo root and parse JSON for FEATURE_DIR, AVAILABLE_DOCS list, and TEMPLATE_CONTENT.
+   - Name the feature in the call: `SPECIFY_FEATURE_DIRECTORY` is the feature's directory, such as `specs/004-agent-approvals`. Take it from what the user named, or else from the `--ref` of the task to its spec, as [`AGENTS.md`](../../../AGENTS.md#name-the-feature) says. The script stops without it in a new worktree.
    - All file paths must be absolute.
    - For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
@@ -135,7 +138,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 5. **Load feature context**: Read from FEATURE_DIR:
    - spec.md: Feature requirements and scope
    - plan.md: Technical details, dependencies
-   - tasks.md (if exists): Implementation tasks
+   - Backlog tasks of the feature (if any): Implementation tasks, the ones in its milestone, listed as [`AGENTS.md`](../../../AGENTS.md#the-tasks-of-one-feature) says. A task of another milestone that refers to this spec is context
 
    **Context Loading Strategy**:
    - Load only necessary portions relevant to active focus areas (avoid full-file dumping)
@@ -269,6 +272,17 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Depth level
    - Actor/timing
    - Any explicit user-specified must-have items incorporated
+
+9. **Offer tasks for what is open**: Name the unticked items whose requirement needs work: what they ask about is missing, vague or in conflict in the spec or plan. Do not tick anything. Show the tasks you would create (title, criteria, item) and wait for the maintainer's yes. No answer is not a yes. An item that a task of the feature already covers gets no second copy: name that task. Then create one task for each accepted item:
+
+   ```sh
+   tools/backlog task create "<imperative description>" -l finding -m "NNN-name" \
+     -d "checklists/ux.md CHK004 [Gap]. Evidence: ... Purpose: ... Checked against: ..." \
+     --ac "something a test or a person can check" \
+     --ref specs/NNN-name/spec.md
+   ```
+
+   If the feature has a plan of tasks already, link it with `--doc doc-N` and do not edit it: the task itself says its purpose, and the checkpoint or test it is checked against. The milestone is the feature's own. It is the name of the feature's directory, as [`AGENTS.md`](../../../AGENTS.md#milestones) says. Items nobody accepted create nothing. The new tasks go on the branch of the "Shape" task and reach `main` in its pull request. If that is merged already, they go on the branch of the work at hand. With no work at hand, make a branch from `origin/main` named `tasks-NNN-name` and a few words, such as `tasks-008-agenda-gaps`. Commit the tasks, push, open the pull request, and stop there: they can be taken once it is merged.
 
 **Important**: Each `/speckit-checklist` command invocation uses a short, descriptive checklist filename and either creates a new file or appends to an existing one. This allows:
 

@@ -1,7 +1,9 @@
 # Tasks: Now Playing, with its cover and buttons
 
+Tasks now live in [`backlog/`](../../backlog/tasks). This file is the record of what was done before.
+
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/now-playing.md](./contracts/now-playing.md)  
-**Status**: Built, and run in the emulator on 2026-12-22. T235 waits for readers and blocks nothing.
+**Status**: Built, and run in the emulator on 2026-12-22. T235, on readers, is now `INK-15`.
 
 Numbers continue from [spec 006](../006-macropad/tasks.md).
 
@@ -29,7 +31,7 @@ Numbers continue from [spec 006](../006-macropad/tasks.md).
 
 - [x] T233 [US1] An example for one player on macOS and one on Linux (FR-009), in [`examples/now-playing/`](../../examples/now-playing/README.md). Both ran against stand-ins for the players. Neither has run against a real one
 - [x] T234 The documents: `README.md`, `ROADMAP.md`, `docs/`, spec 001's payload, and `apps/dock/README.md`
-- [ ] T235 On readers, with the other open checks: how a cover looks on each panel. Blocks nothing
+- T235 is now `INK-15`. It read: T235 On readers, with the other open checks: how a cover looks on each panel. Blocks nothing
 
 ## Dependencies
 
