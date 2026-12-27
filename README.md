@@ -128,6 +128,7 @@ The payload shape is in the [spec](specs/001-smart-dock-mvp/spec.md#layout-paylo
 | [`docs/frame-layouts-mvp.md`](docs/frame-layouts-mvp.md) | The sleep-frame layouts the host rendered before that design, on record |
 | [`docs/mockup/index.html`](docs/mockup/index.html) | Interactive e-ink simulator source ([run it](https://html-preview.github.io/?url=https://raw.githubusercontent.com/breferrari/inkslate/refs/heads/main/docs/mockup/index.html)) |
 | [`docs/research/2026-12-27-x4pro-dual-boot.md`](docs/research/2026-12-27-x4pro-dual-boot.md) | Research, dated: the X4 Pro's flash layout, dual boot with CrossPoint or Licorice, the Free-Ink SDK, and the `dessen` memory limits, with what it means for these documents |
+| [`docs/research/2026-12-27-x4pro-dual-boot-followup.md`](docs/research/2026-12-27-x4pro-dual-boot-followup.md) | Its follow-up: what CrossPoint does after a slot switch, what a PlatformIO upload writes, eenk, MicroSlate, the USB lock, and nightly builds |
 | [`ROADMAP.md`](ROADMAP.md) | Phasing and milestones |
 | [`backlog/`](backlog/tasks) | The tasks with their state, the open questions, the decisions, and a milestone for each feature, which holds that feature's tasks. `backlog/docs/` has the plan of those tasks |
 | [`specs/001-smart-dock-mvp/spec.md`](specs/001-smart-dock-mvp/spec.md) | MVP specification |
